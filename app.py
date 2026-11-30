@@ -138,6 +138,8 @@ def after_hours_html():
     watch = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
     three = re.search(r"<script>(.*?)</script>", watch, flags=re.S)[1]
     bottle = (assets / "bottle.js").read_text(encoding="utf-8")
+    maison_styles = (ASSETS / "maison.css").read_text(encoding="utf-8")
+    page = page.replace('<link rel="stylesheet" href="../maison.css">', f"<style>{maison_styles}</style>")
     page = page.replace('<link rel="stylesheet" href="../studio.css">', f"<style>{styles}</style>")
     page = page.replace('<script src="bottle.js"></script>',
                         f'<script type="text/plain" id="three-runtime">{three}</script><script>{bottle}</script>')

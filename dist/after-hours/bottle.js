@@ -127,10 +127,22 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   scene.add(bottle);
   const environment = studioEnvironment(T, renderer);
   scene.environment = environment.texture;
-  const glass = new T.Mesh(superellipseLoft(T, t => crystalProfile(-.99 + 1.71 * t), 64, .12),
+  const bodyHeight = 1.71;
+  const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 64, .16);
+  const glassVertices = glassGeometry.attributes.position;
+  const glassColors = [];
+  const clear = new T.Color(0xf0f5fc);
+  const smoke = new T.Color(0x7c8795);
+  for (let i = 0; i < glassVertices.count; i++) {
+    const height = T.MathUtils.smoothstep(glassVertices.getY(i), -.84, .69);
+    const tint = clear.clone().lerp(smoke, height);
+    glassColors.push(tint.r, tint.g, tint.b);
+  }
+  glassGeometry.setAttribute('color', new T.Float32BufferAttribute(glassColors, 3));
+  const glass = new T.Mesh(glassGeometry,
     new T.MeshPhysicalMaterial({
-      color: 0x121418, transmission: .98, ior: 1.54, thickness: 2.2,
-      roughness: .02, metalness: 0, clearcoat: 1, clearcoatRoughness: .02,
+      color: 0xffffff, vertexColors: true, transmission: .98, ior: 1.54, thickness: 2.4,
+      roughness: .018, metalness: 0, clearcoat: 1, clearcoatRoughness: .02,
       attenuationColor: 0x181d28, attenuationDistance: 5,
       // Composite the reflective shell over the separately shaded liquid.
       transparent: true, opacity: .68, depthWrite: false,
@@ -140,13 +152,57 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
 
   const liquidMaterial = new T.MeshPhysicalMaterial({
     transmission: .88, ior: 1.36, roughness: .04, thickness: .46,
-    attenuationDistance: .78, emissiveIntensity: .18, side: T.FrontSide,
+    attenuationDistance: .78, emissiveIntensity: .46, side: T.FrontSide,
   });
+  const liquidBottom = -.99 + bodyHeight * .22;
+  const liquidTop = .25;
   const liquid = new T.Mesh(superellipseLoft(T, t => {
-    const [x, y, z] = crystalProfile(-.6822 + .9322 * t);
+    const [x, y, z] = crystalProfile(T.MathUtils.lerp(liquidBottom, liquidTop, t));
     return [x - .09, y, z - .09];
   }, 64), liquidMaterial);
   bottle.add(liquid);
+  const surface = liquid.geometry.attributes.position;
+  surface.setUsage(T.DynamicDrawUsage);
+  const liquidRest = surface.array.slice();
+  const surfaceVertices = [];
+  for (let i = 0; i < surface.count; i++) {
+    const weight = T.MathUtils.smoothstep(surface.getY(i), liquidTop - .32, liquidTop);
+    if (weight > 0) surfaceVertices.push([i, weight]);
+  }
+  let sloshX = 0, sloshZ = 0, velocityX = 0, velocityZ = 0;
+  let previousPitch = .08, previousYaw = -.32, previousZoom = 1;
+  let surfaceMoving = false;
+  function moveLiquid(elapsed, now, motionReduced) {
+    const pitchDelta = (bottle.rotation.x - previousPitch) / elapsed;
+    const yawDelta = (bottle.rotation.y - previousYaw) / elapsed;
+    const zoomDelta = (camera.zoom - previousZoom) / elapsed;
+    previousPitch = bottle.rotation.x;
+    previousYaw = bottle.rotation.y;
+    previousZoom = camera.zoom;
+    const goalX = motionReduced ? 0 : T.MathUtils.clamp(-yawDelta * 2.6, -.18, .18);
+    const goalZ = motionReduced ? 0 : T.MathUtils.clamp(pitchDelta * 2.9 - zoomDelta * .7, -.14, .14);
+    // Fixed-size integration steps keep the spring stable on slower devices.
+    const steps = Math.max(1, Math.ceil(elapsed));
+    const dt = elapsed / steps;
+    for (let i = 0; i < steps; i++) {
+      velocityX = (velocityX + (goalX - sloshX) * .2 * dt) * .82 ** dt;
+      velocityZ = (velocityZ + (goalZ - sloshZ) * .2 * dt) * .82 ** dt;
+      sloshX += velocityX * dt;
+      sloshZ += velocityZ * dt;
+    }
+    const energy = Math.abs(sloshX) + Math.abs(sloshZ) + Math.abs(velocityX) + Math.abs(velocityZ);
+    const moving = !motionReduced && energy > .001;
+    if (!moving && !surfaceMoving) return;
+    for (const [i, weight] of surfaceVertices) {
+      const offset = i * 3;
+      const x = liquidRest[offset], y = liquidRest[offset + 1], z = liquidRest[offset + 2];
+      const ripple = Math.sin(x * 11 + z * 13 - now * .009) * Math.min(.009, energy * .12);
+      surface.setY(i, y + (moving ? weight * (sloshX * x + sloshZ * z + ripple) : 0));
+    }
+    surface.needsUpdate = true;
+    liquid.geometry.computeVertexNormals();
+    surfaceMoving = moving;
+  }
 
   const capMaterial = new T.MeshPhysicalMaterial({
     color: 0x0e1013, metalness: .95, roughness: .22, clearcoat: .35,
@@ -182,10 +238,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   bottle.add(atomizer);
   const dipTube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([
     new T.Vector3(0, .73, -.02), new T.Vector3(.015, .3, -.035),
-    new T.Vector3(.052, -.28, -.048), new T.Vector3(.082, -.62, -.05),
+    new T.Vector3(.18, -.33, -.075), new T.Vector3(.44, -.60, -.13),
   ]), 32, .012, 12), new T.MeshStandardMaterial({
-    color: 0xb39673, transparent: true, opacity: .28, depthWrite: false, roughness: .28,
+    color: 0xd6c4a5, transparent: true, opacity: .14, depthWrite: false, depthTest: false, roughness: .28,
   }));
+  dipTube.renderOrder = 1;
   bottle.add(dipTube);
 
   const label = document.createElement('canvas');
@@ -204,6 +261,15 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   lettering('PARIS · DUBAI', 1424, 93, 'sans-serif', 21);
   lettering('100 ML   e   3.4 FL. OZ.   80% VOL.', 1770, 69, 'sans-serif', 10);
   const texture = new T.CanvasTexture(label);
+  const relief = document.createElement('canvas');
+  relief.width = relief.height = 2048;
+  const emboss = relief.getContext('2d');
+  emboss.fillStyle = '#ccc';
+  emboss.fillRect(0, 0, 2048, 2048);
+  emboss.filter = 'blur(2px)';
+  emboss.drawImage(label, 0, 0);
+  const bump = new T.CanvasTexture(relief);
+  bump.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const foil = new T.PlaneGeometry(1.08, 1.08, 32, 24);
   const foilVertices = foil.attributes.position;
   for (let i = 0; i < foilVertices.count; i++) {
@@ -215,7 +281,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   foil.computeVertexNormals();
   const face = new T.Mesh(foil, new T.MeshStandardMaterial({
-    map: texture, color: 0xc89d54, metalness: .63, roughness: .26,
+    map: texture, color: 0xd4af6a, metalnessMap: texture, metalness: .78, roughness: .23,
+    bumpMap: bump, bumpScale: -.011,
     emissive: 0x805323, emissiveMap: texture, emissiveIntensity: .42,
     transparent: true, alphaTest: .07, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
   }));
@@ -228,8 +295,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
   const palette = [
-    [0xb86b24, 0x8e4636, 0xffbb78, 0xa78cff, .58],
-    [0x2b3248, 0x463352, 0xc4ccff, 0x8a92df, .76],
+    [0xc87a28, 0xa8561b, 0xffbb78, 0xa78cff, .58],
+    [0x1c2a3e, 0x1f2e44, 0xc4ccff, 0x8a92df, .76],
     [0xcbb894, 0xd69051, 0xffe4c0, 0xc0d4ff, 1.15],
   ].map(colors => [...colors.slice(0, 4).map(hex => new T.Color(hex)), colors[4]]);
   const story = mount.closest('[data-fragrance-story]');
@@ -237,14 +304,38 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const explode = mount.closest('.fragrance-page')?.querySelector('[data-explode]');
   const presets = mount.closest('.fragrance-page')?.querySelector('[data-motion-preset]');
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
+  const editorial = story?.querySelector('.fragrance-editorial');
+  let mist, mistTexture;
+  if (story) {
+    const mote = document.createElement('canvas');
+    mote.width = mote.height = 32;
+    const light = mote.getContext('2d');
+    const glow = light.createRadialGradient(16, 16, 1, 16, 16, 15);
+    glow.addColorStop(0, '#fff');
+    glow.addColorStop(1, '#fff0');
+    light.fillStyle = glow;
+    light.fillRect(0, 0, 32, 32);
+    mistTexture = new T.CanvasTexture(mote);
+    const positions = [];
+    for (let i = 0; i < 90; i++) {
+      positions.push(Math.sin(i * 4.713) * 2.5, Math.cos(i * 1.321) * 1.9, Math.cos(i * 2.293) * 2);
+    }
+    const geometry = new T.BufferGeometry();
+    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    mist = new T.Points(geometry, new T.PointsMaterial({
+      color: 0xe7c5a0, map: mistTexture, size: .1, opacity: .21, transparent: true,
+      depthWrite: false, blending: T.AdditiveBlending,
+    }));
+    scene.add(mist);
+  }
   function updateLiquid() {
-    const phase = slider ? Number(slider.value) / 50 : 1;
+    const phase = slider ? Number(slider.value) / 50 : 0;
     const step = Math.min(1, Math.floor(phase));
     const t = phase - step;
     const from = palette[step], to = palette[step + 1];
     liquidMaterial.color.copy(from[0]).lerp(to[0], t);
     liquidMaterial.attenuationColor.copy(from[1]).lerp(to[1], t);
-    liquidMaterial.emissive.copy(liquidMaterial.attenuationColor);
+    liquidMaterial.emissive.copy(liquidMaterial.color);
     liquidMaterial.attenuationDistance = T.MathUtils.lerp(from[4], to[4], t);
     key.color.copy(from[2]).lerp(to[2], t);
     rim.color.copy(from[3]).lerp(to[3], t);
@@ -285,7 +376,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   function update(now) {
     if (!visible) return;
-    const elapsed = previous ? Math.min((now - previous) / (1000 / 60), 6) : 1;
+    const elapsed = previous ? T.MathUtils.clamp((now - previous) / (1000 / 60), .05, 6) : 1;
     previous = now;
     const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .06;
     const weight = reduced.matches ? 1 : 1 - (1 - rate) ** elapsed;
@@ -296,7 +387,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     }
     if (orbit && !hovering && !reduced.matches) orbitAngle += elapsed * (Math.PI * 2 / (28 * 60));
     lift = T.MathUtils.lerp(lift, orbit && hovering && !reduced.matches ? 1 : 0, weight);
-    let macro = 0, reveal = 0, closing = 0;
+    let macro = 0, reveal = 0, closing = 0, depth = 0;
     if (chapters.length) {
       const position = Math.max(0, -chapters[0].getBoundingClientRect().top);
       const index = chapters.findLastIndex(chapter => chapter.offsetTop <= position);
@@ -316,15 +407,21 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       macro = smooth(currentProgress / 2);
       reveal = smooth(currentProgress - 2);
       closing = smooth(currentProgress - 3);
+      depth = smooth((window.innerHeight * .78 - editorial.getBoundingClientRect().top) / window.innerHeight);
+      if (!reduced.matches) {
+        mist.rotation.y = now * .000035;
+        mist.position.y = Math.sin(now * .00034) * .12;
+        mist.material.opacity = .16 + .1 * depth;
+      }
     }
     bottle.rotation.x = T.MathUtils.lerp(bottle.rotation.x, basePitch + hoverY * .08, weight);
-    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + orbitAngle + .65 * macro + hoverX * .14, weight);
+    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + orbitAngle + .65 * macro + hoverX * .14 + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
     bottle.position.y = reduced.matches ? 0 : Math.sin(now * .0008) * .03 + lift * .045;
 
     if (story) {
       const target = manualAssembly === null ? reveal * (1 - closing) : Number(manualAssembly);
       expansion = T.MathUtils.lerp(expansion, target, weight);
-      const zoom = T.MathUtils.lerp(T.MathUtils.lerp(1 + 1.1 * macro, 1, closing), 1.25, Math.max(expansion, reveal * (1 - closing)));
+      const zoom = T.MathUtils.lerp(T.MathUtils.lerp(1 + 1.1 * macro, 1 - .21 * depth, closing), 1.25, Math.max(expansion, reveal * (1 - closing)));
       const targetY = T.MathUtils.lerp(.42 * macro * (1 - closing), .42, expansion);
       framing = T.MathUtils.lerp(framing, targetY, weight);
       const scale = 1 + .18 * expansion;
@@ -336,8 +433,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       camera.position.y = .32 + framing;
       camera.lookAt(0, framing, 0);
       const opacity = 1 - smooth(1 - Math.abs(currentProgress - 1) / .65);
-      interaction.style.opacity = opacity;
-      interaction.style.pointerEvents = opacity < .3 ? 'none' : '';
+      interaction.style.opacity = opacity * (1 - depth * (aspect < .95 ? .79 : .34));
+      interaction.style.pointerEvents = opacity < .3 || depth > .5 ? 'none' : '';
       cap.position.y = .63 * expansion;
       collar.position.y = .19 * expansion;
       atomizer.position.y = .37 * expansion;
@@ -346,6 +443,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       camera.zoom = 1 + .08 * lift;
       project();
     }
+    moveLiquid(elapsed, now, reduced.matches);
     render();
     frame = requestAnimationFrame(update);
   }
@@ -425,6 +523,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     events.abort();
     environment.dispose();
     texture.dispose();
+    bump.dispose();
+    mistTexture?.dispose();
+    mist?.geometry.dispose();
+    mist?.material.dispose();
     bottle.traverse(object => {
       object.geometry?.dispose();
       object.material?.dispose();
