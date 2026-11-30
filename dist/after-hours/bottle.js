@@ -21,7 +21,7 @@ function loadPortfolioThree() {
   return portfolioThreeRequest;
 }
 
-function superellipseLoft(T, profile, levels, punt = 0, meniscus = 0) {
+function superellipseLoft(T, profile, levels, {punt = 0, meniscus = 0, topRings = 12} = {}) {
   const sides = 128;
   const positions = [];
   const indices = [];
@@ -42,14 +42,14 @@ function superellipseLoft(T, profile, levels, punt = 0, meniscus = 0) {
 
   const [baseX, baseY, baseZ] = profile(0);
   const [topX, topY, topZ] = profile(1);
-  const endRings = 12;
-  for (let i = 1; i <= endRings; i++) {
-    const radius = i / endRings;
+  const bottomRings = 12;
+  for (let i = 1; i <= bottomRings; i++) {
+    const radius = i / bottomRings;
     ring(baseX * radius, baseY + punt * (1 - radius ** 2) ** 3, baseZ * radius);
   }
   for (let i = 1; i <= levels; i++) ring(...profile(i / levels));
-  for (let i = endRings - 1; i > 0; i--) {
-    const radius = i / endRings;
+  for (let i = topRings - 1; i > 0; i--) {
+    const radius = i / topRings;
     ring(topX * radius, topY - meniscus * (1 - radius ** 8), topZ * radius);
   }
 
@@ -128,7 +128,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const environment = studioEnvironment(T, renderer);
   scene.environment = environment.texture;
   const bodyHeight = 1.71;
-  const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 64, .16);
+  const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 64, {punt: .16});
   const glassVertices = glassGeometry.attributes.position;
   const glassColors = [];
   const clear = new T.Color(0xf0f5fc);
@@ -145,29 +145,32 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       roughness: .018, metalness: 0, clearcoat: 1, clearcoatRoughness: .02,
       attenuationColor: 0x181d28, attenuationDistance: 5,
       // Composite the reflective shell over the separately shaded liquid.
-      transparent: true, opacity: .68, depthWrite: false,
+      transparent: true, opacity: .52, depthWrite: false,
     }));
   glass.renderOrder = 2;
   bottle.add(glass);
 
   const liquidMaterial = new T.MeshPhysicalMaterial({
-    transmission: .88, ior: 1.36, roughness: .04, thickness: .46,
-    attenuationDistance: .78, emissiveIntensity: .46, side: T.FrontSide,
+    color: 0xd9822b, attenuationColor: 0x9e470c, attenuationDistance: .9,
+    transmission: .85, ior: 1.36, roughness: .04, thickness: .46,
+    envMapIntensity: .25, emissiveIntensity: .92, side: T.FrontSide,
   });
-  const liquidBottom = -.99 + bodyHeight * .22;
-  const liquidTop = .25;
+  const bottomPuntHeight = -.99 + bodyHeight * .22;
+  const fillHeight = -.99 + bodyHeight * .78;
+  const meniscus = .015;
+  const liquidTop = fillHeight + meniscus;
   const liquid = new T.Mesh(superellipseLoft(T, t => {
-    const [x, y, z] = crystalProfile(T.MathUtils.lerp(liquidBottom, liquidTop, t));
-    return [x - .09, y, z - .09];
-  }, 64), liquidMaterial);
+    const [x, y, z] = crystalProfile(T.MathUtils.lerp(bottomPuntHeight, liquidTop, t));
+    return [x * .85, y, z * .85];
+  }, 64, {meniscus, topRings: 48}), liquidMaterial);
   bottle.add(liquid);
   const surface = liquid.geometry.attributes.position;
   surface.setUsage(T.DynamicDrawUsage);
   const liquidRest = surface.array.slice();
   const surfaceVertices = [];
   for (let i = 0; i < surface.count; i++) {
-    const weight = T.MathUtils.smoothstep(surface.getY(i), liquidTop - .32, liquidTop);
-    if (weight > 0) surfaceVertices.push([i, weight]);
+    const weight = T.MathUtils.smoothstep(surface.getY(i), fillHeight - .32, fillHeight);
+    if (weight > 0) surfaceVertices.push([i, weight, Math.hypot(surface.getX(i), surface.getZ(i))]);
   }
   let sloshX = 0, sloshZ = 0, velocityX = 0, velocityZ = 0;
   let previousPitch = .08, previousYaw = -.32, previousZoom = 1;
@@ -193,10 +196,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const energy = Math.abs(sloshX) + Math.abs(sloshZ) + Math.abs(velocityX) + Math.abs(velocityZ);
     const moving = !motionReduced && energy > .001;
     if (!moving && !surfaceMoving) return;
-    for (const [i, weight] of surfaceVertices) {
+    const rippleAmp = Math.min(.009, energy * .12);
+    for (const [i, weight, radius] of surfaceVertices) {
       const offset = i * 3;
       const x = liquidRest[offset], y = liquidRest[offset + 1], z = liquidRest[offset + 2];
-      const ripple = Math.sin(x * 11 + z * 13 - now * .009) * Math.min(.009, energy * .12);
+      const ripple = Math.sin(radius * 10 - now * .005) * rippleAmp;
       surface.setY(i, y + (moving ? weight * (sloshX * x + sloshZ * z + ripple) : 0));
     }
     surface.needsUpdate = true;
@@ -295,9 +299,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
   const palette = [
-    [0xc87a28, 0xa8561b, 0xffbb78, 0xa78cff, .58],
-    [0x1c2a3e, 0x1f2e44, 0xc4ccff, 0x8a92df, .76],
-    [0xcbb894, 0xd69051, 0xffe4c0, 0xc0d4ff, 1.15],
+    [0xd9822b, 0x9e470c, 0xffbb78, 0xb9b4dc, .9],
+    [0x243b5e, 0x1f2e44, 0xc4ccff, 0x8a92df, .76],
+    [0x243b5e, 0x4f5358, 0xffe4c0, 0xc0d4ff, 1.15],
   ].map(colors => [...colors.slice(0, 4).map(hex => new T.Color(hex)), colors[4]]);
   const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
