@@ -29,7 +29,7 @@ function superellipseContour(sides) {
   });
 }
 
-function superellipseLoft(T, profile, levels, {punt = 0} = {}) {
+function superellipseLoft(T, profile, levels, {punt = 0, openTop = false} = {}) {
   const sides = 128;
   const positions = [];
   const indices = [];
@@ -52,7 +52,7 @@ function superellipseLoft(T, profile, levels, {punt = 0} = {}) {
     ring(baseX * radius, baseY + punt * (1 - radius ** 2) ** 3, baseZ * radius);
   }
   for (let i = 1; i <= levels; i++) ring(...profile(i / levels));
-  for (let i = 11; i > 0; i--) {
+  for (let i = openTop ? 0 : 11; i > 0; i--) {
     const radius = i / 12;
     ring(topX * radius, topY, topZ * radius);
   }
@@ -60,10 +60,12 @@ function superellipseLoft(T, profile, levels, {punt = 0} = {}) {
   const last = positions.length / 3 - sides;
   for (let start = 0; start < last; start += sides) bridge(start, start + sides);
   const bottom = positions.length / 3;
-  positions.push(0, baseY + punt, 0, 0, topY, 0);
+  positions.push(0, baseY + punt, 0);
+  if (!openTop) positions.push(0, topY, 0);
   for (let i = 0; i < sides; i++) {
     const next = (i + 1) % sides;
-    indices.push(bottom, i, next, bottom + 1, last + next, last + i);
+    indices.push(bottom, i, next);
+    if (!openTop) indices.push(bottom + 1, last + next, last + i);
   }
   const geometry = new T.BufferGeometry();
   geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -145,6 +147,87 @@ function studioEnvironment(T, renderer) {
   return environment;
 }
 
+function engravingNormalMap(T, relief) {
+  const size = relief.width;
+  const source = relief.getContext('2d').getImageData(0, 0, size, size).data;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  const image = context.createImageData(size, size);
+  const out = image.data;
+  const stride = size * 4;
+  for (let y = 1; y < size - 1; y++) {
+    for (let x = 1; x < size - 1; x++) {
+      const i = y * stride + x * 4;
+      const tl = source[i - stride - 4], tc = source[i - stride], tr = source[i - stride + 4];
+      const ml = source[i - 4], mr = source[i + 4];
+      const bl = source[i + stride - 4], bc = source[i + stride], br = source[i + stride + 4];
+      const dx = (tr + 2 * mr + br - tl - 2 * ml - bl) / 180;
+      const dy = (tl + 2 * tc + tr - bl - 2 * bc - br) / 180;
+      const length = Math.hypot(dx, dy, 1);
+      out[i] = 127.5 - dx / length * 127.5;
+      out[i + 1] = 127.5 - dy / length * 127.5;
+      out[i + 2] = 127.5 + 127.5 / length;
+      out[i + 3] = 255;
+    }
+  }
+  context.putImageData(image, 0, 0);
+  return new T.CanvasTexture(canvas);
+}
+
+function createCloudLayers(T, scene) {
+  const geometry = new T.PlaneGeometry(5.8, 4.2);
+  const layers = [];
+  for (let i = 0; i < 3; i++) {
+    const material = new T.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+      uniforms: {
+        drift: {value: i * 1.8}, opacity: {value: [.19, .13, .11][i]},
+        blue: {value: new T.Color(0x5366a2)}, amber: {value: new T.Color(0x9b572b)},
+        flash: {value: 0},
+      },
+      vertexShader: `
+        varying vec2 coords;
+        void main() {
+          coords = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float drift, opacity, flash;
+        uniform vec3 blue, amber;
+        varying vec2 coords;
+        float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+        float noise(vec2 p) {
+          vec2 c = floor(p), f = fract(p);
+          f = f*f*(3.0-2.0*f);
+          return mix(mix(hash(c),hash(c+vec2(1.,0.)),f.x),
+                     mix(hash(c+vec2(0.,1.)),hash(c+vec2(1.,1.)),f.x),f.y);
+        }
+        void main() {
+          vec2 p = coords - .5;
+          vec2 q = p * vec2(6.,10.) + vec2(drift,drift*.19);
+          float n = noise(q)*.58 + noise(q*2.03)*.28 + noise(q*4.21)*.14;
+          float cloud = smoothstep(.38,.79,n);
+          float vignette = 1.0-smoothstep(.12,.58,length(p*vec2(1.,1.19)));
+          float glow = exp(-dot(p-vec2(.16,.09),p-vec2(.16,.09))*13.0);
+          vec3 tint = mix(amber,blue,smoothstep(-.28,.37,p.x));
+          vec3 light = tint + vec3(.23,.38,.68)*flash*glow;
+          gl_FragColor = vec4(light, vignette*(cloud*opacity+flash*glow*.12));
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }
+      `,
+    });
+    const layer = new T.Mesh(geometry, material);
+    layer.position.set((i - 1) * .27, (1 - i) * .16, -2.0 - i * .65);
+    layer.renderOrder = -5 + i;
+    layers.push(layer);
+    scene.add(layer);
+  }
+  return {layers, geometry};
+}
+
 function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit = false} = {}) {
   const T = window.THREE;
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
@@ -165,14 +248,22 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const bodyHeight = 1.71;
   const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 64, {punt: .16});
   const glass = new T.Mesh(glassGeometry, new T.MeshPhysicalMaterial({
-    color: 0x10141c, transmission: .92, ior: 1.54, thickness: 2.6,
-    attenuationColor: 0x1e2838, attenuationDistance: 1.1,
-    roughness: .02, metalness: .05, clearcoat: 1, clearcoatRoughness: .015,
-    envMapIntensity: 2.4, transparent: true, opacity: .84, depthWrite: false,
+    color: 0x182535, transmission: 0, ior: 1.54, reflectivity: 1,
+    roughness: .03, metalness: .1, clearcoat: 1, clearcoatRoughness: .02,
+    envMapIntensity: 3.2, transparent: true, opacity: .28, depthWrite: false,
   }));
+  glass.renderOrder = 2;
+  glass.material.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      float rimFresnel = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.5);
+      outgoingLight += vec3(0.53, 0.68, 0.92) * rimFresnel * 0.33;
+      diffuseColor.a = min(0.74, diffuseColor.a + rimFresnel * 0.44);
+      #include <opaque_fragment>
+    `);
+  };
   bottle.add(glass);
 
-  const floor = -.99 + bodyHeight * .20;
+  const floor = -.99 + bodyHeight * .22;
   bottle.add(new T.Mesh(superellipseLoft(T, t => {
     const y = floor - .075 + .075 * t;
     const [x, , z] = crystalProfile(y);
@@ -184,24 +275,46 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   })));
 
   const filmMaterial = new T.MeshPhysicalMaterial({
-    color: 0x3a2210, emissive: 0x5c310e, emissiveIntensity: .35,
-    roughness: .05, metalness: .15, clearcoat: 1, side: T.DoubleSide,
-    transparent: true, opacity: .58, depthWrite: false,
+    color: 0x162234, roughness: .04, metalness: .18,
+    clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 2.8, side: T.DoubleSide,
   });
-  const fillHeight = -.99 + bodyHeight * .74;
-  const [cavityWidth, , cavityDepth] = crystalProfile(fillHeight + .015);
-  const meniscus = meniscusGeometry(T, cavityWidth * .85, cavityDepth * .85, fillHeight);
-  const film = new T.Mesh(meniscus.surface, filmMaterial);
+  filmMaterial.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      // A dense extrait absorbs the white frontal reflection. Preserve the
+      // concentrated studio highlight at grazing angles and along the meniscus.
+      float grazing = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2);
+      vec3 reflected = totalSpecular + clearcoatSpecularDirect + clearcoatSpecularIndirect;
+      vec3 absorbedReflection = reflected * mix(diffuseColor.rgb, vec3(1.0), 0.18);
+      outgoingLight = totalDiffuse * 0.22 + mix(absorbedReflection * 0.085, reflected * 0.51, grazing);
+      #include <opaque_fragment>
+    `);
+  };
+  const fillHeight = -.99 + bodyHeight * .76;
+  const lipHeight = fillHeight + .015;
+  const [cavityWidth, , cavityDepth] = crystalProfile(lipHeight);
+  const meniscus = meniscusGeometry(T, cavityWidth * .88, cavityDepth * .88, fillHeight);
+  const walls = superellipseLoft(T, t => {
+    const [x, y, z] = crystalProfile(T.MathUtils.lerp(floor + .003, lipHeight, t));
+    return [x * .88, y, z * .88];
+  }, 64, {openTop: true});
+  bottle.add(new T.Mesh(walls, filmMaterial), new T.Mesh(meniscus.surface, filmMaterial));
   const rimLine = new T.LineLoop(meniscus.rim, new T.LineBasicMaterial({
-    color: 0xe2a856, transparent: true, opacity: .86, depthWrite: false, toneMapped: false,
+    color: 0xe6b15c, transparent: true, opacity: .85, depthWrite: false, toneMapped: false,
   }));
-  film.renderOrder = 1;
-  rimLine.renderOrder = 2;
-  bottle.add(film, rimLine);
+  rimLine.renderOrder = 3;
+  bottle.add(rimLine);
 
   const surface = meniscus.surface.attributes.position;
   const edge = meniscus.rim.attributes.position;
+  const sidewall = walls.attributes.position;
+  sidewall.setUsage(T.DynamicDrawUsage);
   const liquidRest = surface.array.slice();
+  const wallRest = sidewall.array.slice();
+  const wallVertices = [];
+  for (let i = 0; i < sidewall.count; i++) {
+    const weight = T.MathUtils.smoothstep(sidewall.getY(i), lipHeight - .26, lipHeight);
+    if (weight > 0) wallVertices.push([i, weight, Math.hypot(sidewall.getX(i), sidewall.getZ(i))]);
+  }
   const radii = Array.from({length: surface.count}, (_, i) => Math.hypot(surface.getX(i), surface.getZ(i)));
   let sloshX = 0, sloshZ = 0, velocityX = 0, velocityZ = 0;
   let previousPitch = .08, previousYaw = -.32, previousZoom = 1;
@@ -237,6 +350,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       surface.setY(i, height);
       if (i >= rimStart) edge.setY(i - rimStart, height);
     }
+    for (const [i, weight, radius] of wallVertices) {
+      const offset = i * 3;
+      const ripple = Math.sin(radius * 10 - now * .005) * rippleAmp;
+      const displacement = sloshX * wallRest[offset] + sloshZ * wallRest[offset + 2] + ripple;
+      sidewall.setY(i, wallRest[offset + 1] + (moving ? weight * displacement : 0));
+    }
+    sidewall.needsUpdate = true;
+    walls.computeVertexNormals();
     surface.needsUpdate = true;
     edge.needsUpdate = true;
     meniscus.surface.computeVertexNormals();
@@ -298,7 +419,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   lettering('MIDNIGHT', 955, 160, 'Georgia', 41);
   lettering('EXTRAIT DE PARFUM', 1210, 91, 'sans-serif', 19);
   lettering('PARIS · DUBAI', 1424, 93, 'sans-serif', 21);
-  lettering('100 ML   e   3.4 FL. OZ.   80% VOL.', 1770, 69, 'sans-serif', 10);
+  lettering('100 ML · 3.4 FL. OZ.', 1770, 77, 'sans-serif', 15);
   const texture = new T.CanvasTexture(label);
   const relief = document.createElement('canvas');
   relief.width = relief.height = 2048;
@@ -308,6 +429,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   emboss.filter = 'blur(2px)';
   emboss.drawImage(label, 0, 0);
   const bump = new T.CanvasTexture(relief);
+  const normal = engravingNormalMap(T, relief);
   bump.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const foil = new T.PlaneGeometry(1.08, 1.08, 32, 24);
   const foilVertices = foil.attributes.position;
@@ -320,12 +442,22 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   foil.computeVertexNormals();
   const face = new T.Mesh(foil, new T.MeshStandardMaterial({
-    map: texture, color: 0xd4af6a, metalnessMap: texture, metalness: .78, roughness: .23,
-    bumpMap: bump, bumpScale: -.011,
+    map: texture, color: 0xd8b268, metalnessMap: texture, metalness: .95, roughness: .18,
+    bumpMap: bump, bumpScale: .035, normalMap: normal, normalScale: new T.Vector2(1.6, 1.6),
     emissive: 0x805323, emissiveMap: texture, emissiveIntensity: .42,
     transparent: true, alphaTest: .07, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
   }));
-  face.renderOrder = 3;
+  face.material.onBeforeCompile = shader => {
+    // Three's standard material selects normals or bump by default. Layer
+    // the fine depth gradient onto the Sobel-perturbed normal.
+    shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      #if defined(USE_NORMALMAP_TANGENTSPACE) && defined(USE_BUMPMAP)
+        normal = perturbNormalArb(-vViewPosition, normal, dHdxy_fwd(), faceDirection);
+      #endif
+    `);
+  };
+  face.renderOrder = 4;
   bottle.add(face);
 
   const key = new T.DirectionalLight(0xffd7a0, 1.1);
@@ -334,9 +466,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
   const palette = [
-    [0x3a2210, 0x5c310e, 0xffbb78, 0xb9b4dc],
-    [0x202a39, 0x352138, 0xc4ccff, 0x8a92df],
-    [0x352a1e, 0x614026, 0xffe4c0, 0xc0d4ff],
+    [0x8f4914, 0xffbb78, 0xb9b4dc],
+    [0x162234, 0xc4ccff, 0x8a92df],
+    [0x644421, 0xffe4c0, 0xc0d4ff],
   ].map(colors => colors.map(hex => new T.Color(hex)));
   const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
@@ -344,6 +476,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const presets = mount.closest('.fragrance-page')?.querySelector('[data-motion-preset]');
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
   const editorial = story?.querySelector('.fragrance-editorial');
+  const stormToggle = mount.closest('.fragrance-page')?.querySelector('[data-storm]');
+  const clouds = story ? createCloudLayers(T, scene) : null;
+  const lightning = clouds ? new T.DirectionalLight(0x9dbaff, 0) : null;
+  if (lightning) {
+    lightning.position.set(3, 2, 1);
+    scene.add(lightning);
+  }
+  let stormEnabled = false, nextStrike = Infinity;
   let mist, mistTexture;
   if (story) {
     const mote = document.createElement('canvas');
@@ -373,9 +513,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const t = phase - step;
     const from = palette[step], to = palette[step + 1];
     filmMaterial.color.copy(from[0]).lerp(to[0], t);
-    filmMaterial.emissive.copy(from[1]).lerp(to[1], t);
-    key.color.copy(from[2]).lerp(to[2], t);
-    rim.color.copy(from[3]).lerp(to[3], t);
+    key.color.copy(from[1]).lerp(to[1], t);
+    rim.color.copy(from[2]).lerp(to[2], t);
   }
   updateLiquid();
 
@@ -480,6 +619,24 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       camera.zoom = 1 + .08 * lift;
       project();
     }
+    if (clouds) {
+      let flash = 0;
+      if (stormEnabled) {
+        if (reduced.matches) {
+          flash = .22;
+        } else if (now >= nextStrike) {
+          const age = (now - nextStrike) / 1000;
+          const pulse = (center, spread) => Math.exp(-((age - center) ** 2) / spread);
+          flash = .48 * pulse(.20, .014) + .24 * pulse(.65, .022);
+          if (age > 1.3) nextStrike = now + 10500 + Math.random() * 9500;
+        }
+      }
+      lightning.intensity = flash * 2.7;
+      clouds.layers.forEach((layer, index) => {
+        layer.material.uniforms.flash.value = flash;
+        if (!reduced.matches) layer.material.uniforms.drift.value = index * 1.8 + now * .000053 * (1 + index * .17);
+      });
+    }
     moveLiquid(elapsed, now, reduced.matches);
     render();
     frame = requestAnimationFrame(update);
@@ -499,6 +656,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   slider?.addEventListener('input', () => {
     updateLiquid();
     render();
+  }, options);
+  stormToggle?.addEventListener('click', () => {
+    stormEnabled = !stormEnabled;
+    stormToggle.setAttribute('aria-pressed', String(stormEnabled));
+    nextStrike = stormEnabled ? performance.now() : Infinity;
   }, options);
   explode?.addEventListener('click', () => {
     const pressed = explode.getAttribute('aria-pressed') === 'true';
@@ -561,6 +723,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     environment.dispose();
     texture.dispose();
     bump.dispose();
+    normal.dispose();
+    clouds?.geometry.dispose();
+    clouds?.layers.forEach(layer => layer.material.dispose());
     mistTexture?.dispose();
     mist?.geometry.dispose();
     mist?.material.dispose();
