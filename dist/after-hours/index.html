@@ -14,15 +14,21 @@ body{background:var(--dark);color:var(--cream)}
 .maison-return:hover,.scroll-cue:hover{text-decoration:underline;text-underline-offset:.25em}
 .maison-return{position:absolute;top:22px;left:var(--inset);z-index:4}
 .fragrance-story{position:relative;background:#0b0e0c}
-.fragrance-story[data-live]{display:grid}
-.fragrance-story[data-live] :is(.fragrance-viewer,.fragrance-sequences){grid-area:1/1}
-.fragrance-story[data-live] .fragrance-viewer{position:sticky;top:0;align-self:start;height:100svh;z-index:2;pointer-events:none}
+.fragrance-story[data-live]{isolation:isolate;touch-action:pan-y}
+.fragrance-story[data-live] .fragrance-viewer{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
+.fragrance-story[data-live] .fragrance-sequences{position:relative;z-index:1}
+.fragrance-story[data-live] .collection-canvas{position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none}
 .fragrance-display{--halo:36,41,69;position:relative;height:min(54vh,560px);isolation:isolate;overflow:hidden}
-.fragrance-story[data-live] .fragrance-display{position:absolute;right:4%;width:53%;height:100%;pointer-events:auto;cursor:grab;touch-action:pan-y}
-.fragrance-story[data-live] .fragrance-display:active{cursor:grabbing}
+.fragrance-story[data-live] .fragrance-display{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.fragrance-story[data-live].is-dragging{cursor:grabbing}
 .fragrance-display::before,.fragrance-display::after{content:"";position:absolute;inset:0;pointer-events:none}
 .fragrance-display::before{background:radial-gradient(ellipse 40% 53% at 50% 48%,rgba(var(--halo),.42),transparent)}
 .fragrance-display::after{inset:auto 31% 18%;height:13%;background:radial-gradient(ellipse at center,#000b,transparent 69%);filter:blur(7px);opacity:var(--contact-shadow,1)}
+.fragrance-story[data-live] .fragrance-display::before{mask-image:radial-gradient(ellipse at center,#000 42%,transparent 71%)}
+.fragrance-story[data-live] .fragrance-display::after{inset:auto 16% 14% 54%}
+@media(max-width:720px){
+ .fragrance-story[data-live] .fragrance-display::after{inset:auto 22% 55%}
+}
 .fragrance-display :is(img,.fragrance-preview){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1}
 .fragrance-display:has([data-ready]) img{visibility:hidden}
 .fragrance-sequence{position:relative;display:grid;align-items:center;min-height:62svh;padding:clamp(30px,7vh,76px) var(--inset)}
@@ -72,7 +78,6 @@ body{background:var(--dark);color:var(--cream)}
 .disclosure{border-top:1px solid var(--line);padding-top:20px;font-style:italic}
 @media(max-width:720px){
  .fragrance-sequence.split{grid-template-columns:1fr}
- .fragrance-story[data-live] .fragrance-display{width:100%;right:0;height:52svh}
  .fragrance-story[data-live] .fragrance-sequence.split{align-items:start;padding-top:54svh;padding-bottom:25px}
  .sequence-copy :is(h1,h2){font-size:clamp(2.25rem,10vw,3.8rem)}
  .sequence-copy .micro-spec{margin-top:14px}
@@ -91,7 +96,7 @@ body{background:var(--dark);color:var(--cream)}
 .sequence-copy h1.after-hours-script{padding:.12em .12em .08em 0;font-size:clamp(3.5rem,8.5vw,8rem);line-height:1.1}
 .pull-quote{margin:0 0 16px;color:var(--gold-foil);font-size:clamp(1.8rem,4vw,3rem);line-height:1.15}
 .fragrance-display::before{
- background:radial-gradient(ellipse 42% 59% at 50% 47%,rgba(var(--halo),.48),transparent),
+ background:radial-gradient(ellipse 51% 61% at 64% 47%,rgba(var(--halo),.48),transparent),
  linear-gradient(107deg,transparent 34%,rgba(var(--halo),.1) 49%,transparent 64%);
 }
 .fragrance-editorial{position:relative;z-index:3;width:54%;padding:0 var(--inset) 70px}

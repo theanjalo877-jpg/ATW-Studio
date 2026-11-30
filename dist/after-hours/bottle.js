@@ -184,7 +184,7 @@ function createCloudLayers(T, scene) {
       uniforms: {
         drift: {value: i * 1.8}, opacity: {value: [.19, .13, .11][i]},
         blue: {value: new T.Color(0x5366a2)}, amber: {value: new T.Color(0x9b572b)},
-        flash: {value: 0},
+        flash: {value: 0}, screenSize: {value: new T.Vector2(1, 1)},
       },
       vertexShader: `
         varying vec2 coords;
@@ -196,6 +196,7 @@ function createCloudLayers(T, scene) {
       fragmentShader: `
         uniform float drift, opacity, flash;
         uniform vec3 blue, amber;
+        uniform vec2 screenSize;
         varying vec2 coords;
         float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
         float noise(vec2 p) {
@@ -213,7 +214,9 @@ function createCloudLayers(T, scene) {
           float glow = exp(-dot(p-vec2(.16,.09),p-vec2(.16,.09))*13.0);
           vec3 tint = mix(amber,blue,smoothstep(-.28,.37,p.x));
           vec3 light = tint + vec3(.23,.38,.68)*flash*glow;
-          gl_FragColor = vec4(light, vignette*(cloud*opacity+flash*glow*.12));
+          vec2 screen = abs(2.0 * gl_FragCoord.xy / screenSize - 1.0);
+          float screenFade = 1.0 - smoothstep(.72, 1.0, max(screen.x, screen.y));
+          gl_FragColor = vec4(light, screenFade*vignette*(cloud*opacity+flash*glow*.12));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
         }
@@ -249,8 +252,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 64, {punt: .16});
   const glass = new T.Mesh(glassGeometry, new T.MeshPhysicalMaterial({
     color: 0x182535, transmission: 0, ior: 1.54, reflectivity: 1,
-    roughness: .03, metalness: .1, clearcoat: 1, clearcoatRoughness: .02,
-    envMapIntensity: 3.2, transparent: true, opacity: .28, depthWrite: false,
+    roughness: .02, metalness: .1, clearcoat: 1, clearcoatRoughness: .015,
+    envMapIntensity: 3.4, transparent: true, opacity: .26, depthWrite: false,
   }));
   glass.renderOrder = 2;
   glass.material.onBeforeCompile = shader => {
@@ -275,31 +278,44 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   })));
 
   const filmMaterial = new T.MeshPhysicalMaterial({
-    color: 0x162234, roughness: .04, metalness: .18,
-    clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 2.8, side: T.DoubleSide,
+    color: 0xf3fbff, ior: 1.333, roughness: .03, metalness: 0,
+    transparent: true, opacity: .075, depthWrite: false,
+    clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 3.0, side: T.DoubleSide,
   });
+  const causticTime = {value: 0};
+  const causticEnergy = {value: 0};
   filmMaterial.onBeforeCompile = shader => {
+    shader.uniforms.causticTime = causticTime;
+    shader.uniforms.causticEnergy = causticEnergy;
+    shader.fragmentShader = "uniform float causticTime, causticEnergy;\n" + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      // A dense extrait absorbs the white frontal reflection. Preserve the
-      // concentrated studio highlight at grazing angles and along the meniscus.
+      // Keep the main face clear; the liquid reads through the grazing
+      // reflections instead of a filled colour or a second transmission pass.
       float grazing = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.2);
       vec3 reflected = totalSpecular + clearcoatSpecularDirect + clearcoatSpecularIndirect;
-      vec3 absorbedReflection = reflected * mix(diffuseColor.rgb, vec3(1.0), 0.18);
-      outgoingLight = totalDiffuse * 0.22 + mix(absorbedReflection * 0.085, reflected * 0.51, grazing);
+      outgoingLight = totalDiffuse * 0.06 + reflected * mix(0.13, 0.59, grazing);
+      diffuseColor.a = min(.32, diffuseColor.a + .23 * grazing);
+      float bands = sin(vViewPosition.y * 24.0 + sin(vViewPosition.x * 27.0 - causticTime) * 1.7 + causticTime);
+      float caustic = pow(max(0.0, bands), 6.0) * causticEnergy * grazing;
+      outgoingLight += vec3(.31,.39,.46) * caustic;
       #include <opaque_fragment>
     `);
   };
-  const fillHeight = -.99 + bodyHeight * .76;
+  const fillHeight = .693;
   const lipHeight = fillHeight + .015;
   const [cavityWidth, , cavityDepth] = crystalProfile(lipHeight);
-  const meniscus = meniscusGeometry(T, cavityWidth * .88, cavityDepth * .88, fillHeight);
+  const meniscus = meniscusGeometry(T, cavityWidth * .91, cavityDepth * .91, fillHeight);
   const walls = superellipseLoft(T, t => {
     const [x, y, z] = crystalProfile(T.MathUtils.lerp(floor + .003, lipHeight, t));
-    return [x * .88, y, z * .88];
+    return [x * .91, y, z * .91];
   }, 64, {openTop: true});
-  bottle.add(new T.Mesh(walls, filmMaterial), new T.Mesh(meniscus.surface, filmMaterial));
+  for (const geometry of [walls, meniscus.surface]) {
+    const liquidSurface = new T.Mesh(geometry, filmMaterial);
+    liquidSurface.renderOrder = 1;
+    bottle.add(liquidSurface);
+  }
   const rimLine = new T.LineLoop(meniscus.rim, new T.LineBasicMaterial({
-    color: 0xe6b15c, transparent: true, opacity: .85, depthWrite: false, toneMapped: false,
+    color: 0xe7dbc0, transparent: true, opacity: .47, depthWrite: false, toneMapped: false,
   }));
   rimLine.renderOrder = 3;
   bottle.add(rimLine);
@@ -337,7 +353,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       sloshX += velocityX * dt;
       sloshZ += velocityZ * dt;
     }
+    causticTime.value = motionReduced ? 0 : now * .0016;
     const energy = Math.abs(sloshX) + Math.abs(sloshZ) + Math.abs(velocityX) + Math.abs(velocityZ);
+    causticEnergy.value = motionReduced ? 0 : .14 + Math.min(.75, energy * 5.5);
     const moving = !motionReduced && energy > .001;
     if (!moving && !surfaceMoving) return;
     const rippleAmp = Math.min(.009, energy * .12);
@@ -431,7 +449,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const bump = new T.CanvasTexture(relief);
   const normal = engravingNormalMap(T, relief);
   bump.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const foil = new T.PlaneGeometry(1.08, 1.08, 32, 24);
+  const foil = new T.PlaneGeometry(1.08, 1.08, 192, 192);
   const foilVertices = foil.attributes.position;
   for (let i = 0; i < foilVertices.count; i++) {
     const x = foilVertices.getX(i);
@@ -442,8 +460,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   foil.computeVertexNormals();
   const face = new T.Mesh(foil, new T.MeshStandardMaterial({
-    map: texture, color: 0xd8b268, metalnessMap: texture, metalness: .95, roughness: .18,
-    bumpMap: bump, bumpScale: .035, normalMap: normal, normalScale: new T.Vector2(1.6, 1.6),
+    map: texture, color: 0xd8b268, metalnessMap: texture, metalness: .96, roughness: .16,
+    displacementMap: bump, displacementScale: .018, displacementBias: -.015,
+    bumpMap: bump, bumpScale: .045, normalMap: normal, normalScale: new T.Vector2(2.2, 2.2),
     emissive: 0x805323, emissiveMap: texture, emissiveIntensity: .42,
     transparent: true, alphaTest: .07, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
   }));
@@ -466,12 +485,13 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
   const palette = [
-    [0x8f4914, 0xffbb78, 0xb9b4dc],
-    [0x162234, 0xc4ccff, 0x8a92df],
-    [0x644421, 0xffe4c0, 0xc0d4ff],
+    [0xffbb78, 0xb9b4dc],
+    [0xc4ccff, 0x8a92df],
+    [0xffe4c0, 0xc0d4ff],
   ].map(colors => colors.map(hex => new T.Color(hex)));
   const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
+  const pointerTarget = story ? window : interaction;
   const explode = mount.closest('.fragrance-page')?.querySelector('[data-explode]');
   const presets = mount.closest('.fragrance-page')?.querySelector('[data-motion-preset]');
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
@@ -512,9 +532,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const step = Math.min(1, Math.floor(phase));
     const t = phase - step;
     const from = palette[step], to = palette[step + 1];
-    filmMaterial.color.copy(from[0]).lerp(to[0], t);
-    key.color.copy(from[1]).lerp(to[1], t);
-    rim.color.copy(from[2]).lerp(to[2], t);
+    key.color.copy(from[0]).lerp(to[0], t);
+    rim.color.copy(from[1]).lerp(to[1], t);
   }
   updateLiquid();
 
@@ -526,6 +545,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   let frame = 0, previous = 0, visible = false, orbitAngle = 0, lift = 0;
   let hovering = false, manualAssembly = null, manualArrived = false;
   let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
+  let mobile = false;
   const basePitch = .08;
   const baseYaw = -.32;
   const smooth = value => {
@@ -535,7 +555,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   bottle.rotation.set(basePitch, baseYaw, -.08);
   const render = () => renderer.render(scene, camera);
   function project() {
-    const halfHeight = 1.72 * projectionScale * Math.max(1, .66 / aspect);
+    const halfHeight = 1.72 * projectionScale * (story && mobile ? 1 / .52 : Math.max(1, .66 / aspect));
     camera.left = -halfHeight * aspect;
     camera.right = halfHeight * aspect;
     camera.top = halfHeight;
@@ -546,8 +566,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const {clientWidth: width, clientHeight: height} = mount;
     if (!width || !height) return;
     aspect = width / height;
+    mobile = width <= 720;
+    bottle.position.x = story && !mobile ? 1.65 : 0;
     project();
     renderer.setSize(width, height, false);
+    clouds?.layers.forEach(layer => renderer.getDrawingBufferSize(layer.material.uniforms.screenSize.value));
     render();
   }
   function update(now) {
@@ -606,11 +629,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
         projectionScale = scale;
         project();
       }
-      camera.position.y = .32 + framing;
-      camera.lookAt(0, framing, 0);
-      const opacity = 1 - smooth(1 - Math.abs(currentProgress - 1) / .65);
-      interaction.style.opacity = opacity * (1 - depth * (aspect < .95 ? .79 : .34));
-      interaction.style.pointerEvents = opacity < .3 || depth > .5 ? 'none' : '';
+      const visual = 1 - smooth(1 - Math.abs(currentProgress - 1) / .65);
+      bottle.scale.setScalar(Math.max(.01, visual * (1 - depth * (mobile ? .62 : .25))));
+      bottle.visible = visual > .03;
+      const aimX = mobile ? 0 : 1.65 - .38 * camera.right / camera.zoom;
+      const aimY = framing - (mobile ? .48 * camera.top / camera.zoom : 0);
+      camera.position.x = aimX;
+      camera.position.y = .32 + aimY;
+      camera.lookAt(aimX, aimY, 0);
       cap.position.y = .63 * expansion;
       collar.position.y = .19 * expansion;
       atomizer.position.y = .37 * expansion;
@@ -634,6 +660,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       lightning.intensity = flash * 2.7;
       clouds.layers.forEach((layer, index) => {
         layer.material.uniforms.flash.value = flash;
+        const width = 2 * camera.right / camera.zoom;
+        const height = 2 * camera.top / camera.zoom;
+        layer.scale.set(width * 1.55 / 5.8, height * 1.55 / 4.2, 1);
+        layer.position.x = camera.position.x + (index - 1) * width * .055;
+        layer.position.y = camera.position.y + (1 - index) * height * .035;
         if (!reduced.matches) layer.material.uniforms.drift.value = index * 1.8 + now * .000053 * (1 + index * .17);
       });
     }
@@ -670,7 +701,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     chapters[3].scrollIntoView({behavior: reduced.matches ? 'instant' : 'smooth', block: 'start'});
   }, options);
 
-  interaction.addEventListener('pointermove', event => {
+  pointerTarget.addEventListener('pointermove', event => {
     if (pointerId === event.pointerId) {
       const delta = event.clientX - dragX;
       const angle = delta * .012;
@@ -682,7 +713,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
         dragged = true;
       }
     } else if (!reduced.matches && event.pointerType !== 'touch') {
-      const rect = interaction.getBoundingClientRect();
+      const rect = story ? {left:0,top:0,width:window.innerWidth,height:window.innerHeight} : interaction.getBoundingClientRect();
       hoverX = T.MathUtils.clamp(2 * (event.clientX - rect.left) / rect.width - 1, -1, 1);
       hoverY = T.MathUtils.clamp(2 * (event.clientY - rect.top) / rect.height - 1, -1, 1);
     }
@@ -690,30 +721,33 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   interaction.addEventListener('pointerenter', event => {
     hovering = event.pointerType !== 'touch';
   }, options);
-  interaction.addEventListener('pointerleave', () => {
+  (story ? document.documentElement : interaction).addEventListener('pointerleave', () => {
     hovering = false;
     hoverX = hoverY = 0;
   }, options);
   if (story) {
-    interaction.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || pointerId !== null) return;
+    window.addEventListener('pointerdown', event => {
+      if (event.button !== 0 || pointerId !== null || event.target.closest?.('a,button,input,select,label,summary')) return;
       pointerId = event.pointerId;
       dragX = event.clientX;
       lastDrag = event.timeStamp;
       dragVelocity = velocity = 0;
       dragged = false;
-      interaction.setPointerCapture(pointerId);
+      story.classList.add('is-dragging');
     }, options);
     function endDrag(event) {
       if (event.pointerId !== pointerId) return;
       velocity = dragged && event.type === 'pointerup' && event.timeStamp - lastDrag < 90
         ? dragVelocity : 0;
       pointerId = null;
+      story.classList.remove('is-dragging');
       hoverX = hoverY = 0;
     }
-    interaction.addEventListener('pointerup', endDrag, options);
-    interaction.addEventListener('pointercancel', endDrag, options);
-    interaction.addEventListener('lostpointercapture', endDrag, options);
+    window.addEventListener('pointerup', endDrag, options);
+    window.addEventListener('pointercancel', endDrag, options);
+    window.addEventListener('blur', () => {
+      if (pointerId !== null) endDrag({pointerId, type: 'pointercancel'});
+    }, options);
   }
   renderer.domElement.addEventListener('webglcontextlost', () => {
     observer.disconnect();
