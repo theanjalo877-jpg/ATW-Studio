@@ -21,15 +21,19 @@ function loadPortfolioThree() {
   return portfolioThreeRequest;
 }
 
-function superellipseLoft(T, profile, levels, {punt = 0, meniscus = 0, topRings = 12} = {}) {
-  const sides = 128;
-  const positions = [];
-  const indices = [];
-  const contour = Array.from({length: sides}, (_, i) => {
+function superellipseContour(sides) {
+  return Array.from({length: sides}, (_, i) => {
     const angle = 2 * Math.PI * i / sides;
     const power = value => Math.sign(value) * Math.abs(value) ** (2 / 3.6);
     return [power(Math.cos(angle)), power(Math.sin(angle))];
   });
+}
+
+function superellipseLoft(T, profile, levels, {punt = 0} = {}) {
+  const sides = 128;
+  const positions = [];
+  const indices = [];
+  const contour = superellipseContour(sides);
   function ring(x, y, z) {
     for (const [u, v] of contour) positions.push(x * u, y, z * v);
   }
@@ -48,15 +52,15 @@ function superellipseLoft(T, profile, levels, {punt = 0, meniscus = 0, topRings 
     ring(baseX * radius, baseY + punt * (1 - radius ** 2) ** 3, baseZ * radius);
   }
   for (let i = 1; i <= levels; i++) ring(...profile(i / levels));
-  for (let i = topRings - 1; i > 0; i--) {
-    const radius = i / topRings;
-    ring(topX * radius, topY - meniscus * (1 - radius ** 8), topZ * radius);
+  for (let i = 11; i > 0; i--) {
+    const radius = i / 12;
+    ring(topX * radius, topY, topZ * radius);
   }
 
   const last = positions.length / 3 - sides;
   for (let start = 0; start < last; start += sides) bridge(start, start + sides);
   const bottom = positions.length / 3;
-  positions.push(0, baseY + punt, 0, 0, topY - meniscus, 0);
+  positions.push(0, baseY + punt, 0, 0, topY, 0);
   for (let i = 0; i < sides; i++) {
     const next = (i + 1) % sides;
     indices.push(bottom, i, next, bottom + 1, last + next, last + i);
@@ -75,13 +79,44 @@ function crystalProfile(y) {
   return [.65 - .10 * (1 - foot) - .405 * roll, y, .39 - .075 * (1 - foot) - .16 * roll];
 }
 
+function meniscusGeometry(T, width, depth, height) {
+  const sides = 128;
+  const rings = 48;
+  const contour = superellipseContour(sides);
+  const positions = [0, height, 0];
+  const indices = [];
+  for (let ring = 1; ring <= rings; ring++) {
+    const radius = ring / rings;
+    const y = height + .015 * radius ** 8;
+    const start = 1 + (ring - 1) * sides;
+    for (let i = 0; i < sides; i++) {
+      const [x, z] = contour[i];
+      positions.push(x * width * radius, y, z * depth * radius);
+      const next = (i + 1) % sides;
+      if (ring === 1) {
+        indices.push(0, start + next, start + i);
+      } else {
+        const inner = start - sides;
+        indices.push(inner + i, inner + next, start + i, start + i, inner + next, start + next);
+      }
+    }
+  }
+  const surface = new T.BufferGeometry();
+  surface.setAttribute('position', new T.Float32BufferAttribute(positions, 3).setUsage(T.DynamicDrawUsage));
+  surface.setIndex(indices);
+  surface.computeVertexNormals();
+  const rim = new T.BufferGeometry();
+  rim.setAttribute('position', new T.Float32BufferAttribute(positions.slice(-sides * 3), 3).setUsage(T.DynamicDrawUsage));
+  return {surface, rim};
+}
+
 function studioEnvironment(T, renderer) {
   const width = 384;
   const height = 192;
   const data = new Float32Array(width * height * 4);
   const lights = [
-    {angle: -.93, spread: .16, reach: .64, rgb: [4.8, 3.8, 3.15]},
-    {angle: 1.02, spread: .21, reach: .72, rgb: [2.75, 3.2, 4.5]},
+    {angle: -.93, spread: .16, reach: .64, rgb: [3.6, 2.8, 2.35]},
+    {angle: 1.02, spread: .21, reach: .72, rgb: [1.65, 1.9, 2.5]},
     {angle: -2.45, spread: .39, reach: .48, rgb: [1.95, .86, .39]},
     {angle: 2.42, spread: .44, reach: .54, rgb: [.53, .68, 1.87]},
   ];
@@ -90,7 +125,7 @@ function studioEnvironment(T, renderer) {
     for (let x = 0; x < width; x++) {
       const longitude = 2 * Math.PI * ((x + .5) / width - .5);
       const offset = 4 * (y * width + x);
-      const fill = .13 + .26 * Math.max(0, Math.sin(latitude));
+      const fill = .045 + .14 * Math.max(0, Math.sin(latitude));
       data.set([fill, fill, fill * 1.2, 1], offset);
       for (const {angle, spread, reach, rgb} of lights) {
         const delta = Math.atan2(Math.sin(longitude - angle), Math.cos(longitude - angle));
@@ -129,49 +164,45 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   scene.environment = environment.texture;
   const bodyHeight = 1.71;
   const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 64, {punt: .16});
-  const glassVertices = glassGeometry.attributes.position;
-  const glassColors = [];
-  const clear = new T.Color(0xf0f5fc);
-  const smoke = new T.Color(0x7c8795);
-  for (let i = 0; i < glassVertices.count; i++) {
-    const height = T.MathUtils.smoothstep(glassVertices.getY(i), -.84, .69);
-    const tint = clear.clone().lerp(smoke, height);
-    glassColors.push(tint.r, tint.g, tint.b);
-  }
-  glassGeometry.setAttribute('color', new T.Float32BufferAttribute(glassColors, 3));
-  const glass = new T.Mesh(glassGeometry,
-    new T.MeshPhysicalMaterial({
-      color: 0xffffff, vertexColors: true, transmission: .98, ior: 1.54, thickness: 2.4,
-      roughness: .018, metalness: 0, clearcoat: 1, clearcoatRoughness: .02,
-      attenuationColor: 0x181d28, attenuationDistance: 5,
-      // Composite the reflective shell over the separately shaded liquid.
-      transparent: true, opacity: .52, depthWrite: false,
-    }));
-  glass.renderOrder = 2;
+  const glass = new T.Mesh(glassGeometry, new T.MeshPhysicalMaterial({
+    color: 0x10141c, transmission: .92, ior: 1.54, thickness: 2.6,
+    attenuationColor: 0x1e2838, attenuationDistance: 1.1,
+    roughness: .02, metalness: .05, clearcoat: 1, clearcoatRoughness: .015,
+    envMapIntensity: 2.4, transparent: true, opacity: .84, depthWrite: false,
+  }));
   bottle.add(glass);
 
-  const liquidMaterial = new T.MeshPhysicalMaterial({
-    color: 0xd9822b, attenuationColor: 0x9e470c, attenuationDistance: .9,
-    transmission: .85, ior: 1.36, roughness: .04, thickness: .46,
-    envMapIntensity: .25, emissiveIntensity: .92, side: T.FrontSide,
+  const floor = -.99 + bodyHeight * .20;
+  bottle.add(new T.Mesh(superellipseLoft(T, t => {
+    const y = floor - .075 + .075 * t;
+    const [x, , z] = crystalProfile(y);
+    const roll = .74 + .07 * Math.sin(Math.PI * t);
+    return [x * roll, y, z * roll];
+  }, 16, {punt: .031}), new T.MeshPhysicalMaterial({
+    color: 0x06080c, ior: 1.6, roughness: .04, metalness: .2,
+    clearcoat: 1, clearcoatRoughness: .025, envMapIntensity: .48,
+  })));
+
+  const filmMaterial = new T.MeshPhysicalMaterial({
+    color: 0x3a2210, emissive: 0x5c310e, emissiveIntensity: .35,
+    roughness: .05, metalness: .15, clearcoat: 1, side: T.DoubleSide,
+    transparent: true, opacity: .58, depthWrite: false,
   });
-  const bottomPuntHeight = -.99 + bodyHeight * .22;
-  const fillHeight = -.99 + bodyHeight * .78;
-  const meniscus = .015;
-  const liquidTop = fillHeight + meniscus;
-  const liquid = new T.Mesh(superellipseLoft(T, t => {
-    const [x, y, z] = crystalProfile(T.MathUtils.lerp(bottomPuntHeight, liquidTop, t));
-    return [x * .85, y, z * .85];
-  }, 64, {meniscus, topRings: 48}), liquidMaterial);
-  bottle.add(liquid);
-  const surface = liquid.geometry.attributes.position;
-  surface.setUsage(T.DynamicDrawUsage);
+  const fillHeight = -.99 + bodyHeight * .74;
+  const [cavityWidth, , cavityDepth] = crystalProfile(fillHeight + .015);
+  const meniscus = meniscusGeometry(T, cavityWidth * .85, cavityDepth * .85, fillHeight);
+  const film = new T.Mesh(meniscus.surface, filmMaterial);
+  const rimLine = new T.LineLoop(meniscus.rim, new T.LineBasicMaterial({
+    color: 0xe2a856, transparent: true, opacity: .86, depthWrite: false, toneMapped: false,
+  }));
+  film.renderOrder = 1;
+  rimLine.renderOrder = 2;
+  bottle.add(film, rimLine);
+
+  const surface = meniscus.surface.attributes.position;
+  const edge = meniscus.rim.attributes.position;
   const liquidRest = surface.array.slice();
-  const surfaceVertices = [];
-  for (let i = 0; i < surface.count; i++) {
-    const weight = T.MathUtils.smoothstep(surface.getY(i), fillHeight - .32, fillHeight);
-    if (weight > 0) surfaceVertices.push([i, weight, Math.hypot(surface.getX(i), surface.getZ(i))]);
-  }
+  const radii = Array.from({length: surface.count}, (_, i) => Math.hypot(surface.getX(i), surface.getZ(i)));
   let sloshX = 0, sloshZ = 0, velocityX = 0, velocityZ = 0;
   let previousPitch = .08, previousYaw = -.32, previousZoom = 1;
   let surfaceMoving = false;
@@ -197,14 +228,18 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const moving = !motionReduced && energy > .001;
     if (!moving && !surfaceMoving) return;
     const rippleAmp = Math.min(.009, energy * .12);
-    for (const [i, weight, radius] of surfaceVertices) {
+    const rimStart = surface.count - edge.count;
+    for (let i = 0; i < surface.count; i++) {
       const offset = i * 3;
       const x = liquidRest[offset], y = liquidRest[offset + 1], z = liquidRest[offset + 2];
-      const ripple = Math.sin(radius * 10 - now * .005) * rippleAmp;
-      surface.setY(i, y + (moving ? weight * (sloshX * x + sloshZ * z + ripple) : 0));
+      const ripple = Math.sin(radii[i] * 10 - now * .005) * rippleAmp;
+      const height = y + (moving ? sloshX * x + sloshZ * z + ripple : 0);
+      surface.setY(i, height);
+      if (i >= rimStart) edge.setY(i - rimStart, height);
     }
     surface.needsUpdate = true;
-    liquid.geometry.computeVertexNormals();
+    edge.needsUpdate = true;
+    meniscus.surface.computeVertexNormals();
     surfaceMoving = moving;
   }
 
@@ -299,10 +334,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
   const palette = [
-    [0xd9822b, 0x9e470c, 0xffbb78, 0xb9b4dc, .9],
-    [0x243b5e, 0x1f2e44, 0xc4ccff, 0x8a92df, .76],
-    [0x243b5e, 0x4f5358, 0xffe4c0, 0xc0d4ff, 1.15],
-  ].map(colors => [...colors.slice(0, 4).map(hex => new T.Color(hex)), colors[4]]);
+    [0x3a2210, 0x5c310e, 0xffbb78, 0xb9b4dc],
+    [0x202a39, 0x352138, 0xc4ccff, 0x8a92df],
+    [0x352a1e, 0x614026, 0xffe4c0, 0xc0d4ff],
+  ].map(colors => colors.map(hex => new T.Color(hex)));
   const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
   const explode = mount.closest('.fragrance-page')?.querySelector('[data-explode]');
@@ -337,10 +372,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const step = Math.min(1, Math.floor(phase));
     const t = phase - step;
     const from = palette[step], to = palette[step + 1];
-    liquidMaterial.color.copy(from[0]).lerp(to[0], t);
-    liquidMaterial.attenuationColor.copy(from[1]).lerp(to[1], t);
-    liquidMaterial.emissive.copy(liquidMaterial.color);
-    liquidMaterial.attenuationDistance = T.MathUtils.lerp(from[4], to[4], t);
+    filmMaterial.color.copy(from[0]).lerp(to[0], t);
+    filmMaterial.emissive.copy(from[1]).lerp(to[1], t);
     key.color.copy(from[2]).lerp(to[2], t);
     rim.color.copy(from[3]).lerp(to[3], t);
   }
