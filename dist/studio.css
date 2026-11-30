@@ -682,3 +682,20 @@ section[id],footer[id]{scroll-margin-top:18px}
  .top nav a:focus-visible{transform:scale(1.09)}
  @media(hover:hover){.top nav a:hover{transform:scale(1.09)}}
 }
+
+.collection-fragrance{
+ --fragrance-amber:#e4a775;
+ --fragrance-indigo:#312651;
+ background:var(--dark)
+}
+.collection-fragrance .collection-glimpse{
+ color:var(--cream);
+ background:radial-gradient(ellipse at 74% 55%,var(--fragrance-indigo),transparent 65%),
+            radial-gradient(ellipse at 30% 120%,#462c25,transparent 65%) #100e18
+}
+.collection-fragrance .collection-label,.collection-fragrance .collection-soon,
+.collection-fragrance .collection-glimpse:hover .collection-cta{color:var(--fragrance-amber)}
+.collection-fragrance .collection-placeholder{position:relative}
+.fragrance-preview{position:absolute;inset:0;pointer-events:none}
+.collection-fragrance img{grid-area:1 / 1}
+.collection-fragrance .collection-placeholder:has(.fragrance-preview[data-ready]) img{visibility:hidden}

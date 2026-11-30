@@ -435,3 +435,21 @@ if (!reduced.matches) {
   }, {threshold:.35});
   reveal.observe(copy);
 }
+
+{
+  const fragrance = document.querySelector('.collection-fragrance');
+  const mount = fragrance?.querySelector('.fragrance-preview');
+  if (mount && 'IntersectionObserver' in window) {
+    const fragranceLoader = new IntersectionObserver(async ([entry]) => {
+      if (!entry.isIntersecting) return;
+      fragranceLoader.disconnect();
+      try {
+        await loadPortfolioThree();
+        mountFragrancePreview(mount, fragrance.querySelector('.collection-glimpse'));
+      } catch {
+        // The poster remains visible when the runtime or WebGL is unavailable.
+      }
+    });
+    fragranceLoader.observe(fragrance);
+  }
+}

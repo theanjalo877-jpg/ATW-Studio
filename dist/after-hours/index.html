@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AFTER HOURS · ATW Studio</title>
+<link rel="stylesheet" href="../studio.css">
+<style>
+body{background:var(--dark);color:var(--cream)}
+.fragrance-page{max-width:950px;margin:auto;padding:clamp(24px,5vw,64px)}
+.fragrance-page h1{font:500 clamp(2.6rem,8vw,6rem)/1 StudioSerif,Georgia,serif;margin:.25em 0}
+.fragrance-page p,.fragrance-page a{color:#e4a775}
+.fragrance-display{position:relative;height:clamp(210px,55vh,560px);border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at center,#312651,#100e18 75%)}
+.fragrance-phase{display:flex;align-items:center;gap:12px;color:#e4a775;margin-top:14px}
+.fragrance-phase input{flex:1;min-width:0;accent-color:#e4a775}
+.fragrance-story[data-live]{min-height:calc(180vh + 450px)}
+.fragrance-story[data-live] .fragrance-viewer{position:sticky;top:clamp(6px,2vh,18px)}
+.fragrance-story[data-live] .fragrance-display{cursor:grab;touch-action:pan-y}
+.fragrance-story[data-live] .fragrance-display:active{cursor:grabbing}
+.fragrance-controls[hidden]{display:none}
+.fragrance-controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.fragrance-controls :is(select,button){color:var(--cream);background:#241d39;border:1px solid #876151;border-radius:5px;padding:5px 10px}
+.fragrance-controls button[aria-pressed="true"]{background:#674331}
+.fragrance-display img{width:100%;height:100%;object-fit:contain}
+.fragrance-display:has([data-ready]) img{visibility:hidden}
+</style>
+</head>
+<body>
+<main class="fragrance-page">
+ <a href="../">ATW Studio</a>
+ <h1>AFTER HOURS</h1>
+ <p>Independent Fragrance Concept · Interactive 3D &amp; Motion</p>
+ <section class="fragrance-story" data-fragrance-story aria-label="Bottle study">
+ <div class="fragrance-viewer">
+ <div class="fragrance-display">
+  <img src="frames/orbit/poster.webp" alt="AFTER HOURS fragrance bottle" width="440" height="360">
+  <div class="fragrance-preview" aria-hidden="true"></div>
+ </div>
+ <label class="fragrance-phase"><span>Sunset</span><input type="range" aria-label="Sunset to Sunrise" min="0" max="100" value="30" data-fragrance-phase disabled><span>Sunrise</span></label>
+ <div class="fragrance-controls" hidden>
+  <label>Creative Lab <select data-motion-preset><option value="balanced">Balanced</option><option value="snap">Architectural Snap</option><option value="drift">Nocturne Drift</option></select></label>
+  <button type="button" data-explode aria-pressed="false">Exploded view</button>
+ </div>
+ </div>
+ </section>
+</main>
+<script src="bottle.js"></script>
+<script>
+loadPortfolioThree()
+  .then(() => {
+    mountFragrancePreview(document.querySelector('.fragrance-preview'));
+    document.querySelector('[data-fragrance-story]').dataset.live = '';
+    document.querySelector('.fragrance-controls').hidden = false;
+  })
+  .catch(() => {});
+</script>
+</body>
+</html>
