@@ -152,7 +152,7 @@ page_title = "ATW Studio · Anjalo Theophine Wilson"
 if is_watch:
     page_title = "Meridian · L. Calderis · ATW Studio"
 elif is_fragrance:
-    page_title = "AFTER HOURS · ATW Studio"
+    page_title = "After Hours · Midnight Extrait de Parfum"
 st.set_page_config(
     page_title=page_title,
     layout="wide",

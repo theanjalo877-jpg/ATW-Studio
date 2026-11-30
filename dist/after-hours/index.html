@@ -3,49 +3,221 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AFTER HOURS · ATW Studio</title>
+<meta name="description" content="After Hours Midnight. A nocturnal extrait of black cardamom, smoked iris and aged oud.">
+<title>After Hours · Midnight Extrait de Parfum</title>
 <link rel="stylesheet" href="../studio.css">
 <style>
 body{background:var(--dark);color:var(--cream)}
-.fragrance-page{max-width:950px;margin:auto;padding:clamp(24px,5vw,64px)}
-.fragrance-page h1{font:500 clamp(2.6rem,8vw,6rem)/1 StudioSerif,Georgia,serif;margin:.25em 0}
-.fragrance-page p,.fragrance-page a{color:#e4a775}
-.fragrance-display{position:relative;height:clamp(210px,55vh,560px);border-radius:15px;overflow:hidden;background:radial-gradient(ellipse at center,#312651,#100e18 75%)}
-.fragrance-phase{display:flex;align-items:center;gap:12px;color:#e4a775;margin-top:14px}
-.fragrance-phase input{flex:1;min-width:0;accent-color:#e4a775}
-.fragrance-story[data-live]{min-height:calc(180vh + 450px)}
-.fragrance-story[data-live] .fragrance-viewer{position:sticky;top:clamp(6px,2vh,18px)}
-.fragrance-story[data-live] .fragrance-display{cursor:grab;touch-action:pan-y}
+.fragrance-page{--gold-foil:#cfab73;--line:rgba(207,171,115,.26);--muted-copy:#b9b2a6;--inset:clamp(24px,6vw,110px)}
+.maison-return,.maison-kicker,.fragrance-grid dt,.phase-stops button,.lab summary{font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-foil)}
+.maison-return:hover,.scroll-cue:hover{text-decoration:underline;text-underline-offset:.25em}
+.maison-return{position:absolute;top:22px;left:var(--inset);z-index:4}
+.fragrance-story{position:relative;background:#0b0e0c}
+.fragrance-story[data-live]{display:grid}
+.fragrance-story[data-live] :is(.fragrance-viewer,.fragrance-sequences){grid-area:1/1}
+.fragrance-story[data-live] .fragrance-viewer{position:sticky;top:0;align-self:start;height:100svh;z-index:2;pointer-events:none}
+.fragrance-display{--halo:36,41,69;position:relative;height:min(54vh,560px);isolation:isolate;overflow:hidden}
+.fragrance-story[data-live] .fragrance-display{position:absolute;right:4%;width:53%;height:100%;pointer-events:auto;cursor:grab;touch-action:pan-y}
 .fragrance-story[data-live] .fragrance-display:active{cursor:grabbing}
-.fragrance-controls[hidden]{display:none}
-.fragrance-controls{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.fragrance-controls :is(select,button){color:var(--cream);background:#241d39;border:1px solid #876151;border-radius:5px;padding:5px 10px}
-.fragrance-controls button[aria-pressed="true"]{background:#674331}
-.fragrance-display img{width:100%;height:100%;object-fit:contain}
+.fragrance-display::before,.fragrance-display::after{content:"";position:absolute;inset:0;pointer-events:none}
+.fragrance-display::before{background:radial-gradient(ellipse 40% 53% at 50% 48%,rgba(var(--halo),.42),transparent)}
+.fragrance-display::after{inset:auto 31% 18%;height:13%;background:radial-gradient(ellipse at center,#000b,transparent 69%);filter:blur(7px);opacity:var(--contact-shadow,1)}
+.fragrance-display :is(img,.fragrance-preview){position:absolute;inset:0;width:100%;height:100%;object-fit:contain;z-index:1}
 .fragrance-display:has([data-ready]) img{visibility:hidden}
+.fragrance-sequence{position:relative;display:grid;align-items:center;min-height:62svh;padding:clamp(30px,7vh,76px) var(--inset)}
+.fragrance-story[data-live] .fragrance-sequence{min-height:100svh}
+.fragrance-sequence.split{grid-template-columns:minmax(0,43%) minmax(0,57%)}
+.sequence-copy{position:relative;z-index:3}
+.sequence-copy :is(h1,h2),.fragrance-chapter h2{font:500 clamp(2.6rem,7vw,7rem)/.98 StudioSerif,Georgia,serif;letter-spacing:-.04em;margin:.15em 0 .24em}
+.sequence-copy h1{color:#d5ae71;background:linear-gradient(115deg,#a56630,#f4dba3 74%);background-clip:text;-webkit-text-fill-color:transparent}
+.sequence-copy p{color:var(--muted-copy);max-width:44ch}
+.sequence-copy .maison-kicker{color:var(--gold-foil)}
+.sequence-copy .micro-spec{border-top:1px solid var(--line);padding-top:12px;margin-top:clamp(20px,7vh,74px);font-size:.84rem}
+.micro-spec strong{display:block;color:var(--cream);font-size:.69rem;letter-spacing:.12em;margin-bottom:5px}
+.scroll-cue{display:inline-block;margin-top:.55rem;color:var(--gold-foil);font-size:.82rem}
+.fragrance-sequence.center{text-align:center;z-index:3}
+.fragrance-sequence.center .sequence-copy{width:min(100%,820px);margin:auto}
+.fragrance-sequence.center p{margin-inline:auto}
+.fragrance-sequence.hours .sequence-copy{max-width:570px}
+.fragrance-sequence.hours h2{font-size:clamp(2.4rem,5vw,4.6rem)}
+.closing{text-align:center}
+.fragrance-phase{max-width:540px;margin:1.5rem 0 0}
+.fragrance-phase input{appearance:none;width:100%;height:26px;margin:0;cursor:ew-resize;background:transparent;color:var(--gold-foil)}
+.fragrance-phase input::-webkit-slider-runnable-track{height:1px;background:var(--line)}
+.fragrance-phase input::-moz-range-track{height:1px;background:var(--line)}
+.fragrance-phase input::-webkit-slider-thumb{appearance:none;width:9px;height:9px;margin-top:-4px;border:1px solid var(--gold-foil);background:var(--dark);transform:rotate(45deg)}
+.fragrance-phase input::-moz-range-thumb{width:8px;height:8px;border:1px solid var(--gold-foil);border-radius:0;background:var(--dark);transform:rotate(45deg)}
+.phase-stops{display:flex;justify-content:space-between;gap:8px}
+.phase-stops button,.fragrance-controls button{background:none;border:0;padding:0;cursor:pointer}
+.phase-stops button{color:var(--muted-copy);text-align:center}
+.phase-stops button[aria-pressed=true],.phase-stops button:hover{color:var(--gold-foil)}
+.phase-copy{min-height:3em;margin:0;color:var(--muted-copy);font-size:.9rem}
+.fragrance-chapter{margin:clamp(52px,10vw,130px) var(--inset) 0;border-top:1px solid var(--line);padding-top:clamp(20px,4vw,42px)}
+.lab{padding-bottom:55px}
+.fragrance-chapter h2{font-size:clamp(2rem,5vw,4rem);margin-bottom:.65em}
+.fragrance-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0}
+.fragrance-grid.specs{grid-template-columns:repeat(4,minmax(0,1fr))}
+.fragrance-grid div{border-top:1px solid var(--line);padding:18px 20px 19px 0}
+.fragrance-grid div+div{padding-left:20px;border-left:1px solid var(--line)}
+.fragrance-grid dd{margin:.55em 0 0;font:500 clamp(1.05rem,2.2vw,1.45rem)/1.35 StudioSerif,Georgia,serif}
+.lab summary{cursor:pointer}
+.lab p{color:var(--muted-copy);margin:.45em 0 0}
+.case-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:36px}
+.case-grid article{border-top:1px solid var(--line);padding:14px 0 18px}
+.case-grid h3{font:500 1.2rem StudioSerif,Georgia,serif;margin:0}
+.fragrance-controls:not([hidden]){display:flex;gap:15px;align-items:center;flex-wrap:wrap;margin:20px 0}
+.fragrance-controls :is(select,button){background:var(--dark);color:var(--cream);border:1px solid var(--line);padding:7px 9px}
+.fragrance-controls button[aria-pressed=true]{border-color:var(--gold-foil)}
+.disclosure{border-top:1px solid var(--line);padding-top:20px;font-style:italic}
+@media(max-width:720px){
+ .fragrance-sequence.split{grid-template-columns:1fr}
+ .fragrance-story[data-live] .fragrance-display{width:100%;right:0;height:52svh}
+ .fragrance-story[data-live] .fragrance-sequence.split{align-items:start;padding-top:54svh;padding-bottom:25px}
+ .sequence-copy :is(h1,h2){font-size:clamp(2.25rem,10vw,3.8rem)}
+ .sequence-copy .micro-spec{margin-top:14px}
+ .phase-copy{min-height:0}
+}
+@media(max-width:600px){
+ .fragrance-grid,.fragrance-grid.specs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .fragrance-grid div:nth-child(odd){padding-left:0;border-left:0}
+ .case-grid{grid-template-columns:1fr}
+ .phase-stops button{font-size:.59rem;letter-spacing:.09em}
+}
 </style>
 </head>
 <body>
 <main class="fragrance-page">
- <a href="../">ATW Studio</a>
- <h1>AFTER HOURS</h1>
- <p>Independent Fragrance Concept · Interactive 3D &amp; Motion</p>
- <section class="fragrance-story" data-fragrance-story aria-label="Bottle study">
- <div class="fragrance-viewer">
- <div class="fragrance-display">
-  <img src="frames/orbit/poster.webp" alt="AFTER HOURS fragrance bottle" width="440" height="360">
-  <div class="fragrance-preview" aria-hidden="true"></div>
+ <a class="maison-return" href="../">← Portfolio</a>
+ <div class="fragrance-story" data-fragrance-story>
+  <div class="fragrance-viewer">
+   <div class="fragrance-display">
+    <img src="frames/orbit/poster.webp" alt="After Hours Midnight crystal flacon" width="440" height="360">
+    <div class="fragrance-preview" aria-hidden="true"></div>
+   </div>
+  </div>
+  <div class="fragrance-sequences">
+   <section class="fragrance-sequence split" data-chapter="orbit" aria-labelledby="after-hours">
+    <div class="sequence-copy">
+     <div class="maison-kicker">ATW. Studio</div>
+     <h1 id="after-hours">After Hours</h1>
+     <div class="maison-kicker">Nocturne Collection</div>
+     <p class="micro-spec"><strong>Heavy flint crystal &amp; 32% Extrait de Parfum</strong>Cold-macerated ninety days for deep nocturnal sillage.</p>
+     <a class="scroll-cue" href="#quiet-hours">Scroll to explore ↓</a>
+    </div>
+   </section>
+   <section class="fragrance-sequence center" data-chapter="thesis" id="quiet-hours" aria-labelledby="thesis-heading">
+    <div class="sequence-copy">
+     <h2 id="thesis-heading">A scent of the quiet hours.</h2>
+     <p>What lingers after dusk. After Hours is a nocturnal study of warm amber, smoked iris, and cold city stone.</p>
+    </div>
+   </section>
+   <section class="fragrance-sequence split" data-chapter="macro" aria-labelledby="macro-heading">
+    <div class="sequence-copy">
+     <div class="maison-kicker">Maceration</div>
+     <h2 id="macro-heading">Amber in suspension</h2>
+     <p>Thirty-two percent pure parfum oil.</p>
+     <p class="micro-spec"><strong>Olfactory pyramid</strong>Top: Black cardamom &amp; bergamot · Heart: Smoked iris &amp; Atlas cedar · Base: Ambergris, aged oud &amp; vetiver.</p>
+    </div>
+   </section>
+   <section class="fragrance-sequence split" data-chapter="assembly" aria-labelledby="assembly-heading">
+    <div class="sequence-copy">
+     <div class="maison-kicker">Architecture</div>
+     <h2 id="assembly-heading">Layer by layer</h2>
+     <p>Engineered like fine horology · Batch N° 01 / 500.</p>
+     <p class="micro-spec"><strong>Heavy-base crystal &amp; machined collar</strong>Seamless optical glass paired with weighted anodized metal.</p>
+    </div>
+   </section>
+   <section class="fragrance-sequence split hours" data-chapter="hours" aria-labelledby="hours-heading">
+    <div class="sequence-copy">
+     <div class="maison-kicker">Midnight · Extrait de Parfum</div>
+     <h2 id="hours-heading">Last light to first train</h2>
+     <div class="fragrance-phase">
+      <input type="range" aria-label="Last Light to First Train" min="0" max="100" value="50" data-fragrance-phase>
+      <div class="phase-stops">
+       <button type="button" data-phase-stop="0" aria-pressed="false">18:00 Last Light</button>
+       <button type="button" data-phase-stop="50" aria-pressed="true">00:00 Midnight</button>
+       <button type="button" data-phase-stop="100" aria-pressed="false">06:00 First Train</button>
+      </div>
+      <p class="phase-copy" aria-live="polite">Smoked iris and Atlas cedar settle into the stillness of midnight.</p>
+     </div>
+    </div>
+   </section>
+  </div>
  </div>
- <label class="fragrance-phase"><span>Sunset</span><input type="range" aria-label="Sunset to Sunrise" min="0" max="100" value="30" data-fragrance-phase disabled><span>Sunrise</span></label>
- <div class="fragrance-controls" hidden>
-  <label>Creative Lab <select data-motion-preset><option value="balanced">Balanced</option><option value="snap">Architectural Snap</option><option value="drift">Nocturne Drift</option></select></label>
-  <button type="button" data-explode aria-pressed="false">Exploded view</button>
- </div>
- </div>
+ <section class="fragrance-chapter closing" aria-labelledby="closing-heading">
+  <div class="maison-kicker">The Nocturne Collection · by ATW.</div>
+  <h2 id="closing-heading">After Hours</h2>
+  <p>An independent fragrance concept by Anjalo Theophine Wilson.</p>
+ </section>
+ <section class="fragrance-chapter" aria-labelledby="notes-heading">
+  <h2 id="notes-heading">Olfactory pyramid</h2>
+  <dl class="fragrance-grid">
+   <div><dt>Top</dt><dd>Black Cardamom<br>Calabrian Bergamot</dd></div>
+   <div><dt>Heart</dt><dd>Smoked Iris<br>Atlas Cedar</dd></div>
+   <div><dt>Base</dt><dd>Ambergris<br>Aged Oud<br>Haitian Vetiver</dd></div>
+  </dl>
+ </section>
+ <section class="fragrance-chapter" aria-labelledby="specs-heading">
+  <h2 id="specs-heading">The extrait</h2>
+  <dl class="fragrance-grid specs">
+   <div><dt>Concentration</dt><dd>32% Extrait de Parfum</dd></div>
+   <div><dt>Maceration</dt><dd>90 Days in Oak</dd></div>
+   <div><dt>Longevity</dt><dd>12–16 Hours</dd></div>
+   <div><dt>Batch</dt><dd>N° 01 / 500</dd></div>
+  </dl>
+ </section>
+ <section class="fragrance-chapter lab" aria-labelledby="lab-heading">
+  <h2 id="lab-heading">Creative Lab</h2>
+  <div class="fragrance-controls" hidden>
+   <label>Motion preset <select data-motion-preset>
+    <option value="snap">Architectural Snap</option>
+    <option value="drift">Nocturne Drift</option>
+   </select></label>
+   <button type="button" data-explode aria-pressed="false">Exploded view</button>
+  </div>
+  <details>
+   <summary>Behind the flacon</summary>
+   <div class="case-grid">
+    <article><h3>Brief</h3><p>Give a fragrance the atmosphere of a city between last light and the first train.</p></article>
+    <article><h3>Sketches</h3><p>A low shoulder, a heavy foot and a cap that reads as a single piece.</p></article>
+    <article><h3>Design decisions</h3><p>Obsidian against clear crystal, with just enough gold to catch the light at the collar and on the glass.</p></article>
+    <article><h3>Build</h3><p>The glass, liquid core and closure are built separately, with a meniscus at the fill line and lettering that follows the front face.</p></article>
+    <article><h3>Testing</h3><p>Check the silhouette at a glance, then check the foil, collar and separated closure at close range.</p></article>
+    <article><h3>What I changed</h3><p>Softened the shoulder, deepened the foot and moved the lettering directly onto the glass.</p></article>
+   </div>
+  </details>
+  <p class="disclosure">An imaginary fragrance. A very real obsession with the details.</p>
  </section>
 </main>
 <script src="bottle.js"></script>
 <script>
+{
+  const timeline = document.querySelector('[data-fragrance-phase]');
+  const stops = [...document.querySelectorAll('[data-phase-stop]')];
+  const display = document.querySelector('.fragrance-display');
+  const copy = document.querySelector('.phase-copy');
+  const chapters = [
+    {label: '18:00 Last Light', text: 'Calabrian bergamot brightens the dark warmth of black cardamom.', halo: [88, 52, 29]},
+    {label: '00:00 Midnight', text: 'Smoked iris and Atlas cedar settle into the stillness of midnight.', halo: [36, 41, 69]},
+    {label: '06:00 First Train', text: 'Aged oud, ambergris and Haitian vetiver linger as the city wakes.', halo: [66, 62, 52]},
+  ];
+  function updateTimeline() {
+    const phase = Number(timeline.value) / 50;
+    const i = Math.min(1, Math.floor(phase));
+    const t = phase - i;
+    display.style.setProperty('--halo', chapters[i].halo.map((v, c) => Math.round(v + (chapters[i + 1].halo[c] - v) * t)).join(','));
+    const active = Math.round(phase);
+    if (copy.textContent !== chapters[active].text) copy.textContent = chapters[active].text;
+    timeline.setAttribute('aria-valuetext', chapters[active].label + ', ' + timeline.value + '%');
+    stops.forEach((stop, index) => stop.setAttribute('aria-pressed', String(index === active)));
+  }
+  timeline.addEventListener('input', updateTimeline);
+  stops.forEach(stop => stop.addEventListener('click', () => {
+    timeline.value = stop.dataset.phaseStop;
+    timeline.dispatchEvent(new Event('input', {bubbles: true}));
+  }));
+  updateTimeline();
+}
 loadPortfolioThree()
   .then(() => {
     mountFragrancePreview(document.querySelector('.fragrance-preview'));

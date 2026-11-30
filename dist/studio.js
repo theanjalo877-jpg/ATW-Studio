@@ -445,7 +445,7 @@ if (!reduced.matches) {
       fragranceLoader.disconnect();
       try {
         await loadPortfolioThree();
-        mountFragrancePreview(mount, fragrance.querySelector('.collection-glimpse'));
+        mountFragrancePreview(mount, fragrance.querySelector('.collection-glimpse'), {orbit: true});
       } catch {
         // The poster remains visible when the runtime or WebGL is unavailable.
       }

@@ -110,11 +110,13 @@ function studioEnvironment(T, renderer) {
   return environment;
 }
 
-function mountFragrancePreview(mount, interaction = mount.parentElement) {
+function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit = false} = {}) {
   const T = window.THREE;
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0, 0);
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.25;
   renderer.domElement.className = 'collection-canvas';
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1.72, 1.72, 1.72, -1.72, .1, 30);
@@ -125,11 +127,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
   scene.add(bottle);
   const environment = studioEnvironment(T, renderer);
   scene.environment = environment.texture;
-  const glass = new T.Mesh(superellipseLoft(T, t => crystalProfile(-.99 + 1.71 * t), 64, .095),
+  const glass = new T.Mesh(superellipseLoft(T, t => crystalProfile(-.99 + 1.71 * t), 64, .12),
     new T.MeshPhysicalMaterial({
-      color: 0x121418, transmission: .96, ior: 1.52, thickness: 1.5,
-      roughness: .025, metalness: 0, clearcoat: 1, clearcoatRoughness: .02,
-      attenuationColor: 0xbac7dc, attenuationDistance: 5,
+      color: 0x121418, transmission: .98, ior: 1.54, thickness: 2.2,
+      roughness: .02, metalness: 0, clearcoat: 1, clearcoatRoughness: .02,
+      attenuationColor: 0x181d28, attenuationDistance: 5,
       // Composite the reflective shell over the separately shaded liquid.
       transparent: true, opacity: .68, depthWrite: false,
     }));
@@ -141,13 +143,13 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
     attenuationDistance: .78, emissiveIntensity: .18, side: T.FrontSide,
   });
   const liquid = new T.Mesh(superellipseLoft(T, t => {
-    const [x, y, z] = crystalProfile(-.76 + 1.01 * t);
+    const [x, y, z] = crystalProfile(-.6822 + .9322 * t);
     return [x - .09, y, z - .09];
-  }, 64, 0, .012), liquidMaterial);
+  }, 64), liquidMaterial);
   bottle.add(liquid);
 
   const capMaterial = new T.MeshPhysicalMaterial({
-    color: 0x34363d, metalness: .92, roughness: .26, clearcoat: .35,
+    color: 0x0e1013, metalness: .95, roughness: .22, clearcoat: .35,
   });
   const cap = new T.Mesh(superellipseLoft(T, t => {
     const y = .785 + .43 * t;
@@ -157,7 +159,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
   }, 48), capMaterial);
   bottle.add(cap);
   const titanium = new T.MeshStandardMaterial({color: 0x131415, metalness: .86, roughness: .31});
-  const champagne = new T.MeshStandardMaterial({color: 0xa16424, metalness: .75, roughness: .24});
+  const champagne = new T.MeshStandardMaterial({color: 0xc89d54, metalness: .75, roughness: .24});
   const collar = new T.Group();
   for (const [bottom, top, x, z, material] of [
     [.70, .752, .258, .226, titanium],
@@ -172,40 +174,80 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
     const edge = .012 * (Math.abs(t * 2 - 1) ** 8);
     return [.111 - edge, .724 + .18 * t, .096 - edge];
   }, 24), champagne);
+  const nozzle = new T.Mesh(new T.CylinderGeometry(.025, .025, .006, 24),
+    new T.MeshStandardMaterial({color: 0x151416, metalness: .46, roughness: .28}));
+  nozzle.rotation.x = Math.PI / 2;
+  nozzle.position.set(0, .85, .097);
+  atomizer.add(nozzle);
   bottle.add(atomizer);
+  const dipTube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([
+    new T.Vector3(0, .73, -.02), new T.Vector3(.015, .3, -.035),
+    new T.Vector3(.052, -.28, -.048), new T.Vector3(.082, -.62, -.05),
+  ]), 32, .012, 12), new T.MeshStandardMaterial({
+    color: 0xb39673, transparent: true, opacity: .28, depthWrite: false, roughness: .28,
+  }));
+  bottle.add(dipTube);
 
   const label = document.createElement('canvas');
-  label.width = 448;
-  label.height = 448;
+  label.width = label.height = 2048;
   const ink = label.getContext('2d');
-  ink.fillStyle = '#e9b98b';
+  ink.fillStyle = '#fff';
   ink.textAlign = 'center';
-  ink.font = '67px Georgia';
-  ink.fillText('AFTER', 224, 189);
-  ink.fillText('HOURS', 224, 275);
-  ink.font = '24px sans-serif';
-  ink.fillText('ATW STUDIO', 224, 365);
+  function lettering(text, baseline, size, font, tracking) {
+    ink.font = size + 'px ' + font;
+    ink.letterSpacing = tracking + 'px';
+    ink.fillText(text, 1024, baseline);
+  }
+  lettering('AFTER HOURS', 671, 260, 'Georgia', 30);
+  lettering('MIDNIGHT', 955, 160, 'Georgia', 41);
+  lettering('EXTRAIT DE PARFUM', 1210, 91, 'sans-serif', 19);
+  lettering('PARIS · DUBAI', 1424, 93, 'sans-serif', 21);
+  lettering('100 ML   e   3.4 FL. OZ.   80% VOL.', 1770, 69, 'sans-serif', 10);
   const texture = new T.CanvasTexture(label);
-  texture.colorSpace = T.SRGBColorSpace;
-  const face = new T.Mesh(new T.PlaneGeometry(.92, .92), new T.MeshBasicMaterial({map: texture, transparent: true, depthWrite: false}));
-  face.position.set(0, -.14, .392);
+  const foil = new T.PlaneGeometry(1.08, 1.08, 32, 24);
+  const foilVertices = foil.attributes.position;
+  for (let i = 0; i < foilVertices.count; i++) {
+    const x = foilVertices.getX(i);
+    const y = foilVertices.getY(i) - .17;
+    const [width, , depth] = crystalProfile(y);
+    const z = depth * (1 - (Math.abs(x) / width) ** 3.6) ** (1 / 3.6);
+    foilVertices.setXYZ(i, x, y, z + .003);
+  }
+  foil.computeVertexNormals();
+  const face = new T.Mesh(foil, new T.MeshStandardMaterial({
+    map: texture, color: 0xc89d54, metalness: .63, roughness: .26,
+    emissive: 0x805323, emissiveMap: texture, emissiveIntensity: .42,
+    transparent: true, alphaTest: .07, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
+  }));
   face.renderOrder = 3;
   bottle.add(face);
 
-  const dusk = new T.Color(0xad5b35);
-  const dawn = new T.Color(0xe1ad70);
-  const duskAbsorption = new T.Color(0x793a55);
-  const dawnAbsorption = new T.Color(0xd69051);
+  const key = new T.DirectionalLight(0xffd7a0, 1.1);
+  const rim = new T.DirectionalLight(0x9ba9ff, .8);
+  key.position.set(-3, 2, 3);
+  rim.position.set(3, 2, -2);
+  scene.add(key, rim);
+  const palette = [
+    [0xb86b24, 0x8e4636, 0xffbb78, 0xa78cff, .58],
+    [0x2b3248, 0x463352, 0xc4ccff, 0x8a92df, .76],
+    [0xcbb894, 0xd69051, 0xffe4c0, 0xc0d4ff, 1.15],
+  ].map(colors => [...colors.slice(0, 4).map(hex => new T.Color(hex)), colors[4]]);
   const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
-  const preset = story?.querySelector('[data-motion-preset]');
-  const explode = story?.querySelector('[data-explode]');
+  const explode = mount.closest('.fragrance-page')?.querySelector('[data-explode]');
+  const presets = mount.closest('.fragrance-page')?.querySelector('[data-motion-preset]');
+  const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
   function updateLiquid() {
-    const phase = slider ? Number(slider.value) / 100 : .3;
-    liquidMaterial.color.copy(dusk).lerp(dawn, phase);
-    liquidMaterial.attenuationColor.copy(duskAbsorption).lerp(dawnAbsorption, phase);
+    const phase = slider ? Number(slider.value) / 50 : 1;
+    const step = Math.min(1, Math.floor(phase));
+    const t = phase - step;
+    const from = palette[step], to = palette[step + 1];
+    liquidMaterial.color.copy(from[0]).lerp(to[0], t);
+    liquidMaterial.attenuationColor.copy(from[1]).lerp(to[1], t);
     liquidMaterial.emissive.copy(liquidMaterial.attenuationColor);
-    liquidMaterial.attenuationDistance = T.MathUtils.lerp(.58, 1.15, phase);
+    liquidMaterial.attenuationDistance = T.MathUtils.lerp(from[4], to[4], t);
+    key.color.copy(from[2]).lerp(to[2], t);
+    rim.color.copy(from[3]).lerp(to[3], t);
   }
   updateLiquid();
 
@@ -214,8 +256,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
   const options = {signal: events.signal};
   let hoverX = 0, hoverY = 0, spin = 0, velocity = 0, dragX = 0;
   let pointerId = null, lastDrag = 0, dragVelocity = 0, dragged = false;
-  let frame = 0, previous = 0, visible = false;
-  let framing = 0, expansion = 0, aspect = 1, projectionScale = 1;
+  let frame = 0, previous = 0, visible = false, orbitAngle = 0, lift = 0;
+  let hovering = false, manualAssembly = null, manualArrived = false;
+  let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
   const basePitch = .08;
   const baseYaw = -.32;
   const smooth = value => {
@@ -244,28 +287,45 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
     if (!visible) return;
     const elapsed = previous ? Math.min((now - previous) / (1000 / 60), 6) : 1;
     previous = now;
-    const rate = preset?.value === 'snap' ? .10 : preset?.value === 'drift' ? .045 : .06;
+    const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .06;
     const weight = reduced.matches ? 1 : 1 - (1 - rate) ** elapsed;
     if (!reduced.matches && pointerId === null) {
       spin += velocity * elapsed;
       velocity *= .89 ** elapsed;
       if (Math.abs(velocity) < .0001) velocity = 0;
     }
+    if (orbit && !hovering && !reduced.matches) orbitAngle += elapsed * (Math.PI * 2 / (28 * 60));
+    lift = T.MathUtils.lerp(lift, orbit && hovering && !reduced.matches ? 1 : 0, weight);
+    let macro = 0, reveal = 0, closing = 0;
+    if (chapters.length) {
+      const position = Math.max(0, -chapters[0].getBoundingClientRect().top);
+      const index = chapters.findLastIndex(chapter => chapter.offsetTop <= position);
+      const start = chapters[index].offsetTop;
+      const next = chapters[index + 1]?.offsetTop;
+      const targetProgress = index + (next === undefined ? 0 : (position - start) / (next - start));
+      if (manualAssembly !== null) {
+        if (Math.abs(targetProgress - 3) < .12) manualArrived = true;
+        else if (manualArrived && Math.abs(targetProgress - 3) > .3) {
+          manualAssembly = null;
+          manualArrived = false;
+          explode.setAttribute('aria-pressed', 'false');
+        }
+      }
+      const scrollWeight = reduced.matches ? 1 : 1 - (1 - .08) ** elapsed;
+      currentProgress += (targetProgress - currentProgress) * scrollWeight;
+      macro = smooth(currentProgress / 2);
+      reveal = smooth(currentProgress - 2);
+      closing = smooth(currentProgress - 3);
+    }
     bottle.rotation.x = T.MathUtils.lerp(bottle.rotation.x, basePitch + hoverY * .08, weight);
-    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + hoverX * .14, weight);
-    bottle.position.y = reduced.matches ? 0 : Math.sin(now * .0008) * .03;
+    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + orbitAngle + .65 * macro + hoverX * .14, weight);
+    bottle.position.y = reduced.matches ? 0 : Math.sin(now * .0008) * .03 + lift * .045;
 
     if (story) {
-      const top = story.getBoundingClientRect().top;
-      const remaining = document.documentElement.scrollHeight - window.innerHeight - (top + window.scrollY);
-      const range = Math.max(1, Math.min(remaining, story.offsetHeight - story.firstElementChild.offsetHeight));
-      const progress = T.MathUtils.clamp(-top / range, 0, 1);
-      const macro = smooth((progress - .35) / .35);
-      const reveal = smooth((progress - .70) / .30);
-      const target = explode.getAttribute('aria-pressed') === 'true' ? 1 : reveal;
+      const target = manualAssembly === null ? reveal * (1 - closing) : Number(manualAssembly);
       expansion = T.MathUtils.lerp(expansion, target, weight);
-      const zoom = T.MathUtils.lerp(1 + .75 * macro, 1.25, expansion);
-      const targetY = T.MathUtils.lerp(.49 * macro, .42, expansion);
+      const zoom = T.MathUtils.lerp(T.MathUtils.lerp(1 + 1.1 * macro, 1, closing), 1.25, Math.max(expansion, reveal * (1 - closing)));
+      const targetY = T.MathUtils.lerp(.42 * macro * (1 - closing), .42, expansion);
       framing = T.MathUtils.lerp(framing, targetY, weight);
       const scale = 1 + .18 * expansion;
       if (Math.abs(camera.zoom - zoom) > .0001 || Math.abs(projectionScale - scale) > .0001) {
@@ -275,9 +335,16 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
       }
       camera.position.y = .32 + framing;
       camera.lookAt(0, framing, 0);
+      const opacity = 1 - smooth(1 - Math.abs(currentProgress - 1) / .65);
+      interaction.style.opacity = opacity;
+      interaction.style.pointerEvents = opacity < .3 ? 'none' : '';
       cap.position.y = .63 * expansion;
       collar.position.y = .19 * expansion;
       atomizer.position.y = .37 * expansion;
+      interaction.style.setProperty('--contact-shadow', 1 - .72 * macro);
+    } else if (orbit && Math.abs(camera.zoom - (1 + .08 * lift)) > .0001) {
+      camera.zoom = 1 + .08 * lift;
+      project();
     }
     render();
     frame = requestAnimationFrame(update);
@@ -300,7 +367,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
   }, options);
   explode?.addEventListener('click', () => {
     const pressed = explode.getAttribute('aria-pressed') === 'true';
-    explode.setAttribute('aria-pressed', String(!pressed));
+    manualAssembly = !pressed;
+    manualArrived = false;
+    explode.setAttribute('aria-pressed', String(manualAssembly));
+    chapters[3].scrollIntoView({behavior: reduced.matches ? 'instant' : 'smooth', block: 'start'});
   }, options);
 
   interaction.addEventListener('pointermove', event => {
@@ -320,7 +390,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
       hoverY = T.MathUtils.clamp(2 * (event.clientY - rect.top) / rect.height - 1, -1, 1);
     }
   }, options);
+  interaction.addEventListener('pointerenter', event => {
+    hovering = event.pointerType !== 'touch';
+  }, options);
   interaction.addEventListener('pointerleave', () => {
+    hovering = false;
     hoverX = hoverY = 0;
   }, options);
   if (story) {
@@ -356,12 +430,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement) {
       object.material?.dispose();
     });
     renderer.dispose();
-    if (slider) slider.disabled = true;
     if (story) delete story.dataset.live;
     if (explode) explode.closest('.fragrance-controls').hidden = true;
     delete mount.dataset.ready;
     renderer.domElement.remove();
   }, {once: true});
-  if (slider) slider.disabled = false;
   mount.dataset.ready = '';
 }
