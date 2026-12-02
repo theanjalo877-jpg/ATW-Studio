@@ -89,16 +89,16 @@ if ('IntersectionObserver' in window) {
           {filter: 'brightness(1)', textShadow: '0 0 0 transparent'},
           {filter: 'brightness(1.30)', textShadow: '0 0 .18em #b9dbff80'},
           {filter: 'brightness(1)', textShadow: '0 0 0 transparent'},
-        ], {duration: 1050, delay: index * 72, easing: 'ease-in-out'}));
+        ], {duration: 2600, delay: index * 125, easing: 'ease-in-out'}));
       });
     }
     const reveal = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('revealed');
-        reveal.unobserve(entry.target);
+        const inView = entry.isIntersecting && entry.intersectionRatio > 0;
+        entry.target.classList.toggle('in-view', inView);
+        if (inView) entry.target.classList.add('revealed');
       }
-    }, {threshold: .25});
+    }, {threshold: [0, .15]});
     document.querySelector('.fragrance-page').classList.add('has-reveals');
     document.querySelectorAll('.sequence-copy, .fragrance-chapter').forEach(spread => reveal.observe(spread));
   }

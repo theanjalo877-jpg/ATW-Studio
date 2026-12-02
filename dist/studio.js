@@ -275,15 +275,37 @@ for (const feature of document.querySelectorAll('.qame-film')) {
   syncButtons();
 }
 
+{
+  const qame = document.querySelector('#qame');
+  if (qame && 'IntersectionObserver' in window) {
+    const story = qame.querySelector('.qame-story');
+    const portrait = qame.querySelector('.qame-portrait-film');
+    const visible = new Set();
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (entry.isIntersecting && entry.intersectionRatio > 0) {
+          visible.add(entry.target);
+          if (entry.target === story) story.classList.add('qame-story-visible');
+        } else {
+          visible.delete(entry.target);
+        }
+      }
+      qame.classList.toggle('qame-in-view', visible.size > 0);
+    }, {threshold: [0, .08]});
+    observer.observe(story);
+    observer.observe(portrait);
+  }
+}
+
 if (!reduced.matches) {
   const storyObserver = new IntersectionObserver(entries => {
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
-      entry.target.classList.add(entry.target.classList.contains('qame-story') ? 'qame-story-visible' : 'atelier-visible');
+      entry.target.classList.add('atelier-visible');
       storyObserver.unobserve(entry.target);
     }
   }, {threshold:.3});
-  for (const [selector, ready] of [['.qame-story','qame-story-ready'], ['.atelier-feature','atelier-ready']]) {
+  for (const [selector, ready] of [['.atelier-feature','atelier-ready']]) {
     const feature = document.querySelector(selector);
     if (!feature) continue;
     feature.classList.add(ready);
@@ -460,9 +482,9 @@ if (!reduced.matches) {
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   if (skills && 'IntersectionObserver' in window && !reducedMotion.matches) {
     const reveal = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      reveal.disconnect();
-      if (reducedMotion.matches) return;
+      const inView = entry.isIntersecting && entry.intersectionRatio > 0;
+      skills.classList.toggle('in-view', inView);
+      if (!inView || skills.classList.contains('is-visible') || reducedMotion.matches) return;
 
       const heading = skills.querySelector('#skills-heading');
       const title = heading.textContent.trim();
@@ -485,7 +507,7 @@ if (!reduced.matches) {
       heading.setAttribute('aria-label', title);
       heading.replaceChildren(letters);
       skills.classList.add('is-visible');
-    }, {threshold: .10});
+    }, {threshold: [0, .10]});
     reveal.observe(skills);
   }
 }
