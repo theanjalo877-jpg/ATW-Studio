@@ -518,12 +518,15 @@ if (!reduced.matches) {
     const canvas = teaser.querySelector('canvas');
     const ink = canvas.getContext('2d');
     const acts = [...teaser.querySelectorAll('[data-pulse-act]')];
-    const buttons = [...teaser.querySelectorAll('[data-pulse-beat]')];
+    const word = teaser.querySelector('.pulse-word');
+    const period = 60 / 72;
+    const tracePeak = .515;
+    const visibleCycles = 3.4;
     const cues = [0, 2.2, 4.4, 7.5];
     const trace = [[0,0],[.26,0],[.31,-.13],[.355,.09],[.395,0],[.438,0],
       [.476,.27],[.515,-.8],[.55,.63],[.58,-.16],[.622,0],[.68,0],[.72,-.10],[.78,0],[1,0]];
-    let current = 3, time = 7.5, end = 7.5, previous = 0, frame = 0;
-    let width = 1, height = 1, nearby = false, started = false, autoplay = false;
+    let current = 3, time = 7.5, previous = 0, frame = 0;
+    let width = 1, height = 1, nearby = false, started = false;
 
     function show(beat) {
       current = beat;
@@ -533,17 +536,22 @@ if (!reduced.matches) {
         act.inert = inactive;
         act.setAttribute('aria-hidden', String(inactive));
       });
-      buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === beat - 1)));
     }
 
     function draw() {
+      const phase = (time / period) % 1;
+      const contraction = Math.exp(-(((phase - .055) / .045) ** 2));
+      const rebound = Math.exp(-(((phase - .24) / .09) ** 2));
+      word.style.translate = canAnimate() ? `0 ${-7 * contraction + 4 * rebound}px` : '';
       if (!ink) return;
       ink.clearRect(0, 0, width, height);
       const x0 = width * .075, y0 = height * .55;
       const range = width - 2 * x0;
       const amplitude = Math.min(height * .19, 104);
-      const progress = Math.min(time / 2.2, 1);
-      const intensity = time < 2.2 ? .72 : Math.max(.17, .47 - (time - 2.2) * .085);
+      const head = Math.min(time / 1.65, 1);
+      const rightPhase = time / period + tracePeak;
+      const leftPhase = rightPhase - visibleCycles * head;
+      const intensity = current === 3 ? .46 : .72;
       const colour = ink.createLinearGradient(x0, 0, width - x0, 0);
       colour.addColorStop(0, '#c87d4b00');
       colour.addColorStop(.22, '#c87d4b');
@@ -557,16 +565,18 @@ if (!reduced.matches) {
       ink.shadowBlur = 13;
       ink.lineWidth = 1.3;
       ink.beginPath();
-      ink.moveTo(x0, y0);
-      for (let i = 1; i < trace.length; i++) {
-        const [x,y] = trace[i];
-        const [lastX,lastY] = trace[i-1];
-        if (x > progress) {
-          const part = Math.max(0, (progress - lastX) / (x - lastX));
-          ink.lineTo(x0 + progress * range, y0 + (lastY + (y - lastY) * part) * amplitude);
-          break;
-        }
-        ink.lineTo(x0 + x * range, y0 + y * amplitude);
+      for (let i = 0; i <= 240; i++) {
+        const progress = i / 240;
+        const phase = leftPhase + visibleCycles * head * progress;
+        const cycle = phase - Math.floor(phase);
+        const segment = trace.findIndex(([x]) => x > cycle);
+        const [lastX, lastY] = trace[segment - 1];
+        const [x, y] = trace[segment];
+        const sample = lastY + (y - lastY) * (cycle - lastX) / (x - lastX);
+        const pointX = x0 + progress * head * range;
+        const pointY = y0 + sample * amplitude;
+        if (i === 0) ink.moveTo(pointX, pointY);
+        else ink.lineTo(pointX, pointY);
       }
       ink.stroke();
       ink.restore();
@@ -624,7 +634,7 @@ if (!reduced.matches) {
     }
 
     function schedule() {
-      if (!frame && nearby && !document.hidden && canAnimate() && time < end) frame = requestAnimationFrame(tick);
+      if (!frame && nearby && !document.hidden && canAnimate()) frame = requestAnimationFrame(tick);
     }
 
     function tick(now) {
@@ -632,35 +642,28 @@ if (!reduced.matches) {
       if (!nearby || document.hidden || !canAnimate()) { previous = 0; return; }
       const delta = previous ? (now - previous)/1000 : 0;
       previous = now;
-      time = Math.min(end, time + Math.min(.10, delta));
-      if (autoplay) {
-        const beat = time < cues[1] ? 1 : time < cues[2] ? 2 : 3;
-        if (beat !== current) show(beat);
-      }
+      time += Math.min(.10, delta);
+      const beat = time < cues[1] ? 1 : time < cues[2] ? 2 : 3;
+      if (beat !== current) show(beat);
       draw();
       schedule();
     }
 
-    function play(beat, sequence) {
+    function replay() {
       started = true;
       previous = 0;
-      autoplay = sequence && canAnimate();
-      const motion = canAnimate();
-      teaser.classList.toggle('pulse-static', !motion);
-      const next = motion ? beat : sequence ? 3 : beat;
-      time = motion ? cues[next-1] : cues[next];
-      end = motion && sequence ? cues[3] : cues[next];
-      show(next);
+      time = canAnimate() ? 0 : cues[3];
+      show(canAnimate() ? 1 : 3);
       draw();
       schedule();
     }
 
-    teaser.querySelector('.pulse-controls').hidden = false;
+    const replayButton = teaser.querySelector('.pulse-replay');
+    replayButton.addEventListener('click', replay);
+    teaser.querySelector('.pulse-controls').hidden = !canAnimate();
     teaser.classList.toggle('pulse-static', !canAnimate());
     if (canAnimate()) time = 0;
     show(canAnimate() ? 1 : 3);
-    buttons.forEach(button => button.addEventListener('click', () => play(Number(button.dataset.pulseBeat), false)));
-    teaser.querySelector('.pulse-replay').addEventListener('click', () => play(1, true));
     new ResizeObserver(resizeSignal).observe(teaser);
     new IntersectionObserver(([entry]) => {
       nearby = entry.isIntersecting && entry.intersectionRatio >= .25;
@@ -670,16 +673,18 @@ if (!reduced.matches) {
         cancelAnimationFrame(frame);
         frame = 0;
       } else if (!started && canAnimate()) {
-        play(1, true);
+        replay();
       }
       schedule();
     }, {threshold: [.25]}).observe(teaser);
     document.addEventListener('visibilitychange', () => { previous = 0; schedule(); });
     function syncPulseMotion() {
       teaser.classList.toggle('pulse-static', !canAnimate());
+      teaser.querySelector('.pulse-controls').hidden = !canAnimate();
       previous = 0;
       if (!canAnimate()) {
-        time = end = cues[3];
+        started = true;
+        time = Math.max(time, cues[3]);
         show(3);
         draw();
       }
