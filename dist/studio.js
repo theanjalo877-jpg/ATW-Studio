@@ -515,6 +515,9 @@ if (!reduced.matches) {
 {
   const teaser = document.querySelector('.pulse-teaser');
   if (teaser && 'IntersectionObserver' in window) {
+    const video = teaser.querySelector('.pulse-video');
+    video.autoplay = false;
+    video.pause();
     const canvas = teaser.querySelector('canvas');
     const ink = canvas.getContext('2d');
     const acts = [...teaser.querySelectorAll('[data-pulse-act]')];
@@ -522,10 +525,10 @@ if (!reduced.matches) {
     const period = 60 / 72;
     const tracePeak = .515;
     const visibleCycles = 3.4;
-    const cues = [0, 2.2, 4.4, 7.5];
+    const finalPage = 13;
     const trace = [[0,0],[.26,0],[.31,-.13],[.355,.09],[.395,0],[.438,0],
       [.476,.27],[.515,-.8],[.55,.63],[.58,-.16],[.622,0],[.68,0],[.72,-.10],[.78,0],[1,0]];
-    let current = 3, time = 7.5, previous = 0, frame = 0;
+    let current = 3, time = finalPage, previous = 0, frame = 0;
     let width = 1, height = 1, nearby = false, started = false;
 
     function show(beat) {
@@ -539,12 +542,16 @@ if (!reduced.matches) {
     }
 
     function draw() {
-      const phase = (time / period) % 1;
-      const contraction = Math.exp(-(((phase - .055) / .045) ** 2));
-      const rebound = Math.exp(-(((phase - .24) / .09) ** 2));
-      word.style.translate = canAnimate() ? `0 ${-7 * contraction + 4 * rebound}px` : '';
+      const hasFilm = !video.paused && !video.error && video.readyState >= 2;
+      const phase = ((hasFilm ? video.currentTime : time) / period) % 1;
+      const envelope = (center, spread) => Math.exp(-(((phase - center) / spread) ** 2));
+      const pulse = Math.min(1, envelope(.16, .15) + .55 * envelope(.39, .12));
+      word.style.translate = canAnimate() ? `0 ${-4 * pulse}px` : '';
+      word.style.scale = canAnimate() ? String(1 + .04 * pulse) : '';
+      word.style.setProperty('--pulse-glow', canAnimate() ? String(.18 + .38 * pulse) : '.18');
       if (!ink) return;
       ink.clearRect(0, 0, width, height);
+      if (hasFilm) return;
       const x0 = width * .075, y0 = height * .55;
       const range = width - 2 * x0;
       const amplitude = Math.min(height * .19, 104);
@@ -643,7 +650,8 @@ if (!reduced.matches) {
       const delta = previous ? (now - previous)/1000 : 0;
       previous = now;
       time += Math.min(.10, delta);
-      const beat = time < cues[1] ? 1 : time < cues[2] ? 2 : 3;
+      const beat = time < 5.5 ? 1 : time < 6.65 ? 0
+        : time < 11.85 ? 2 : time < finalPage ? 0 : 3;
       if (beat !== current) show(beat);
       draw();
       schedule();
@@ -652,7 +660,8 @@ if (!reduced.matches) {
     function replay() {
       started = true;
       previous = 0;
-      time = canAnimate() ? 0 : cues[3];
+      time = canAnimate() ? 0 : finalPage;
+      video.currentTime = 0;
       show(canAnimate() ? 1 : 3);
       draw();
       schedule();
@@ -675,19 +684,29 @@ if (!reduced.matches) {
       } else if (!started && canAnimate()) {
         replay();
       }
+      syncVideo();
       schedule();
     }, {threshold: [.25]}).observe(teaser);
-    document.addEventListener('visibilitychange', () => { previous = 0; schedule(); });
+    function syncVideo() {
+      if (nearby && !document.hidden && canAnimate()) video.play().catch(() => {});
+      else video.pause();
+    }
+    document.addEventListener('visibilitychange', () => {
+      previous = 0;
+      syncVideo();
+      schedule();
+    });
     function syncPulseMotion() {
       teaser.classList.toggle('pulse-static', !canAnimate());
       teaser.querySelector('.pulse-controls').hidden = !canAnimate();
       previous = 0;
       if (!canAnimate()) {
         started = true;
-        time = Math.max(time, cues[3]);
+        time = Math.max(time, finalPage);
         show(3);
         draw();
       }
+      syncVideo();
       schedule();
     }
     document.addEventListener('studio-motion', syncPulseMotion);
