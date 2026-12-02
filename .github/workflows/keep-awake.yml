@@ -1,0 +1,67 @@
+name: Keep ATW Studio awake
+
+on:
+  schedule:
+    - cron: '0 */4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Open each experience
+        run: |
+          python - <<'PY'
+          from time import monotonic
+
+          from playwright.sync_api import Error, sync_playwright
+
+          base_url = "https://atwstudio.streamlit.app/"
+          routes = {
+              "": "#full-name",
+              "?experience=after-hours": "h1#after-hours",
+              "?experience=meridian": "#meridian h1",
+          }
+
+          def wait_for_experience(page, selector):
+              deadline = monotonic() + 120
+              while monotonic() < deadline:
+                  for frame in page.frames:
+                      try:
+                          if frame.url == "about:srcdoc" and frame.locator(selector).count():
+                              return
+                          wake = frame.get_by_role("button", name="Yes, get this app back up!")
+                          if wake.is_visible():
+                              wake.click(timeout=3000)
+                      except Error:
+                          # Streamlit replaces frames while the app wakes.
+                          continue
+                  page.wait_for_timeout(500)
+              raise RuntimeError(f"Experience did not render at {page.url}")
+
+          with sync_playwright() as playwright:
+              browser = playwright.chromium.launch()
+              try:
+                  for route, selector in routes.items():
+                      page = browser.new_page()
+                      try:
+                          page.goto(base_url + route, wait_until="domcontentloaded", timeout=60000)
+                          wait_for_experience(page, selector)
+                          page.wait_for_load_state("networkidle", timeout=45000)
+                          page.wait_for_timeout(5000)
+                          print(f"Ready: {base_url + route}", flush=True)
+                      finally:
+                          page.close()
+              finally:
+                  browser.close()
+          PY

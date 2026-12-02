@@ -5,6 +5,11 @@ from pathlib import Path
 import re
 
 import streamlit as st
+
+if st.query_params.get("ping") == "1":
+    st.write("ok")
+    st.stop()
+
 from streamlit import runtime
 
 ASSETS = Path(__file__).with_name("dist")
@@ -23,8 +28,7 @@ def _video_bytes(path, _revision):
 
 
 def portfolio_video_urls(mobile):
-    # Register for each Streamlit session so the media route stays available
-    # for viewers who reach a film later. Only video uses HTTP; artwork is embedded.
+    # Streamlit tracks media references per session.
     manager = runtime.get_instance().media_file_mgr
     urls = []
     for name in PORTFOLIO_VIDEOS:
@@ -34,17 +38,8 @@ def portfolio_video_urls(mobile):
     return tuple(urls)
 
 
-def portfolio_html(mobile=False):
-    # Streamlit may rerun this launcher without reloading the embedded files.
-    assets = (*ASSETS.glob("*.*"), ASSETS / "meridian" / "index.html",
-              ASSETS / "meridian" / "frames" / "orbit" / "000.webp",
-              ASSETS / FRAGRANCE_POSTER, ASSETS / "after-hours" / "bottle.js")
-    revision = tuple((path.name, path.stat().st_mtime_ns) for path in sorted(assets) if path.is_file())
-    return _portfolio_html(portfolio_video_urls(mobile), revision)
-
-
-@st.cache_data(max_entries=4, show_spinner=False)
-def _portfolio_html(video_urls, revision):
+@st.cache_data(max_entries=2, show_spinner=False)
+def portfolio_html(revision):
     page = (ASSETS / "index.html").read_text(encoding="utf-8")
     styles = (ASSETS / "studio.css").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="maison.css">', f"<style>{(ASSETS / 'maison.css').read_text(encoding='utf-8')}</style>")
@@ -62,12 +57,6 @@ def _portfolio_html(video_urls, revision):
     page = page.replace('"meridian/frames/orbit/000.webp"', '"' + watch_frame_url("orbit/000.webp") + '"')
     page = page.replace('href="after-hours/"', 'href="/?experience=after-hours" target="_blank" rel="noopener noreferrer"')
     page = page.replace(f'"{FRAGRANCE_POSTER}"', f'"{webp_data_url(FRAGRANCE_POSTER)}"')
-    for name, url in video_urls:
-        # srcdoc inherits the Streamlit document URL. Community Cloud serves
-        # that document under /~/+/, so /media/... would bypass its app proxy.
-        # Resolve default media paths relative to the embedding app instead.
-        media_url = url[1:] if url.startswith("/media/") else url
-        page = page.replace(f'src="{name}"', f'src="{media_url}"')
     watch_page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
     three, model, *_ = re.findall(r"<script>(.*?)</script>", watch_page, flags=re.S)
     preview_script = f"""
@@ -103,16 +92,8 @@ def webp_data_url(path):
     return "data:image/webp;base64," + b64encode(data).decode("ascii")
 
 
-def meridian_html():
-    assets = ASSETS / "meridian"
-    files = (ASSETS / "maison.css", ASSETS / "maison.js", *assets.glob("calderis-*.jpg"), *assets.glob("frames/*/poster.webp"),
-             assets / "index.html", assets / "sand.js", assets / "editorial.css", assets / "editorial.js")
-    revision = tuple((str(path), path.stat().st_mtime_ns) for path in sorted(files))
-    return _meridian_html(revision)
-
-
 @st.cache_data(max_entries=2, show_spinner=False)
-def _meridian_html(revision):
+def meridian_html(revision):
     page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="../maison.css">', f"<style>{(ASSETS / 'maison.css').read_text(encoding='utf-8')}</style>")
     for name in ("calderis-together.jpg", "calderis-sand.jpg"):
@@ -131,7 +112,8 @@ def _meridian_html(revision):
     return page.replace('href="../"', 'href="/" target="_blank" rel="noopener noreferrer"')
 
 
-def _after_hours_html():
+@st.cache_data(max_entries=2, show_spinner=False)
+def after_hours_html(revision):
     assets = ASSETS / "after-hours"
     page = (assets / "index.html").read_text(encoding="utf-8")
     styles = (ASSETS / "studio.css").read_text(encoding="utf-8")
@@ -149,6 +131,50 @@ def _after_hours_html():
                         f'<script type="text/plain" id="three-runtime">{three}</script><script>{bottle}</script>')
     page = page.replace('"frames/orbit/poster.webp"', f'"{webp_data_url(FRAGRANCE_POSTER)}"')
     return page.replace('href="../"', 'href="/" target="_blank" rel="noopener noreferrer"')
+
+
+def asset_revision(files):
+    return tuple((str(path), path.stat().st_mtime_ns) for path in sorted(files))
+
+
+def experience_revisions():
+    meridian = ASSETS / "meridian"
+    fragrance = ASSETS / "after-hours"
+    watch_index = meridian / "index.html"
+    maison = (ASSETS / "maison.css", ASSETS / "maison.js")
+    poster = ASSETS / FRAGRANCE_POSTER
+    return (
+        asset_revision((*maison, ASSETS / "index.html", ASSETS / "studio.css",
+                        ASSETS / "studio.js", *ASSETS.glob("*.webp"), watch_index,
+                        meridian / "frames/orbit/000.webp", poster, fragrance / "bottle.js")),
+        asset_revision((*maison, watch_index, *meridian.glob("calderis-*.jpg"),
+                        *meridian.glob("frames/*/poster.webp"), meridian / "sand.js",
+                        meridian / "editorial.css", meridian / "editorial.js")),
+        asset_revision((ASSETS / "maison.css", ASSETS / "studio.css", watch_index, poster,
+                        *(fragrance / name for name in
+                          ("index.html", "editorial.css", "editorial.js", "bottle.js")))),
+    )
+
+
+@st.cache_resource(max_entries=1, show_spinner=False)
+def warm_experiences(portfolio_revision, meridian_revision, fragrance_revision):
+    return (
+        portfolio_html(portfolio_revision),
+        meridian_html(meridian_revision),
+        after_hours_html(fragrance_revision),
+    )
+
+
+HEALTH_HEARTBEAT = """
+<script>
+(() => {
+  const health = new URL('_stcore/health', document.baseURI);
+  setInterval(() => {
+    if (!document.hidden) fetch(health, { cache: 'no-store' }).catch(() => {});
+  }, 240000);
+})();
+</script>
+"""
 
 
 experience = st.query_params.get("experience")
@@ -191,13 +217,19 @@ body:has(.st-key-portfolio_viewport iframe),
 """)
 if experience == "emirati":
     st.query_params["experience"] = "meridian"
-user_agent = st.context.headers.get("User-Agent", "")
-is_mobile = bool(re.search(r"Android|iPhone|iPad|iPod|Mobile", user_agent, re.I))
+portfolio, meridian, fragrance = warm_experiences(*experience_revisions())
 if is_watch:
-    page = meridian_html()
+    page = meridian
 elif is_fragrance:
-    page = _after_hours_html()
+    page = fragrance
 else:
-    page = portfolio_html(mobile=is_mobile)
+    user_agent = st.context.headers.get("User-Agent", "")
+    is_mobile = bool(re.search(r"Android|iPhone|iPad|iPod|Mobile", user_agent, re.I))
+    page = portfolio
+    for name, url in portfolio_video_urls(is_mobile):
+        # Resolve media through the app proxy when hosted under a subpath.
+        path = url.removeprefix("/") if url.startswith("/media/") else url
+        page = page.replace(f'src="{name}"', f'src="{path}"')
 with st.container(key="portfolio_viewport"):
-    st.iframe(page, height=850, alt=page_title)
+    st.iframe(page.replace("</body>", f"{HEALTH_HEARTBEAT}</body>", 1),
+              height=850, alt=page_title)
