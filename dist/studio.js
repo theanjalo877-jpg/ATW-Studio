@@ -511,3 +511,182 @@ if (!reduced.matches) {
     reveal.observe(skills);
   }
 }
+
+{
+  const teaser = document.querySelector('.pulse-teaser');
+  if (teaser && 'IntersectionObserver' in window) {
+    const canvas = teaser.querySelector('canvas');
+    const ink = canvas.getContext('2d');
+    const acts = [...teaser.querySelectorAll('[data-pulse-act]')];
+    const buttons = [...teaser.querySelectorAll('[data-pulse-beat]')];
+    const cues = [0, 2.2, 4.4, 7.5];
+    const trace = [[0,0],[.26,0],[.31,-.13],[.355,.09],[.395,0],[.438,0],
+      [.476,.27],[.515,-.8],[.55,.63],[.58,-.16],[.622,0],[.68,0],[.72,-.10],[.78,0],[1,0]];
+    let current = 3, time = 7.5, end = 7.5, previous = 0, frame = 0;
+    let width = 1, height = 1, nearby = false, started = false, autoplay = false;
+
+    function show(beat) {
+      current = beat;
+      teaser.dataset.beat = beat;
+      acts.forEach((act, i) => {
+        const inactive = i !== beat - 1;
+        act.inert = inactive;
+        act.setAttribute('aria-hidden', String(inactive));
+      });
+      buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === beat - 1)));
+    }
+
+    function draw() {
+      if (!ink) return;
+      ink.clearRect(0, 0, width, height);
+      const x0 = width * .075, y0 = height * .55;
+      const range = width - 2 * x0;
+      const amplitude = Math.min(height * .19, 104);
+      const progress = Math.min(time / 2.2, 1);
+      const intensity = time < 2.2 ? .72 : Math.max(.17, .47 - (time - 2.2) * .085);
+      const colour = ink.createLinearGradient(x0, 0, width - x0, 0);
+      colour.addColorStop(0, '#c87d4b00');
+      colour.addColorStop(.22, '#c87d4b');
+      colour.addColorStop(.53, '#e09f6e');
+      colour.addColorStop(.72, '#14b8a6');
+      colour.addColorStop(1, '#14b8a600');
+      ink.save();
+      ink.globalAlpha = intensity;
+      ink.strokeStyle = colour;
+      ink.shadowColor = '#c87d4b';
+      ink.shadowBlur = 13;
+      ink.lineWidth = 1.3;
+      ink.beginPath();
+      ink.moveTo(x0, y0);
+      for (let i = 1; i < trace.length; i++) {
+        const [x,y] = trace[i];
+        const [lastX,lastY] = trace[i-1];
+        if (x > progress) {
+          const part = Math.max(0, (progress - lastX) / (x - lastX));
+          ink.lineTo(x0 + progress * range, y0 + (lastY + (y - lastY) * part) * amplitude);
+          break;
+        }
+        ink.lineTo(x0 + x * range, y0 + y * amplitude);
+      }
+      ink.stroke();
+      ink.restore();
+
+      const space = Math.max(0, Math.min(1, (time - 1.8) / 1.25));
+      if (space) {
+        const points = Array.from({length: 18}, (_, i) => {
+          const angle = i * 2.39996 + time * (.09 + i % 3 * .027);
+          const radius = (.36 + (i % 5) * .15) * Math.min(width * .43, 520);
+          const depth = (Math.sin(angle) + 1) / 2;
+          return [width * .5 + Math.cos(angle) * radius, height * .49 + Math.sin(angle*1.31+i)*radius*.41, depth];
+        });
+        ink.save();
+        ink.globalAlpha = .44 * space;
+        points.forEach(([x,y,z], i) => {
+          const [nextX,nextY] = points[(i+5) % points.length];
+          ink.strokeStyle = i % 2 ? '#c87d4b2e' : '#14b8a62a';
+          ink.beginPath(); ink.moveTo(x,y); ink.lineTo(nextX,nextY); ink.stroke();
+          ink.fillStyle = i % 2 ? '#c87d4b' : '#14b8a6';
+          ink.beginPath(); ink.arc(x,y,.65+z*1.35,0,Math.PI*2); ink.fill();
+        });
+        ink.restore();
+      }
+      if (time > 4.4) {
+        const shift = Math.min(1, (time-4.4)/2.6);
+        const flareX = width * (.25 + shift*.50);
+        const size = Math.max(1, width * .42);
+        const flare = ink.createRadialGradient(flareX, y0, 0, flareX, y0, size);
+        flare.addColorStop(0, '#c87d4b32');
+        flare.addColorStop(.30, '#14b8a620');
+        flare.addColorStop(1, '#07080a00');
+        ink.save();
+        ink.globalAlpha = .18 + Math.sin(shift*Math.PI)*.65;
+        ink.translate(0,y0);ink.scale(1,.26);ink.translate(0,-y0);
+        ink.fillStyle = flare;ink.fillRect(0,y0-size,width,size*2);
+        ink.restore();
+        const shock = Math.max(0, (time-4.58)/1.65);
+        if (shock > 0 && shock < 1) {
+          ink.strokeStyle = 'rgba(20,184,166,' + .23*(1-shock)**2 + ')';
+          ink.beginPath();
+          ink.ellipse(width*.44,y0,16+width*.42*shock,9+height*.30*shock,0,0,Math.PI*2);
+          ink.stroke();
+        }
+      }
+    }
+
+    function resizeSignal() {
+      [width, height] = [teaser.clientWidth || 1, teaser.clientHeight || 1];
+      if (!ink) return;
+      const density = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width*density);
+      canvas.height = Math.round(height*density);
+      ink.setTransform(density,0,0,density,0,0);
+      draw();
+    }
+
+    function schedule() {
+      if (!frame && nearby && !document.hidden && canAnimate() && time < end) frame = requestAnimationFrame(tick);
+    }
+
+    function tick(now) {
+      frame = 0;
+      if (!nearby || document.hidden || !canAnimate()) { previous = 0; return; }
+      const delta = previous ? (now - previous)/1000 : 0;
+      previous = now;
+      time = Math.min(end, time + Math.min(.10, delta));
+      if (autoplay) {
+        const beat = time < cues[1] ? 1 : time < cues[2] ? 2 : 3;
+        if (beat !== current) show(beat);
+      }
+      draw();
+      schedule();
+    }
+
+    function play(beat, sequence) {
+      started = true;
+      previous = 0;
+      autoplay = sequence && canAnimate();
+      const motion = canAnimate();
+      teaser.classList.toggle('pulse-static', !motion);
+      const next = motion ? beat : sequence ? 3 : beat;
+      time = motion ? cues[next-1] : cues[next];
+      end = motion && sequence ? cues[3] : cues[next];
+      show(next);
+      draw();
+      schedule();
+    }
+
+    teaser.querySelector('.pulse-controls').hidden = false;
+    teaser.classList.toggle('pulse-static', !canAnimate());
+    if (canAnimate()) time = 0;
+    show(canAnimate() ? 1 : 3);
+    buttons.forEach(button => button.addEventListener('click', () => play(Number(button.dataset.pulseBeat), false)));
+    teaser.querySelector('.pulse-replay').addEventListener('click', () => play(1, true));
+    new ResizeObserver(resizeSignal).observe(teaser);
+    new IntersectionObserver(([entry]) => {
+      nearby = entry.isIntersecting && entry.intersectionRatio >= .25;
+      teaser.classList.toggle('pulse-in-view', nearby);
+      previous = 0;
+      if (!nearby) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      } else if (!started && canAnimate()) {
+        play(1, true);
+      }
+      schedule();
+    }, {threshold: [.25]}).observe(teaser);
+    document.addEventListener('visibilitychange', () => { previous = 0; schedule(); });
+    function syncPulseMotion() {
+      teaser.classList.toggle('pulse-static', !canAnimate());
+      previous = 0;
+      if (!canAnimate()) {
+        time = end = cues[3];
+        show(3);
+        draw();
+      }
+      schedule();
+    }
+    document.addEventListener('studio-motion', syncPulseMotion);
+    reduced.addEventListener('change', syncPulseMotion);
+    resizeSignal();
+  }
+}
