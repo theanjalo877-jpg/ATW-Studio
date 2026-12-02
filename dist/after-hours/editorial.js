@@ -4,9 +4,9 @@
   const display = document.querySelector('.fragrance-display');
   const copy = document.querySelector('.phase-copy');
   const chapters = [
-    {label: '18:00 Last Light', text: 'Saffron warms blood orange and labdanum in the last light.', halo: [88, 52, 29]},
-    {label: '00:00 Midnight', text: 'Black cardamom, smoked iris and aged oud settle into the stillness of midnight.', halo: [36, 41, 69]},
-    {label: '06:00 First Train', text: 'Bergamot, white tea and rain-cooled cedar linger as the city wakes.', halo: [66, 62, 52]},
+    {label: '18:00 Last Light', text: 'Saffron warms blood orange and labdanum in the last light.', halo: [64, 91, 123]},
+    {label: '00:00 Midnight', text: 'Black cardamom, smoked iris and aged oud settle into the stillness of midnight.', halo: [44, 62, 99]},
+    {label: '06:00 First Train', text: 'Bergamot, white tea and rain-cooled cedar linger as the city wakes.', halo: [78, 99, 126]},
   ];
   function updateTimeline() {
     const phase = Number(timeline.value) / 50;
@@ -25,24 +25,6 @@
   }));
   updateTimeline();
 }
-{
-  if ('IntersectionObserver' in window && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    const editorial = document.querySelector('.fragrance-editorial');
-    const reveal = new IntersectionObserver(entries => {
-      for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        entry.target.classList.add('revealed');
-        reveal.unobserve(entry.target);
-      }
-    }, {threshold: .12});
-    editorial.classList.add('editorial-reveals');
-    editorial.querySelectorAll('.fragrance-chapter, .fragrance-grid div, .case-grid article').forEach((element, index) => {
-      element.dataset.reveal = '';
-      element.style.setProperty('--reveal-delay', (index % 4) * 70 + 'ms');
-      reveal.observe(element);
-    });
-  }
-}
 const storyRoot = document.querySelector('[data-fragrance-story]');
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 if ('IntersectionObserver' in window) {
@@ -50,46 +32,20 @@ if ('IntersectionObserver' in window) {
   new IntersectionObserver(([entry]) => {
     storyRoot.classList.toggle('past-hero', !entry.isIntersecting);
   }).observe(hero);
+
   if (!motionPreference.matches) {
-    const headingObserver = new IntersectionObserver(entries => {
+    const reveal = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
-        entry.target.classList.add('revealed-heading');
-        headingObserver.unobserve(entry.target);
+        entry.target.classList.add('revealed');
+        reveal.unobserve(entry.target);
       }
-    }, {threshold:.2});
-    document.querySelector('.fragrance-page').classList.add('letter-sweep');
-    document.querySelectorAll('.sequence-copy h1, .sequence-copy h2, .fragrance-chapter h2').forEach(heading => {
-      const label = heading.textContent;
-      // Script accents stay whole so their connecting strokes remain joined.
-      if (heading.classList.contains('after-hours-script')) return;
-      heading.setAttribute('aria-label', label);
-      let index = 0;
-      const words = label.split(/(\s+)/).map(token => {
-        if (!token.trim()) return document.createTextNode(token);
-        const word = document.createElement('span');
-        word.className = 'heading-word';
-        word.setAttribute('aria-hidden','true');
-        for (const letter of token) {
-          const character = document.createElement('span');
-          character.className = 'char';
-          character.style.setProperty('--i', index++);
-          character.textContent = letter;
-          word.append(character);
-        }
-        return word;
-      });
-      heading.replaceChildren(...words);
-      headingObserver.observe(heading);
-    });
+    }, {threshold: .25});
+    document.querySelector('.fragrance-page').classList.add('has-reveals');
+    document.querySelectorAll('.sequence-copy, .fragrance-chapter').forEach(spread => reveal.observe(spread));
   }
 }
-const preset = document.querySelector('[data-motion-preset]');
-preset.addEventListener('change', () => {
-  document.querySelector('[data-preset-rationale]').textContent = preset.value === 'drift'
-    ? 'Longer easing lets the flacon settle slowly after each gesture.'
-    : 'Shorter easing keeps the flacon close to the scroll and pointer.';
-});
+
 function startFlacon() {
   loadPortfolioThree().then(() => {
     mountFragrancePreview(document.querySelector('.fragrance-preview'));

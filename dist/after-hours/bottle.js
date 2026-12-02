@@ -30,7 +30,7 @@ function superellipseContour(sides) {
 }
 
 function superellipseLoft(T, profile, levels, {punt = 0, openTop = false} = {}) {
-  const sides = 160;
+  const sides = 128;
   const positions = [];
   const indices = [];
   const contour = superellipseContour(sides);
@@ -74,15 +74,71 @@ function superellipseLoft(T, profile, levels, {punt = 0, openTop = false} = {}) 
   return geometry;
 }
 
+const bodyBase = -1.62;
+const bodyHeight = 2.55;
+
 function crystalProfile(y) {
-  const foot = Math.sqrt(1 - Math.min(1, Math.max(0, (-.83 - y) / .16)) ** 2);
-  const shoulder = Math.min(1, Math.max(0, (y - .29) / .43));
+  const foot = Math.sqrt(1 - Math.min(1, Math.max(0, (bodyBase + .14 - y) / .14)) ** 2);
+  const shoulder = Math.min(1, Math.max(0, (y - .81) / .12));
   const roll = shoulder ** 3 * (10 + shoulder * (-15 + 6 * shoulder));
-  return [.65 - .10 * (1 - foot) - .405 * roll, y, .39 - .075 * (1 - foot) - .16 * roll];
+  return [.50 - .075 * (1 - foot) - .258 * roll, y, .36 - .063 * (1 - foot) - .118 * roll];
+}
+
+function volcanicStone(T, seed) {
+  const geometry = new T.IcosahedronGeometry(1, 19);
+  const points = geometry.attributes.position;
+  const colors = [];
+  const dark = new T.Color(0x07090d);
+  const ash = new T.Color(0x7a899a);
+  const color = new T.Color();
+  function hash(x, y, z) {
+    const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed) * 43758.5453;
+    return n - Math.floor(n);
+  }
+  function noise(x, y, z) {
+    const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
+    const ease = t => t * t * (3 - 2 * t);
+    const mix = T.MathUtils.lerp;
+    const a = ease(x - i), b = ease(y - j), c = ease(z - k);
+    const plane = q => mix(mix(hash(i,j,q),hash(i+1,j,q),a),mix(hash(i,j+1,q),hash(i+1,j+1,q),a),b);
+    return mix(plane(k), plane(k+1), c);
+  }
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    const shape = noise(x * 2.3, y * 2.5, z * 2.3);
+    const fractures = noise(x * 7, y * 9, z * 7);
+    const grains = noise(x * 22, y * 21, z * 22);
+    const taper = .95 - .23 * Math.max(y, 0);
+    const radius = .72 + shape * .56 + fractures * .21 + grains * .07;
+    points.setXYZ(i, x * radius * taper + y * .25, y * radius, z * radius);
+    color.copy(dark).lerp(ash, Math.pow(fractures * .48 + grains * .52, 2.1));
+    colors.push(color.r, color.g, color.b);
+  }
+  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
+  const material = new T.MeshStandardMaterial({
+    vertexColors: true, color: 0xb7c4d7, roughness: .85, metalness: .11, envMapIntensity: .65,
+  });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 stonePoint;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      stonePoint = position;
+    `);
+    shader.fragmentShader = 'varying vec3 stonePoint;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      vec3 p = stonePoint;
+      float grain = sin(91.0*p.x + 13.0*sin(35.0*p.z)) * sin(82.0*p.y + 11.0*sin(37.0*p.x));
+      float vein = pow(max(0.0, sin(24.0*p.y + 6.0*sin(12.0*p.x + 9.0*p.z))), 12.0);
+      float ridge = smoothstep(.12, .83, p.y + .22*p.x);
+      diffuseColor.rgb *= .69 + .51*grain*grain + ridge*vein*.8;
+      diffuseColor.rgb += vec3(.024,.031,.045)*ridge*vein;
+    `);
+  };
+  return new T.Mesh(geometry, material);
 }
 
 function meniscusGeometry(T, width, depth, height) {
-  const sides = 160;
+  const sides = 128;
   const rings = 48;
   const contour = superellipseContour(sides);
   const positions = [0, height, 0];
@@ -117,10 +173,10 @@ function studioEnvironment(T, renderer) {
   const height = 192;
   const data = new Float32Array(width * height * 4);
   const lights = [
-    {angle: -.93, spread: .16, reach: .64, rgb: [3.6, 2.8, 2.35]},
+    {angle: -.93, spread: .16, reach: .64, rgb: [3.15, 3.28, 3.48]},
     {angle: 1.02, spread: .21, reach: .72, rgb: [1.65, 1.9, 2.5]},
-    {angle: -2.45, spread: .39, reach: .48, rgb: [1.95, .86, .39]},
-    {angle: 2.42, spread: .44, reach: .54, rgb: [.53, .68, 1.87]},
+    {angle: -2.45, spread: .39, reach: .48, rgb: [.40, .55, .79]},
+    {angle: 2.42, spread: .44, reach: .54, rgb: [.43, .63, 1.18]},
   ];
   for (let y = 0; y < height; y++) {
     const latitude = Math.PI * ((y + .5) / height - .5);
@@ -175,87 +231,116 @@ function engravingNormalMap(T, relief) {
   return new T.CanvasTexture(canvas);
 }
 
-function createCloudLayers(T, scene) {
-  const geometry = new T.PlaneGeometry(5.8, 4.2);
-  const layers = [];
-  for (let i = 0; i < 3; i++) {
-    const material = new T.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: T.AdditiveBlending,
-      uniforms: {
-        drift: {value: i * 1.8}, opacity: {value: [.19, .13, .11][i]},
-        blue: {value: new T.Color(0x5366a2)}, amber: {value: new T.Color(0x9b572b)},
-        flash: {value: 0}, screenSize: {value: new T.Vector2(1, 1)},
-      },
-      vertexShader: `
-        varying vec2 coords;
-        void main() {
-          coords = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+function createLuxuryStorm(T, rimLight) {
+  const scene = new T.Scene();
+  const uniforms = {
+    uTime: {value: 0},
+    uFlash: {value: 0},
+    uStrikePos: {value: new T.Vector2(.65, .72)},
+    uIsMobile: {value: 0},
+  };
+  const geometry = new T.PlaneGeometry(2, 2);
+  const material = new T.ShaderMaterial({
+    uniforms, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = vec4(position.xy, .999, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec2 vUv;
+      uniform float uTime, uFlash, uIsMobile;
+      uniform vec2 uStrikePos;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
+      float noise(vec2 p) {
+        vec2 i = floor(p), f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
+                   mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+      }
+      float fbm(vec2 p) {
+        float v = 0.0, a = .5;
+        for (int i = 0; i < 4; i++) {
+          if (i >= 2 && uIsMobile > .5) break;
+          v += a * noise(p);
+          p = p * 2.03 + vec2(1.7, 9.2);
+          a *= .5;
         }
-      `,
-      fragmentShader: `
-        uniform float drift, opacity, flash;
-        uniform vec3 blue, amber;
-        uniform vec2 screenSize;
-        varying vec2 coords;
-        float hash(vec2 p) { return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-        float noise(vec2 p) {
-          vec2 c = floor(p), f = fract(p);
-          f = f*f*(3.0-2.0*f);
-          return mix(mix(hash(c),hash(c+vec2(1.,0.)),f.x),
-                     mix(hash(c+vec2(0.,1.)),hash(c+vec2(1.,1.)),f.x),f.y);
-        }
-        void main() {
-          vec2 p = coords - .5;
-          vec2 q = p * vec2(6.,10.) + vec2(drift,drift*.19);
-          float n = noise(q)*.58 + noise(q*2.03)*.28 + noise(q*4.21)*.14;
-          float cloud = smoothstep(.38,.79,n);
-          float vignette = 1.0-smoothstep(.12,.58,length(p*vec2(1.,1.19)));
-          float glow = exp(-dot(p-vec2(.16,.09),p-vec2(.16,.09))*13.0);
-          vec3 tint = mix(amber,blue,smoothstep(-.28,.37,p.x));
-          vec3 light = tint + vec3(.23,.38,.68)*flash*glow;
-          vec2 screen = abs(2.0 * gl_FragCoord.xy / screenSize - 1.0);
-          float screenFade = 1.0 - smoothstep(.72, 1.0, max(screen.x, screen.y));
-          gl_FragColor = vec4(light, screenFade*vignette*(cloud*opacity+flash*glow*.12));
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `,
-    });
-    const layer = new T.Mesh(geometry, material);
-    layer.position.set((i - 1) * .27, (1 - i) * .16, -2.0 - i * .65);
-    layer.renderOrder = -5 + i;
-    layers.push(layer);
-    scene.add(layer);
+        return v;
+      }
+      void main() {
+        vec2 uv = vUv * vec2(2.2, 1.4);
+        float drift = fbm(uv + vec2(uTime * .025, -uTime * .01));
+        float detail = fbm(uv * 2.4 - vec2(uTime * .04, 0.0));
+        float cloud = smoothstep(.38, .85, drift * .7 + detail * .3);
+        float edge = smoothstep(0.0, .25, vUv.x) * (1.0 - smoothstep(.75, 1.0, vUv.x))
+                   * smoothstep(0.0, .22, vUv.y) * (1.0 - smoothstep(.78, 1.0, vUv.y));
+        float glow = exp(-distance(vUv, uStrikePos) * 3.4) * uFlash * (.45 + cloud * 1.15);
+        vec3 color = vec3(.11, .12, .14) + vec3(.62, .76, .96) * glow;
+        gl_FragColor = vec4(color, clamp((cloud * .12 + glow * .54) * edge, 0.0, .70));
+      }`,
+  });
+  const mesh = new T.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  scene.add(mesh);
+  let nextStrike = 2.5;
+  let age = -1;
+
+  function triggerStrike() {
+    age = 0;
+    nextStrike = 8 + Math.random() * 8;
+    uniforms.uStrikePos.value.set(.45 + Math.random() * .4, .55 + Math.random() * .3);
   }
-  return {layers, geometry};
+
+  function update(dt, elapsed, enabled, reduced) {
+    uniforms.uTime.value = reduced ? 0 : elapsed;
+    let flash = 0;
+    if (enabled && !reduced) {
+      nextStrike -= dt;
+      if (nextStrike <= 0) triggerStrike();
+      if (age >= 0) {
+        age += dt;
+        const leader = Math.max(0, 1 - Math.abs(age - .052) / .052);
+        const returnStroke = Math.max(0, 1 - Math.abs(age - .172) / .052);
+        const afterglow = age > .172 ? .16 * Math.exp(-(age - .172) * 13) : 0;
+        flash = leader * .68 + returnStroke * .49 + afterglow;
+        if (age >= .64) age = -1;
+      }
+    } else {
+      age = -1;
+    }
+    uniforms.uFlash.value = flash;
+    rimLight.intensity = .8 + flash * 3.6;
+  }
+  return {scene, geometry, material, update, triggerStrike};
 }
 
 // Serif outlines from Liberation Serif (SIL Open Font License).
-const goldOutlines = {"A":[1479,[["M",461,53],["L",461,0],["L",20,0],["L",20,53],["L",172,80],["L",629,1352],["L",819,1352],["L",1294,80],["L",1464,53],["L",1464,0],["L",897,0],["L",897,53],["L",1077,80],["L",944,467],["L",416,467],["L",281,80],["M",676,1208],["L",446,557],["L",913,557]]],"F":[1139,[["M",424,602],["L",424,80],["L",647,53],["L",647,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,692],["L",819,692],["L",850,852],["L",911,852],["L",911,440],["L",850,440],["L",819,602]]],"T":[1251,[["M",315,0],["L",315,53],["L",528,80],["L",528,1255],["L",477,1255],["Q",224,1255,131,1235],["L",104,1026],["L",37,1026],["L",37,1341],["L",1217,1341],["L",1217,1026],["L",1149,1026],["L",1122,1235],["Q",1092,1242,991,1248],["Q",890,1253,770,1253],["L",721,1253],["L",721,80],["L",934,53],["L",934,0]]],"E":[1251,[["M",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,727],["L",786,727],["L",817,887],["L",881,887],["L",881,475],["L",817,475],["L",786,637],["L",424,637],["L",424,90],["L",688,90],["Q",946,90,1026,106],["L",1083,354],["L",1149,354],["L",1130,0],["L",59,0]]],"R":[1366,[["M",424,588],["L",424,80],["L",627,53],["L",627,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",638,1341],["Q",890,1341,1010,1256],["Q",1130,1171,1130,983],["Q",1130,849,1057,752],["Q",984,654,855,616],["L",1218,80],["L",1363,53],["L",1363,0],["L",1042,0],["L",665,588],["M",931,969],["Q",931,1122,856,1186],["Q",782,1251,595,1251],["L",424,1251],["L",424,678],["L",601,678],["Q",780,678,856,744],["Q",931,811,931,969]]]," ":[512,[]],"H":[1479,[["M",59,0],["L",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",596,1341],["L",596,1288],["L",424,1262],["L",424,735],["L",1055,735],["L",1055,1262],["L",883,1288],["L",883,1341],["L",1419,1341],["L",1419,1288],["L",1247,1262],["L",1247,80],["L",1419,53],["L",1419,0],["L",883,0],["L",883,53],["L",1055,80],["L",1055,645],["L",424,645],["L",424,80],["L",596,53],["L",596,0]]],"O":[1479,[["M",293,672],["Q",293,349,401,204],["Q",509,59,739,59],["Q",968,59,1077,204],["Q",1186,349,1186,672],["Q",1186,993,1078,1134],["Q",969,1276,739,1276],["Q",508,1276,400,1134],["Q",293,993,293,672],["M",84,672],["Q",84,1356,739,1356],["Q",1063,1356,1229,1182],["Q",1395,1009,1395,672],["Q",1395,330,1227,155],["Q",1059,-20,739,-20],["Q",420,-20,252,154],["Q",84,329,84,672]]],"U":[1479,[["M",1159,1262],["L",979,1288],["L",979,1341],["L",1436,1341],["L",1436,1288],["L",1264,1262],["L",1264,461],["Q",1264,220,1132,100],["Q",999,-20,747,-20],["Q",480,-20,348,100],["Q",215,221,215,442],["L",215,1262],["L",43,1288],["L",43,1341],["L",579,1341],["L",579,1288],["L",407,1262],["L",407,457],["Q",407,92,762,92],["Q",954,92,1056,183],["Q",1159,274,1159,453]]],"S":[1139,[["M",139,361],["L",204,361],["L",239,180],["Q",276,133,366,97],["Q",457,61,545,61],["Q",685,61,764,132],["Q",842,204,842,330],["Q",842,402,812,449],["Q",781,496,732,528],["Q",682,561,619,584],["Q",556,606,490,629],["Q",423,652,360,680],["Q",297,708,248,751],["Q",198,794,168,858],["Q",137,921,137,1014],["Q",137,1174,257,1265],["Q",377,1356,590,1356],["Q",752,1356,942,1313],["L",942,1034],["L",877,1034],["L",842,1198],["Q",740,1272,590,1272],["Q",456,1272,380,1218],["Q",305,1163,305,1067],["Q",305,1002,336,959],["Q",366,916,416,886],["Q",465,855,528,833],["Q",592,811,658,788],["Q",725,764,788,734],["Q",852,705,902,660],["Q",951,614,982,548],["Q",1012,483,1012,387],["Q",1012,193,893,86],["Q",774,-20,550,-20],["Q",442,-20,333,-1],["Q",224,18,139,51]]]};
+const letterOutlines = {"A":[1479,[["M",461,53],["L",461,0],["L",20,0],["L",20,53],["L",172,80],["L",629,1352],["L",819,1352],["L",1294,80],["L",1464,53],["L",1464,0],["L",897,0],["L",897,53],["L",1077,80],["L",944,467],["L",416,467],["L",281,80],["M",676,1208],["L",446,557],["L",913,557]]],"F":[1139,[["M",424,602],["L",424,80],["L",647,53],["L",647,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,692],["L",819,692],["L",850,852],["L",911,852],["L",911,440],["L",850,440],["L",819,602]]],"T":[1251,[["M",315,0],["L",315,53],["L",528,80],["L",528,1255],["L",477,1255],["Q",224,1255,131,1235],["L",104,1026],["L",37,1026],["L",37,1341],["L",1217,1341],["L",1217,1026],["L",1149,1026],["L",1122,1235],["Q",1092,1242,991,1248],["Q",890,1253,770,1253],["L",721,1253],["L",721,80],["L",934,53],["L",934,0]]],"E":[1251,[["M",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,727],["L",786,727],["L",817,887],["L",881,887],["L",881,475],["L",817,475],["L",786,637],["L",424,637],["L",424,90],["L",688,90],["Q",946,90,1026,106],["L",1083,354],["L",1149,354],["L",1130,0],["L",59,0]]],"R":[1366,[["M",424,588],["L",424,80],["L",627,53],["L",627,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",638,1341],["Q",890,1341,1010,1256],["Q",1130,1171,1130,983],["Q",1130,849,1057,752],["Q",984,654,855,616],["L",1218,80],["L",1363,53],["L",1363,0],["L",1042,0],["L",665,588],["M",931,969],["Q",931,1122,856,1186],["Q",782,1251,595,1251],["L",424,1251],["L",424,678],["L",601,678],["Q",780,678,856,744],["Q",931,811,931,969]]]," ":[512,[]],"H":[1479,[["M",59,0],["L",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",596,1341],["L",596,1288],["L",424,1262],["L",424,735],["L",1055,735],["L",1055,1262],["L",883,1288],["L",883,1341],["L",1419,1341],["L",1419,1288],["L",1247,1262],["L",1247,80],["L",1419,53],["L",1419,0],["L",883,0],["L",883,53],["L",1055,80],["L",1055,645],["L",424,645],["L",424,80],["L",596,53],["L",596,0]]],"O":[1479,[["M",293,672],["Q",293,349,401,204],["Q",509,59,739,59],["Q",968,59,1077,204],["Q",1186,349,1186,672],["Q",1186,993,1078,1134],["Q",969,1276,739,1276],["Q",508,1276,400,1134],["Q",293,993,293,672],["M",84,672],["Q",84,1356,739,1356],["Q",1063,1356,1229,1182],["Q",1395,1009,1395,672],["Q",1395,330,1227,155],["Q",1059,-20,739,-20],["Q",420,-20,252,154],["Q",84,329,84,672]]],"U":[1479,[["M",1159,1262],["L",979,1288],["L",979,1341],["L",1436,1341],["L",1436,1288],["L",1264,1262],["L",1264,461],["Q",1264,220,1132,100],["Q",999,-20,747,-20],["Q",480,-20,348,100],["Q",215,221,215,442],["L",215,1262],["L",43,1288],["L",43,1341],["L",579,1341],["L",579,1288],["L",407,1262],["L",407,457],["Q",407,92,762,92],["Q",954,92,1056,183],["Q",1159,274,1159,453]]],"S":[1139,[["M",139,361],["L",204,361],["L",239,180],["Q",276,133,366,97],["Q",457,61,545,61],["Q",685,61,764,132],["Q",842,204,842,330],["Q",842,402,812,449],["Q",781,496,732,528],["Q",682,561,619,584],["Q",556,606,490,629],["Q",423,652,360,680],["Q",297,708,248,751],["Q",198,794,168,858],["Q",137,921,137,1014],["Q",137,1174,257,1265],["Q",377,1356,590,1356],["Q",752,1356,942,1313],["L",942,1034],["L",877,1034],["L",842,1198],["Q",740,1272,590,1272],["Q",456,1272,380,1218],["Q",305,1163,305,1067],["Q",305,1002,336,959],["Q",366,916,416,886],["Q",465,855,528,833],["Q",592,811,658,788],["Q",725,764,788,734],["Q",852,705,902,660],["Q",951,614,982,548],["Q",1012,483,1012,387],["Q",1012,193,893,86],["Q",774,-20,550,-20],["Q",442,-20,333,-1],["Q",224,18,139,51]]]};
 
 function machinedWordmark(T) {
   const words = 'AFTER HOURS';
   const tracking = 105;
-  const advance = [...words].reduce((sum, letter) => sum + goldOutlines[letter][0] + tracking, -tracking);
-  const scale = 1.03 / advance;
+  const advance = [...words].reduce((sum, letter) => sum + letterOutlines[letter][0] + tracking, -tracking);
+  const scale = .78 / advance;
   let pen = -advance / 2;
   const group = new T.Group();
-  const gold = new T.MeshStandardMaterial({color: 0xe2be78, metalness: .98, roughness: .14,
-    emissive: 0x4d2d0c, emissiveIntensity: .26});
+  const silver = new T.MeshStandardMaterial({color: 0xdce4ee, metalness: .98, roughness: .12,
+    emissive: 0x343e4b, emissiveIntensity: .57});
   for (const letter of words) {
-    const [width, outline] = goldOutlines[letter];
+    const [width, outline] = letterOutlines[letter];
     if (outline.length) {
       const path = new T.ShapePath();
       for (const [op, ...pts] of outline) {
-        const values = pts.map((n, j) => n * scale + (j % 2 ? .105 : pen * scale));
+        const values = pts.map((n, j) => n * scale + (j % 2 ? .31 : pen * scale));
         if (op === 'M') path.moveTo(...values);
         else if (op === 'L') path.lineTo(...values);
         else if (op === 'Q') path.quadraticCurveTo(...values);
         else path.bezierCurveTo(...values);
       }
       const geometry = new T.ExtrudeGeometry(path.toShapes(), {
-        depth: .022, bevelEnabled: true, bevelThickness: .003, bevelSize: .0015,
+        depth: .025, bevelEnabled: true, bevelThickness: .002, bevelSize: .0012,
         bevelSegments: 2, curveSegments: 5,
       });
       const points = geometry.attributes.position;
@@ -266,7 +351,7 @@ function machinedWordmark(T) {
         points.setZ(i, points.getZ(i) + glassFace - .001);
       }
       geometry.computeVertexNormals();
-      group.add(new T.Mesh(geometry, gold));
+      group.add(new T.Mesh(geometry, silver));
     }
     pen += width + tracking;
   }
@@ -290,38 +375,68 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   scene.add(bottle);
   const environment = studioEnvironment(T, renderer);
   scene.environment = environment.texture;
-  const bodyHeight = 1.71;
-  const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 80, {punt: .16});
+  const glassGeometry = superellipseLoft(T, t => crystalProfile(bodyBase + bodyHeight * t), 96, {punt: .145});
   const glass = new T.Mesh(glassGeometry, new T.MeshPhysicalMaterial({
-    color: 0x182535, transmission: 0, ior: 1.54, reflectivity: 1,
-    roughness: .015, metalness: .1, clearcoat: 1, clearcoatRoughness: .015,
-    envMapIntensity: 3.6, transparent: true, opacity: .26, depthWrite: false,
+    color: 0x040507, transmission: 0, ior: 1.54, reflectivity: 1,
+    roughness: .02, metalness: .20, clearcoat: 1, clearcoatRoughness: .02,
+    envMapIntensity: 3.8, transparent: true, opacity: 1, depthWrite: false,
   }));
   glass.renderOrder = 2;
   glass.material.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
-      float rimFresnel = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.5);
-      outgoingLight += vec3(0.53, 0.68, 0.92) * rimFresnel * 0.33;
-      diffuseColor.a = min(0.74, diffuseColor.a + rimFresnel * 0.44);
+    shader.uniforms.pitchBlack = {value: new T.Color(0x040507)};
+    shader.uniforms.sapphire = {value: new T.Color(0x163d66)};
+    shader.vertexShader = 'varying float glassHeight;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      glassHeight = (position.y + ${-bodyBase}) / ${bodyHeight};
+    `);
+    shader.fragmentShader = 'varying float glassHeight; uniform vec3 pitchBlack, sapphire;\n' + shader.fragmentShader;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      float blue = 1.0 - smoothstep(.08, .46, glassHeight);
+      diffuseColor.rgb = mix(pitchBlack, sapphire, blue);
+    `).replace('#include <opaque_fragment>', `
+      float edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.1);
+      float blueGlow = exp(-pow((glassHeight - .14) * 5.4, 2.0));
+      vec3 specular = totalSpecular + clearcoatSpecularDirect + clearcoatSpecularIndirect;
+      outgoingLight = outgoingLight - specular + specular * mix(.052, .46, edge);
+      outgoingLight += vec3(.011, .053, .145) * blueGlow * (.24 + edge * 1.35);
+      diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);
       #include <opaque_fragment>
     `);
   };
   bottle.add(glass);
 
-  const floor = -.99 + bodyHeight * .22;
-  bottle.add(new T.Mesh(superellipseLoft(T, t => {
-    const y = floor - .075 + .075 * t;
+  const floor = bodyBase + bodyHeight * .22;
+  const punt = new T.Mesh(superellipseLoft(T, t => {
+    const y = floor - .27 + .30 * t;
     const [x, , z] = crystalProfile(y);
-    const roll = .74 + .07 * Math.sin(Math.PI * t);
+    const roll = .71 + .18 * Math.sin(t * Math.PI / 2);
     return [x * roll, y, z * roll];
-  }, 16, {punt: .031}), new T.MeshPhysicalMaterial({
-    color: 0x06080c, ior: 1.6, roughness: .04, metalness: .2,
-    clearcoat: 1, clearcoatRoughness: .025, envMapIntensity: .48,
-  })));
+  }, 32, {punt: .16, openTop: true}), new T.MeshPhysicalMaterial({
+    color: 0x081b33, ior: 1.54, roughness: .055, metalness: .36,
+    clearcoat: 1, envMapIntensity: .93, side: T.DoubleSide,
+    emissive: 0x0d4474, emissiveIntensity: .30,
+    transparent: true, depthWrite: false,
+  }));
+  punt.material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying float footHeight;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      footHeight = position.y;
+    `);
+    shader.fragmentShader = 'varying float footHeight;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+      diffuseColor.a = .76 * (1.0 - smoothstep(${floor - .12}, ${floor + .028}, footHeight));
+      #include <opaque_fragment>
+    `);
+  };
+  punt.renderOrder = 1;
+  bottle.add(punt);
+  const uplight = new T.PointLight(0x3b82c4, 3.6, 3.3, 2);
+  uplight.position.set(-.14, -1.95, .48);
+  bottle.add(uplight);
 
   const filmMaterial = new T.MeshPhysicalMaterial({
     color: 0xf3fbff, ior: 1.333, roughness: .03, metalness: 0,
-    transparent: true, opacity: .075, depthWrite: false,
+    transparent: true, opacity: .045, depthWrite: false,
     clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 3.0, side: T.DoubleSide,
   });
   const causticTime = {value: 0};
@@ -343,7 +458,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       #include <opaque_fragment>
     `);
   };
-  const fillHeight = .693;
+  const fillHeight = .77;
   const lipHeight = fillHeight + .015;
   const [cavityWidth, , cavityDepth] = crystalProfile(lipHeight);
   const meniscus = meniscusGeometry(T, cavityWidth * .91, cavityDepth * .91, fillHeight);
@@ -357,9 +472,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     bottle.add(liquidSurface);
   }
   const rimLine = new T.LineLoop(meniscus.rim, new T.LineBasicMaterial({
-    color: 0xe7dbc0, transparent: true, opacity: .47, depthWrite: false, toneMapped: false,
+    color: 0xa5caff, transparent: true, opacity: .24, depthWrite: false, toneMapped: false,
   }));
-  rimLine.renderOrder = 3;
+  rimLine.renderOrder = 1;
   bottle.add(rimLine);
 
   const surface = meniscus.surface.attributes.position;
@@ -438,43 +553,37 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     surfaceMoving = moving;
   }
 
-  const capMaterial = new T.MeshPhysicalMaterial({
-    color: 0x0d0f12, metalness: .95, roughness: .22, clearcoat: .35,
+  const chrome = new T.MeshPhysicalMaterial({
+    color: 0xdce4ee, metalness: 1, roughness: .06, clearcoat: 1, clearcoatRoughness: .04,
+    envMapIntensity: 1.25,
   });
-  const cap = new T.Mesh(superellipseLoft(T, t => {
-    const y = .785 + .43 * t;
-    const edge = Math.max(0, .015 - Math.min(y - .785, 1.215 - y));
-    const chamfer = .015 - Math.sqrt(Math.max(0, .015 ** 2 - edge ** 2));
-    return [.259 - chamfer, y, .226 - chamfer];
-  }, 48), capMaterial);
+  const capProfile = [
+    [0, .96], [.211, .96], [.232, .974], [.239, .998], [.239, 1.476],
+    [.244, 1.501], [.270, 1.520], [.281, 1.552], [.281, 1.612],
+    [.274, 1.641], [.251, 1.668], [.211, 1.680], [0, 1.680],
+  ];
+  const cap = new T.Mesh(new T.LatheGeometry(capProfile.map(([r, y]) => new T.Vector2(r, y)), 128), chrome);
   bottle.add(cap);
-  const titanium = new T.MeshStandardMaterial({color: 0x131415, metalness: .86, roughness: .31});
-  const champagne = new T.MeshStandardMaterial({color: 0xd8b268, metalness: .75, roughness: .24});
-  const collar = new T.Group();
-  for (const [bottom, top, x, z, material] of [
-    [.70, .752, .258, .226, titanium],
-    [.752, .762, .250, .218, champagne],
-    [.762, .788, .258, .226, titanium],
-  ]) {
-    collar.add(new T.Mesh(superellipseLoft(T, t => [x, bottom + (top - bottom) * t, z], 4), material));
-  }
-
+  const collarProfile = [[0,.88],[.224,.88],[.242,.896],[.245,.925],[.232,.957],[0,.957]];
+  const collar = new T.Mesh(
+    new T.LatheGeometry(collarProfile.map(([r, y]) => new T.Vector2(r, y)), 128), chrome,
+  );
   bottle.add(collar);
   const atomizer = new T.Mesh(superellipseLoft(T, t => {
     const edge = .012 * (Math.abs(t * 2 - 1) ** 8);
-    return [.111 - edge, .724 + .18 * t, .096 - edge];
-  }, 24), champagne);
+    return [.111 - edge, .908 + .18 * t, .096 - edge];
+  }, 24), chrome);
   const nozzle = new T.Mesh(new T.CylinderGeometry(.025, .025, .006, 24),
     new T.MeshStandardMaterial({color: 0x151416, metalness: .46, roughness: .28}));
   nozzle.rotation.x = Math.PI / 2;
-  nozzle.position.set(0, .85, .097);
+  nozzle.position.set(0, 1.034, .097);
   atomizer.add(nozzle);
   bottle.add(atomizer);
   const dipTube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3([
-    new T.Vector3(0, .73, -.02), new T.Vector3(.015, .3, -.035),
-    new T.Vector3(.18, -.33, -.075), new T.Vector3(.44, -.60, -.13),
+    new T.Vector3(0, .93, -.02), new T.Vector3(.012, .23, -.035),
+    new T.Vector3(.05, -.64, -.075), new T.Vector3(.24, -1.035, -.13),
   ]), 32, .012, 12), new T.MeshStandardMaterial({
-    color: 0xd6c4a5, transparent: true, opacity: .14, depthWrite: false, depthTest: false, roughness: .28,
+    color: 0xdce6f1, transparent: true, opacity: .14, depthWrite: false, depthTest: false, roughness: .28,
   }));
   dipTube.renderOrder = 1;
   bottle.add(dipTube);
@@ -489,7 +598,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     ink.letterSpacing = tracking + 'px';
     ink.fillText(text, 1024, baseline);
   }
-  bottle.add(machinedWordmark(T));
+  const wordmark = machinedWordmark(T);
+  bottle.add(wordmark);
   lettering('MIDNIGHT', 955, 160, 'Georgia', 41);
   lettering('EXTRAIT DE PARFUM', 1210, 91, 'sans-serif', 19);
   lettering('PARIS · DUBAI', 1424, 93, 'sans-serif', 21);
@@ -505,21 +615,21 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const bump = new T.CanvasTexture(relief);
   const normal = engravingNormalMap(T, relief);
   bump.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const foil = new T.PlaneGeometry(1.08, 1.08, 192, 192);
+  const foil = new T.PlaneGeometry(.83, 1.08, 96, 96);
   const foilVertices = foil.attributes.position;
   for (let i = 0; i < foilVertices.count; i++) {
     const x = foilVertices.getX(i);
-    const y = foilVertices.getY(i) - .17;
+    const y = foilVertices.getY(i) + .095;
     const [width, , depth] = crystalProfile(y);
     const z = depth * (1 - (Math.abs(x) / width) ** 3.6) ** (1 / 3.6);
     foilVertices.setXYZ(i, x, y, z + .003);
   }
   foil.computeVertexNormals();
   const face = new T.Mesh(foil, new T.MeshStandardMaterial({
-    map: texture, color: 0xd8b268, metalnessMap: texture, metalness: .96, roughness: .16,
+    map: texture, color: 0xdce6f1, metalnessMap: texture, metalness: .96, roughness: .16,
     displacementMap: bump, displacementScale: .018, displacementBias: -.015,
     bumpMap: bump, bumpScale: .045, normalMap: normal, normalScale: new T.Vector2(2.2, 2.2),
-    emissive: 0x805323, emissiveMap: texture, emissiveIntensity: .42,
+    emissive: 0x3b4a5c, emissiveMap: texture, emissiveIntensity: .42,
     transparent: true, alphaTest: .07, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1,
   }));
   face.material.onBeforeCompile = shader => {
@@ -535,15 +645,15 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   face.renderOrder = 4;
   bottle.add(face);
 
-  const key = new T.DirectionalLight(0xffd7a0, 1.1);
+  const key = new T.DirectionalLight(0xe2ebff, 1.1);
   const rim = new T.DirectionalLight(0x9ba9ff, .8);
   key.position.set(-3, 2, 3);
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
   const palette = [
-    [0xffbb78, 0xb9b4dc],
-    [0xc4ccff, 0x8a92df],
-    [0xffe4c0, 0xc0d4ff],
+    [0xe2ebff, 0xadbcd3],
+    [0xc4d1ee, 0x8199c5],
+    [0xf2f6ff, 0xc0d4ff],
   ].map(colors => colors.map(hex => new T.Color(hex)));
   const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
@@ -553,35 +663,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
   const editorial = story?.querySelector('.fragrance-editorial');
   const stormToggle = mount.closest('.fragrance-page')?.querySelector('[data-storm]');
-  const clouds = story ? createCloudLayers(T, scene) : null;
-  const lightning = clouds ? new T.DirectionalLight(0x9dbaff, 0) : null;
-  if (lightning) {
-    lightning.position.set(3, 2, 1);
-    scene.add(lightning);
-  }
-  let stormEnabled = false, nextStrike = Infinity;
-  let mist, mistTexture;
-  if (story) {
-    const mote = document.createElement('canvas');
-    mote.width = mote.height = 32;
-    const light = mote.getContext('2d');
-    const glow = light.createRadialGradient(16, 16, 1, 16, 16, 15);
-    glow.addColorStop(0, '#fff');
-    glow.addColorStop(1, '#fff0');
-    light.fillStyle = glow;
-    light.fillRect(0, 0, 32, 32);
-    mistTexture = new T.CanvasTexture(mote);
-    const positions = [];
-    for (let i = 0; i < 90; i++) {
-      positions.push(Math.sin(i * 4.713) * 2.5, Math.cos(i * 1.321) * 1.9, Math.cos(i * 2.293) * 2);
-    }
-    const geometry = new T.BufferGeometry();
-    geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    mist = new T.Points(geometry, new T.PointsMaterial({
-      color: 0xe7c5a0, map: mistTexture, size: .1, opacity: .21, transparent: true,
-      depthWrite: false, blending: T.AdditiveBlending,
-    }));
-    scene.add(mist);
+  const storm = story ? createLuxuryStorm(T, rim) : null;
+  let stormEnabled = Boolean(storm);
+  const rocks = story ? [volcanicStone(T, 12), volcanicStone(T, 45)] : [];
+  for (const rock of rocks) scene.add(rock);
+  if (rocks.length) {
+    const stoneLight = new T.DirectionalLight(0x93acd0, .55);
+    stoneLight.position.set(-2, 5, 1);
+    scene.add(stoneLight);
   }
   function updateLiquid() {
     const phase = slider ? Number(slider.value) / 50 : 0;
@@ -594,7 +683,6 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   updateLiquid();
 
   const compact = matchMedia('(max-width: 768px), (pointer: coarse)');
-  if (clouds) clouds.layers.forEach((layer, i) => { layer.visible = !compact.matches || i === 0; });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
   const options = {signal: events.signal};
@@ -604,18 +692,26 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   let hovering = false, manualAssembly = null, manualArrived = false;
   let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
   let mobile = false;
-  const chapterZoom = [1, 1.32, 1.85, 2.05, 1.18];
-  const chapterAim = [0, .12, .42, .55, 0];
-  const basePitch = .08;
-  const baseYaw = -.32;
+  const chapterZoom = [1, 1.35, 1.9, 2.1, 1.14];
+  const chapterAim = [0, .22, .63, .38, 0];
+  const basePitch = .025;
+  const baseYaw = -.25;
   const smooth = value => {
     const t = T.MathUtils.clamp(value, 0, 1);
     return t * t * (3 - 2 * t);
   };
-  bottle.rotation.set(basePitch, baseYaw, -.08);
-  const render = () => renderer.render(scene, camera);
+  bottle.rotation.set(basePitch, baseYaw, -.025);
+  const render = () => {
+    if (storm) {
+      renderer.autoClear = false;
+      renderer.clear();
+      renderer.render(storm.scene, camera);
+      renderer.clearDepth();
+    }
+    renderer.render(scene, camera);
+  };
   function project() {
-    const halfHeight = 1.72 * projectionScale * (story && mobile ? 1 / .52 : Math.max(1, .66 / aspect));
+    const halfHeight = 2.04 * projectionScale * (story && mobile ? 1 / .52 : Math.max(1, .66 / aspect));
     camera.left = -halfHeight * aspect;
     camera.right = halfHeight * aspect;
     camera.top = halfHeight;
@@ -627,13 +723,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     if (!width || !height) return;
     aspect = width / height;
     mobile = width <= 768;
+    if (storm) storm.material.uniforms.uIsMobile.value = Number(compact.matches);
     const dpr = Math.min(window.devicePixelRatio || 1, compact.matches ? 1.5 : 1.75);
     if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
-    clouds?.layers.forEach((layer, i) => { layer.visible = !compact.matches || i === 0; });
     bottle.position.x = story && !mobile ? 1.55 : 0;
     project();
     renderer.setSize(width, height, false);
-    clouds?.layers.forEach(layer => renderer.getDrawingBufferSize(layer.material.uniforms.screenSize.value));
     render();
   }
   function update(now) {
@@ -648,7 +743,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       if (Math.abs(velocity) < .0001) velocity = 0;
     }
     if (orbit && !hovering && !reduced.matches) orbitAngle += elapsed * .22 / 60;
-    if (story && pointerId === null && !reduced.matches) orbitAngle += elapsed * .22 / 60;
+    if (story && pointerId === null && !reduced.matches) orbitAngle = Math.sin(now * .00028) * .14;
     lift = T.MathUtils.lerp(lift, orbit && hovering && !reduced.matches ? 1 : 0, weight);
     let macro = 0, reveal = 0, closing = 0, depth = 0;
     if (chapters.length) {
@@ -671,14 +766,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       reveal = smooth(currentProgress - 2);
       closing = smooth(currentProgress - 3);
       depth = smooth((window.innerHeight * .78 - editorial.getBoundingClientRect().top) / window.innerHeight);
-      if (!reduced.matches) {
-        mist.rotation.y = now * .000035;
-        mist.position.y = Math.sin(now * .00034) * .12;
-        mist.material.opacity = .16 + .1 * depth;
-      }
     }
     bottle.rotation.x = T.MathUtils.lerp(bottle.rotation.x, basePitch + hoverY * .08, weight);
-    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + orbitAngle + .65 * macro + hoverX * .14 + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
+    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + orbitAngle + .33 * macro + hoverX * .14 + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
+    const frontVisible = Math.cos(bottle.rotation.y) > .11;
+    face.visible = frontVisible;
+    wordmark.visible = frontVisible;
     bottle.position.y = reduced.matches ? 0 : Math.sin(now * .0008) * .03 + lift * .045;
 
     if (story) {
@@ -689,7 +782,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       const zoom = T.MathUtils.lerp(chapterZoom[chapter], chapterZoom[chapter + 1], step);
       const targetY = T.MathUtils.lerp(chapterAim[chapter], chapterAim[chapter + 1], step);
       framing = T.MathUtils.lerp(framing, targetY, weight);
-      const scale = 1 + .94 * expansion;
+      const scale = 1 + 1.14 * expansion;
       if (Math.abs(camera.zoom - zoom) > .0001 || Math.abs(projectionScale - scale) > .0001) {
         camera.zoom = T.MathUtils.lerp(camera.zoom, zoom, weight);
         projectionScale = scale;
@@ -697,41 +790,31 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       }
       bottle.scale.setScalar(1 - depth * (mobile ? .62 : .25));
       const aimX = mobile ? 0 : 1.55 - .38 * camera.right / camera.zoom;
-      const aimY = framing - (mobile ? .48 * camera.top / camera.zoom : 0);
+      const aimY = framing - (mobile ? .44 * camera.top / camera.zoom : 0);
       camera.position.x = aimX;
       camera.position.y = .32 + aimY;
       camera.lookAt(aimX, aimY, 0);
-      cap.position.y = .63 * expansion;
-      collar.position.y = .19 * expansion;
-      atomizer.position.y = .37 * expansion;
+      cap.position.y = .86 * expansion;
+      collar.position.y = .14 * expansion;
+      atomizer.position.y = .40 * expansion;
+      const spread = camera.right / camera.zoom;
+      const rise = camera.top / camera.zoom;
+      const parallax = reduced.matches ? 0 : hoverX * .13;
+      rocks.forEach((rock, i) => {
+        const side = i ? 1 : -1;
+        rock.position.set(aimX + side * spread * (mobile ? .95 : .87) - parallax,
+          aimY - rise * (i ? .99 : 1.10) - currentProgress * .042, 1.4);
+        const width = Math.min(spread * .45, 1.52);
+        const tilt = reduced.matches ? 0 : hoverY * .025;
+        rock.scale.set(width, rise * (i ? .60 : .43), .64);
+        rock.rotation.set(.19 + tilt, i ? -.28 : .42, side * .17 + parallax * .22);
+      });
 
     } else if (orbit && Math.abs(camera.zoom - (1 + .08 * lift)) > .0001) {
       camera.zoom = 1 + .08 * lift;
       project();
     }
-    if (clouds) {
-      let flash = 0;
-      if (stormEnabled) {
-        if (reduced.matches) {
-          flash = .22;
-        } else if (now >= nextStrike) {
-          const age = (now - nextStrike) / 1000;
-          const pulse = (center, spread) => Math.exp(-((age - center) ** 2) / spread);
-          flash = compact.matches ? .32 * pulse(.28, .045) : .48 * pulse(.20, .014) + .24 * pulse(.65, .022);
-          if (age > 1.3) nextStrike = now + 10500 + Math.random() * 9500;
-        }
-      }
-      lightning.intensity = flash * 2.7;
-      clouds.layers.forEach((layer, index) => {
-        layer.material.uniforms.flash.value = flash;
-        const width = 2 * camera.right / camera.zoom;
-        const height = 2 * camera.top / camera.zoom;
-        layer.scale.set(width * 1.55 / 5.8, height * 1.55 / 4.2, 1);
-        layer.position.x = camera.position.x + (index - 1) * width * .055;
-        layer.position.y = camera.position.y + (1 - index) * height * .035;
-        if (!reduced.matches) layer.material.uniforms.drift.value = index * 1.8 + now * .000053 * (1 + index * .17);
-      });
-    }
+    storm?.update(elapsed / 60, now / 1000, stormEnabled, reduced.matches);
     moveLiquid(elapsed, now, reduced.matches);
     render();
     frame = requestAnimationFrame(update);
@@ -755,7 +838,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   stormToggle?.addEventListener('click', () => {
     stormEnabled = !stormEnabled;
     stormToggle.setAttribute('aria-pressed', String(stormEnabled));
-    nextStrike = stormEnabled ? performance.now() : Infinity;
+    if (stormEnabled) storm?.triggerStrike();
   }, options);
   explode?.addEventListener('click', () => {
     const pressed = explode.getAttribute('aria-pressed') === 'true';
@@ -822,11 +905,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     texture.dispose();
     bump.dispose();
     normal.dispose();
-    clouds?.geometry.dispose();
-    clouds?.layers.forEach(layer => layer.material.dispose());
-    mistTexture?.dispose();
-    mist?.geometry.dispose();
-    mist?.material.dispose();
+    for (const rock of rocks) {
+      rock.geometry.dispose();
+      rock.material.dispose();
+    }
+    storm?.geometry.dispose();
+    storm?.material.dispose();
     bottle.traverse(object => {
       object.geometry?.dispose();
       object.material?.dispose();
