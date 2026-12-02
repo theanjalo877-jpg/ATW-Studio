@@ -585,6 +585,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     stoneLight.position.set(-2, 5, 1);
     scene.add(stoneLight);
   }
+  const uplightPhases = [0x614b4a, 0x346b9d, 0x537496].map(color => new T.Color(color));
   function updateLiquid() {
     const phase = slider ? Number(slider.value) / 50 : 0;
     const step = Math.min(1, Math.floor(phase));
@@ -592,6 +593,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const from = palette[step], to = palette[step + 1];
     key.color.copy(from[0]).lerp(to[0], t);
     rim.color.copy(from[1]).lerp(to[1], t);
+    if (story) uplight.color.copy(uplightPhases[step]).lerp(uplightPhases[step + 1], t);
   }
   updateLiquid();
 
@@ -605,10 +607,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   let hovering = orbit && matchMedia('(hover:hover)').matches && interaction.matches(':hover'), manualAssembly = null, manualArrived = false;
   let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
   let mobile = false;
-  const chapterZoom = [1, 1.35, 1.9, 2.1, 1.14];
-  const chapterAim = [0, .22, .63, 1.48, 0];
+  const chapterZoom = [1, 1.42, 1.95, 2.15, 1.22, 1.22];
+  const chapterAim = [0, .22, -.42, .68, 0, 0];
+  const chapterYaw = [0, .35, 1.15, 2.45, Math.PI * 2, Math.PI * 2];
   const basePitch = .025;
-  const baseYaw = -.25;
+  const baseYaw = story ? 0 : -.25;
   const smooth = value => {
     const t = T.MathUtils.clamp(value, 0, 1);
     return t * t * (3 - 2 * t);
@@ -647,7 +650,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   function update(now) {
     if (!visible) return;
-    const elapsed = previous ? T.MathUtils.clamp((now - previous) / (1000 / 60), .05, 6) : 1;
+    const elapsed = previous ? T.MathUtils.clamp((now - previous) / (1000 / 60), .05, 15) : 1;
     previous = now;
     const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .06;
     const weight = reduced.matches ? 1 : 1 - (1 - rate) ** elapsed;
@@ -659,7 +662,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     if (orbit && !reduced.matches) orbitAngle += elapsed * (.35 + .24 * lift) / 60;
     if (story && pointerId === null && !reduced.matches) orbitAngle = Math.sin(now * .00028) * .14;
     lift = T.MathUtils.lerp(lift, orbit && hovering && !reduced.matches ? 1 : 0, weight);
-    let macro = 0, reveal = 0, closing = 0, depth = 0;
+    let reveal = 0, closing = 0, depth = 0;
     if (chapters.length) {
       const position = Math.max(0, -chapters[0].getBoundingClientRect().top);
       const index = chapters.findLastIndex(chapter => chapter.offsetTop <= position);
@@ -676,13 +679,18 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       }
       const scrollWeight = reduced.matches ? 1 : 1 - (1 - .08) ** elapsed;
       currentProgress += (targetProgress - currentProgress) * scrollWeight;
-      macro = smooth(currentProgress / 2);
       reveal = smooth(currentProgress - 2);
       closing = smooth(currentProgress - 3);
       depth = smooth((window.innerHeight * .78 - editorial.getBoundingClientRect().top) / window.innerHeight);
     }
+    const chapter = Math.min(chapterZoom.length - 2, Math.floor(currentProgress));
+    const step = smooth(currentProgress - chapter);
+    const chapterAngle = story ? T.MathUtils.lerp(chapterYaw[chapter], chapterYaw[chapter + 1], step) : 0;
+    const phase = Number(slider?.value ?? 100) / 50;
+    const scrubWeight = slider?.dataset.touched === 'true' ? smooth(currentProgress - 3) * (1 - smooth(currentProgress - 4)) : 0;
+    if (story) storm?.setMood(chapter, step, phase, scrubWeight);
     bottle.rotation.x = T.MathUtils.lerp(bottle.rotation.x, basePitch + hoverY * .08, weight);
-    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + orbitAngle + .33 * macro + hoverX * .14 + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
+    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + orbitAngle + chapterAngle + hoverX * .14 + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
     const frontVisible = Math.cos(bottle.rotation.y) > .11;
     face.visible = frontVisible;
     wordmark.visible = frontVisible;
@@ -691,12 +699,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     if (story) {
       const target = manualAssembly === null ? reveal * (1 - closing) : Number(manualAssembly);
       expansion = T.MathUtils.lerp(expansion, target, weight);
-      const chapter = Math.min(3, Math.floor(currentProgress));
-      const step = smooth(currentProgress - chapter);
       const zoom = T.MathUtils.lerp(chapterZoom[chapter], chapterZoom[chapter + 1], step);
       const targetY = T.MathUtils.lerp(chapterAim[chapter], chapterAim[chapter + 1], step);
       framing = T.MathUtils.lerp(framing, targetY, weight);
-      const scale = 1 + .12 * expansion;
+      const chamber = smooth(currentProgress - 1) * (1 - smooth(currentProgress - 2));
+      const scale = 1 + .17 * chamber + .12 * expansion;
       if (Math.abs(camera.zoom - zoom) > .0001 || Math.abs(projectionScale - scale) > .0001) {
         camera.zoom = T.MathUtils.lerp(camera.zoom, zoom, weight);
         projectionScale = scale;
@@ -704,7 +711,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       }
       bottle.scale.setScalar(1 - depth * (mobile ? .62 : .25));
       const aimX = mobile ? 0 : 1.55 - .38 * camera.right / camera.zoom;
-      const aimY = framing - (mobile ? .44 * camera.top / camera.zoom : 0);
+      const aimY = framing + expansion * .93 - chamber * .14 - (mobile ? .44 * camera.top / camera.zoom : 0);
       camera.position.x = aimX;
       camera.position.y = .32 + aimY;
       camera.lookAt(aimX, aimY, 0);
@@ -728,8 +735,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       camera.zoom = 1 + .08 * lift;
       project();
     }
-    storm?.update(elapsed / 60, now / 1000, stormEnabled, reduced.matches);
-    moveLiquid(elapsed, now, reduced.matches);
+    storm?.update(elapsed / 60, stormEnabled, reduced.matches);
+    moveLiquid(Math.min(elapsed, 6), now, reduced.matches);
     render();
     frame = requestAnimationFrame(update);
   }
@@ -746,6 +753,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }, {threshold: [0, .00001]});
   visibility.observe(orbit ? interaction : mount);
   slider?.addEventListener('input', () => {
+    slider.dataset.touched = 'true';
     updateLiquid();
     render();
   }, options);

@@ -48,8 +48,8 @@ if ('IntersectionObserver' in window) {
       word.className = 'serif-word';
       for (const letter of text) {
         const glyph = document.createElement('span');
-        glyph.className = 'silver-glyph';
-        glyph.style.setProperty('--glyph', index++);
+        glyph.className = 'silver-glyph char';
+        glyph.style.setProperty('--i', index++);
         glyph.textContent = letter;
         word.append(glyph);
       }
@@ -60,6 +60,38 @@ if ('IntersectionObserver' in window) {
     serif.setAttribute('aria-hidden', 'true');
     title.replaceChildren(script, serif);
     title.classList.add('morph-wordmark');
+    for (const heading of document.querySelectorAll('.fragrance-page h2')) {
+      const label = heading.textContent.trim();
+      const letters = document.createDocumentFragment();
+      let i = 0;
+      for (const text of label.split(/\s+/)) {
+        if (i) letters.append(' ');
+        const word = document.createElement('span');
+        word.className = 'metal-word';
+        word.setAttribute('aria-hidden', 'true');
+        for (const letter of text) {
+          const glyph = document.createElement('span');
+          glyph.className = 'char';
+          glyph.style.setProperty('--i', i++);
+          glyph.textContent = letter;
+          word.append(glyph);
+        }
+        letters.append(word);
+      }
+      heading.setAttribute('aria-label', label);
+      heading.replaceChildren(letters);
+    }
+    for (const heading of document.querySelectorAll('.fragrance-page :is(h1,h2)')) {
+      heading.addEventListener('pointerenter', event => {
+        if (event.pointerType === 'touch' || motionPreference.matches) return;
+        const surfaces = heading.querySelectorAll('.script-wordmark, .char');
+        surfaces.forEach((surface, index) => surface.animate([
+          {filter: 'brightness(1)', textShadow: '0 0 0 transparent'},
+          {filter: 'brightness(1.30)', textShadow: '0 0 .18em #b9dbff80'},
+          {filter: 'brightness(1)', textShadow: '0 0 0 transparent'},
+        ], {duration: 1050, delay: index * 72, easing: 'ease-in-out'}));
+      });
+    }
     const reveal = new IntersectionObserver(entries => {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
