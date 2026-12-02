@@ -454,3 +454,38 @@ if (!reduced.matches) {
     fragranceLoader.observe(fragrance);
   }
 }
+
+{
+  const skills = document.querySelector('#skills');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  if (skills && 'IntersectionObserver' in window && !reducedMotion.matches) {
+    const reveal = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      reveal.disconnect();
+      if (reducedMotion.matches) return;
+
+      const heading = skills.querySelector('#skills-heading');
+      const title = heading.textContent.trim();
+      const letters = document.createDocumentFragment();
+      let index = 0;
+      for (const text of title.split(/\s+/)) {
+        if (index) letters.append(' ');
+        const word = document.createElement('span');
+        word.className = 'skills-word';
+        word.setAttribute('aria-hidden', 'true');
+        for (const character of text) {
+          const glyph = document.createElement('span');
+          glyph.className = 'skills-letter';
+          glyph.style.setProperty('--letter', index++);
+          glyph.textContent = character;
+          word.append(glyph);
+        }
+        letters.append(word);
+      }
+      heading.setAttribute('aria-label', title);
+      heading.replaceChildren(letters);
+      skills.classList.add('is-visible');
+    }, {threshold: .10});
+    reveal.observe(skills);
+  }
+}
