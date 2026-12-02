@@ -30,7 +30,7 @@ function superellipseContour(sides) {
 }
 
 function superellipseLoft(T, profile, levels, {punt = 0, openTop = false} = {}) {
-  const sides = 128;
+  const sides = 160;
   const positions = [];
   const indices = [];
   const contour = superellipseContour(sides);
@@ -82,7 +82,7 @@ function crystalProfile(y) {
 }
 
 function meniscusGeometry(T, width, depth, height) {
-  const sides = 128;
+  const sides = 160;
   const rings = 48;
   const contour = superellipseContour(sides);
   const positions = [0, height, 0];
@@ -231,13 +231,55 @@ function createCloudLayers(T, scene) {
   return {layers, geometry};
 }
 
+// Serif outlines from Liberation Serif (SIL Open Font License).
+const goldOutlines = {"A":[1479,[["M",461,53],["L",461,0],["L",20,0],["L",20,53],["L",172,80],["L",629,1352],["L",819,1352],["L",1294,80],["L",1464,53],["L",1464,0],["L",897,0],["L",897,53],["L",1077,80],["L",944,467],["L",416,467],["L",281,80],["M",676,1208],["L",446,557],["L",913,557]]],"F":[1139,[["M",424,602],["L",424,80],["L",647,53],["L",647,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,692],["L",819,692],["L",850,852],["L",911,852],["L",911,440],["L",850,440],["L",819,602]]],"T":[1251,[["M",315,0],["L",315,53],["L",528,80],["L",528,1255],["L",477,1255],["Q",224,1255,131,1235],["L",104,1026],["L",37,1026],["L",37,1341],["L",1217,1341],["L",1217,1026],["L",1149,1026],["L",1122,1235],["Q",1092,1242,991,1248],["Q",890,1253,770,1253],["L",721,1253],["L",721,80],["L",934,53],["L",934,0]]],"E":[1251,[["M",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,727],["L",786,727],["L",817,887],["L",881,887],["L",881,475],["L",817,475],["L",786,637],["L",424,637],["L",424,90],["L",688,90],["Q",946,90,1026,106],["L",1083,354],["L",1149,354],["L",1130,0],["L",59,0]]],"R":[1366,[["M",424,588],["L",424,80],["L",627,53],["L",627,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",638,1341],["Q",890,1341,1010,1256],["Q",1130,1171,1130,983],["Q",1130,849,1057,752],["Q",984,654,855,616],["L",1218,80],["L",1363,53],["L",1363,0],["L",1042,0],["L",665,588],["M",931,969],["Q",931,1122,856,1186],["Q",782,1251,595,1251],["L",424,1251],["L",424,678],["L",601,678],["Q",780,678,856,744],["Q",931,811,931,969]]]," ":[512,[]],"H":[1479,[["M",59,0],["L",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",596,1341],["L",596,1288],["L",424,1262],["L",424,735],["L",1055,735],["L",1055,1262],["L",883,1288],["L",883,1341],["L",1419,1341],["L",1419,1288],["L",1247,1262],["L",1247,80],["L",1419,53],["L",1419,0],["L",883,0],["L",883,53],["L",1055,80],["L",1055,645],["L",424,645],["L",424,80],["L",596,53],["L",596,0]]],"O":[1479,[["M",293,672],["Q",293,349,401,204],["Q",509,59,739,59],["Q",968,59,1077,204],["Q",1186,349,1186,672],["Q",1186,993,1078,1134],["Q",969,1276,739,1276],["Q",508,1276,400,1134],["Q",293,993,293,672],["M",84,672],["Q",84,1356,739,1356],["Q",1063,1356,1229,1182],["Q",1395,1009,1395,672],["Q",1395,330,1227,155],["Q",1059,-20,739,-20],["Q",420,-20,252,154],["Q",84,329,84,672]]],"U":[1479,[["M",1159,1262],["L",979,1288],["L",979,1341],["L",1436,1341],["L",1436,1288],["L",1264,1262],["L",1264,461],["Q",1264,220,1132,100],["Q",999,-20,747,-20],["Q",480,-20,348,100],["Q",215,221,215,442],["L",215,1262],["L",43,1288],["L",43,1341],["L",579,1341],["L",579,1288],["L",407,1262],["L",407,457],["Q",407,92,762,92],["Q",954,92,1056,183],["Q",1159,274,1159,453]]],"S":[1139,[["M",139,361],["L",204,361],["L",239,180],["Q",276,133,366,97],["Q",457,61,545,61],["Q",685,61,764,132],["Q",842,204,842,330],["Q",842,402,812,449],["Q",781,496,732,528],["Q",682,561,619,584],["Q",556,606,490,629],["Q",423,652,360,680],["Q",297,708,248,751],["Q",198,794,168,858],["Q",137,921,137,1014],["Q",137,1174,257,1265],["Q",377,1356,590,1356],["Q",752,1356,942,1313],["L",942,1034],["L",877,1034],["L",842,1198],["Q",740,1272,590,1272],["Q",456,1272,380,1218],["Q",305,1163,305,1067],["Q",305,1002,336,959],["Q",366,916,416,886],["Q",465,855,528,833],["Q",592,811,658,788],["Q",725,764,788,734],["Q",852,705,902,660],["Q",951,614,982,548],["Q",1012,483,1012,387],["Q",1012,193,893,86],["Q",774,-20,550,-20],["Q",442,-20,333,-1],["Q",224,18,139,51]]]};
+
+function machinedWordmark(T) {
+  const words = 'AFTER HOURS';
+  const tracking = 105;
+  const advance = [...words].reduce((sum, letter) => sum + goldOutlines[letter][0] + tracking, -tracking);
+  const scale = 1.03 / advance;
+  let pen = -advance / 2;
+  const group = new T.Group();
+  const gold = new T.MeshStandardMaterial({color: 0xe2be78, metalness: .98, roughness: .14,
+    emissive: 0x4d2d0c, emissiveIntensity: .26});
+  for (const letter of words) {
+    const [width, outline] = goldOutlines[letter];
+    if (outline.length) {
+      const path = new T.ShapePath();
+      for (const [op, ...pts] of outline) {
+        const values = pts.map((n, j) => n * scale + (j % 2 ? .105 : pen * scale));
+        if (op === 'M') path.moveTo(...values);
+        else if (op === 'L') path.lineTo(...values);
+        else if (op === 'Q') path.quadraticCurveTo(...values);
+        else path.bezierCurveTo(...values);
+      }
+      const geometry = new T.ExtrudeGeometry(path.toShapes(), {
+        depth: .022, bevelEnabled: true, bevelThickness: .003, bevelSize: .0015,
+        bevelSegments: 2, curveSegments: 5,
+      });
+      const points = geometry.attributes.position;
+      for (let i = 0; i < points.count; i++) {
+        const x = points.getX(i), y = points.getY(i);
+        const [w, , d] = crystalProfile(y);
+        const glassFace = d * (1 - (Math.abs(x) / w) ** 3.6) ** (1 / 3.6);
+        points.setZ(i, points.getZ(i) + glassFace - .001);
+      }
+      geometry.computeVertexNormals();
+      group.add(new T.Mesh(geometry, gold));
+    }
+    pen += width + tracking;
+  }
+  return group;
+}
+
 function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit = false} = {}) {
   const T = window.THREE;
   const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, matchMedia('(max-width: 768px), (pointer: coarse)').matches ? 1.5 : 1.75));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.25;
+  renderer.toneMappingExposure = 1.45;
   renderer.domElement.className = 'collection-canvas';
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1.72, 1.72, 1.72, -1.72, .1, 30);
@@ -249,11 +291,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const environment = studioEnvironment(T, renderer);
   scene.environment = environment.texture;
   const bodyHeight = 1.71;
-  const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 64, {punt: .16});
+  const glassGeometry = superellipseLoft(T, t => crystalProfile(-.99 + bodyHeight * t), 80, {punt: .16});
   const glass = new T.Mesh(glassGeometry, new T.MeshPhysicalMaterial({
     color: 0x182535, transmission: 0, ior: 1.54, reflectivity: 1,
-    roughness: .02, metalness: .1, clearcoat: 1, clearcoatRoughness: .015,
-    envMapIntensity: 3.4, transparent: true, opacity: .26, depthWrite: false,
+    roughness: .015, metalness: .1, clearcoat: 1, clearcoatRoughness: .015,
+    envMapIntensity: 3.6, transparent: true, opacity: .26, depthWrite: false,
   }));
   glass.renderOrder = 2;
   glass.material.onBeforeCompile = shader => {
@@ -308,7 +350,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const walls = superellipseLoft(T, t => {
     const [x, y, z] = crystalProfile(T.MathUtils.lerp(floor + .003, lipHeight, t));
     return [x * .91, y, z * .91];
-  }, 64, {openTop: true});
+  }, 80, {openTop: true});
   for (const geometry of [walls, meniscus.surface]) {
     const liquidSurface = new T.Mesh(geometry, filmMaterial);
     liquidSurface.renderOrder = 1;
@@ -326,6 +368,17 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   sidewall.setUsage(T.DynamicDrawUsage);
   const liquidRest = surface.array.slice();
   const wallRest = sidewall.array.slice();
+  const wallNormal = walls.attributes.normal;
+  const wallRestNormal = wallNormal.array.slice();
+  const waterNormal = meniscus.surface.attributes.normal;
+  const waterRestNormal = waterNormal.array.slice();
+  const deformedNormal = new T.Vector3();
+  function tiltNormal(attribute, baseline, i, dx, dz) {
+    const j = i * 3;
+    const ny = baseline[j + 1];
+    deformedNormal.set(baseline[j] - dx * ny, ny, baseline[j + 2] - dz * ny).normalize();
+    attribute.setXYZ(i, deformedNormal.x, deformedNormal.y, deformedNormal.z);
+  }
   const wallVertices = [];
   for (let i = 0; i < sidewall.count; i++) {
     const weight = T.MathUtils.smoothstep(sidewall.getY(i), lipHeight - .26, lipHeight);
@@ -366,6 +419,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       const ripple = Math.sin(radii[i] * 10 - now * .005) * rippleAmp;
       const height = y + (moving ? sloshX * x + sloshZ * z + ripple : 0);
       surface.setY(i, height);
+      const slope = radii[i] ? Math.cos(radii[i] * 10 - now * .005) * rippleAmp * 10 / radii[i] : 0;
+      tiltNormal(waterNormal, waterRestNormal, i, moving ? sloshX + slope * x : 0, moving ? sloshZ + slope * z : 0);
       if (i >= rimStart) edge.setY(i - rimStart, height);
     }
     for (const [i, weight, radius] of wallVertices) {
@@ -373,17 +428,18 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       const ripple = Math.sin(radius * 10 - now * .005) * rippleAmp;
       const displacement = sloshX * wallRest[offset] + sloshZ * wallRest[offset + 2] + ripple;
       sidewall.setY(i, wallRest[offset + 1] + (moving ? weight * displacement : 0));
+      tiltNormal(wallNormal, wallRestNormal, i, moving ? sloshX * weight : 0, moving ? sloshZ * weight : 0);
     }
     sidewall.needsUpdate = true;
-    walls.computeVertexNormals();
+    wallNormal.needsUpdate = true;
     surface.needsUpdate = true;
     edge.needsUpdate = true;
-    meniscus.surface.computeVertexNormals();
+    waterNormal.needsUpdate = true;
     surfaceMoving = moving;
   }
 
   const capMaterial = new T.MeshPhysicalMaterial({
-    color: 0x0e1013, metalness: .95, roughness: .22, clearcoat: .35,
+    color: 0x0d0f12, metalness: .95, roughness: .22, clearcoat: .35,
   });
   const cap = new T.Mesh(superellipseLoft(T, t => {
     const y = .785 + .43 * t;
@@ -393,7 +449,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }, 48), capMaterial);
   bottle.add(cap);
   const titanium = new T.MeshStandardMaterial({color: 0x131415, metalness: .86, roughness: .31});
-  const champagne = new T.MeshStandardMaterial({color: 0xc89d54, metalness: .75, roughness: .24});
+  const champagne = new T.MeshStandardMaterial({color: 0xd8b268, metalness: .75, roughness: .24});
   const collar = new T.Group();
   for (const [bottom, top, x, z, material] of [
     [.70, .752, .258, .226, titanium],
@@ -433,7 +489,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     ink.letterSpacing = tracking + 'px';
     ink.fillText(text, 1024, baseline);
   }
-  lettering('AFTER HOURS', 671, 260, 'Georgia', 30);
+  bottle.add(machinedWordmark(T));
   lettering('MIDNIGHT', 955, 160, 'Georgia', 41);
   lettering('EXTRAIT DE PARFUM', 1210, 91, 'sans-serif', 19);
   lettering('PARIS · DUBAI', 1424, 93, 'sans-serif', 21);
@@ -537,6 +593,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   updateLiquid();
 
+  const compact = matchMedia('(max-width: 768px), (pointer: coarse)');
+  if (clouds) clouds.layers.forEach((layer, i) => { layer.visible = !compact.matches || i === 0; });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
   const options = {signal: events.signal};
@@ -546,6 +604,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   let hovering = false, manualAssembly = null, manualArrived = false;
   let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
   let mobile = false;
+  const chapterZoom = [1, 1.32, 1.85, 2.05, 1.18];
+  const chapterAim = [0, .12, .42, .55, 0];
   const basePitch = .08;
   const baseYaw = -.32;
   const smooth = value => {
@@ -566,8 +626,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const {clientWidth: width, clientHeight: height} = mount;
     if (!width || !height) return;
     aspect = width / height;
-    mobile = width <= 720;
-    bottle.position.x = story && !mobile ? 1.65 : 0;
+    mobile = width <= 768;
+    const dpr = Math.min(window.devicePixelRatio || 1, compact.matches ? 1.5 : 1.75);
+    if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+    clouds?.layers.forEach((layer, i) => { layer.visible = !compact.matches || i === 0; });
+    bottle.position.x = story && !mobile ? 1.55 : 0;
     project();
     renderer.setSize(width, height, false);
     clouds?.layers.forEach(layer => renderer.getDrawingBufferSize(layer.material.uniforms.screenSize.value));
@@ -584,7 +647,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       velocity *= .89 ** elapsed;
       if (Math.abs(velocity) < .0001) velocity = 0;
     }
-    if (orbit && !hovering && !reduced.matches) orbitAngle += elapsed * (Math.PI * 2 / (28 * 60));
+    if (orbit && !hovering && !reduced.matches) orbitAngle += elapsed * .22 / 60;
+    if (story && pointerId === null && !reduced.matches) orbitAngle += elapsed * .22 / 60;
     lift = T.MathUtils.lerp(lift, orbit && hovering && !reduced.matches ? 1 : 0, weight);
     let macro = 0, reveal = 0, closing = 0, depth = 0;
     if (chapters.length) {
@@ -620,19 +684,19 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     if (story) {
       const target = manualAssembly === null ? reveal * (1 - closing) : Number(manualAssembly);
       expansion = T.MathUtils.lerp(expansion, target, weight);
-      const zoom = T.MathUtils.lerp(T.MathUtils.lerp(1 + 1.1 * macro, 1 - .21 * depth, closing), 1.25, Math.max(expansion, reveal * (1 - closing)));
-      const targetY = T.MathUtils.lerp(.42 * macro * (1 - closing), .42, expansion);
+      const chapter = Math.min(3, Math.floor(currentProgress));
+      const step = smooth(currentProgress - chapter);
+      const zoom = T.MathUtils.lerp(chapterZoom[chapter], chapterZoom[chapter + 1], step);
+      const targetY = T.MathUtils.lerp(chapterAim[chapter], chapterAim[chapter + 1], step);
       framing = T.MathUtils.lerp(framing, targetY, weight);
-      const scale = 1 + .18 * expansion;
+      const scale = 1 + .94 * expansion;
       if (Math.abs(camera.zoom - zoom) > .0001 || Math.abs(projectionScale - scale) > .0001) {
         camera.zoom = T.MathUtils.lerp(camera.zoom, zoom, weight);
         projectionScale = scale;
         project();
       }
-      const visual = 1 - smooth(1 - Math.abs(currentProgress - 1) / .65);
-      bottle.scale.setScalar(Math.max(.01, visual * (1 - depth * (mobile ? .62 : .25))));
-      bottle.visible = visual > .03;
-      const aimX = mobile ? 0 : 1.65 - .38 * camera.right / camera.zoom;
+      bottle.scale.setScalar(1 - depth * (mobile ? .62 : .25));
+      const aimX = mobile ? 0 : 1.55 - .38 * camera.right / camera.zoom;
       const aimY = framing - (mobile ? .48 * camera.top / camera.zoom : 0);
       camera.position.x = aimX;
       camera.position.y = .32 + aimY;
@@ -640,7 +704,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       cap.position.y = .63 * expansion;
       collar.position.y = .19 * expansion;
       atomizer.position.y = .37 * expansion;
-      interaction.style.setProperty('--contact-shadow', 1 - .72 * macro);
+
     } else if (orbit && Math.abs(camera.zoom - (1 + .08 * lift)) > .0001) {
       camera.zoom = 1 + .08 * lift;
       project();
@@ -653,7 +717,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
         } else if (now >= nextStrike) {
           const age = (now - nextStrike) / 1000;
           const pulse = (center, spread) => Math.exp(-((age - center) ** 2) / spread);
-          flash = .48 * pulse(.20, .014) + .24 * pulse(.65, .022);
+          flash = compact.matches ? .32 * pulse(.28, .045) : .48 * pulse(.20, .014) + .24 * pulse(.65, .022);
           if (age > 1.3) nextStrike = now + 10500 + Math.random() * 9500;
         }
       }
@@ -773,5 +837,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     delete mount.dataset.ready;
     renderer.domElement.remove();
   }, {once: true});
-  mount.dataset.ready = '';
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    if (renderer.domElement.isConnected) mount.dataset.ready = '';
+  }));
 }

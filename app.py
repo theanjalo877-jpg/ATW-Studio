@@ -131,7 +131,7 @@ def _meridian_html(revision):
     return page.replace('href="../"', 'href="/" target="_blank" rel="noopener noreferrer"')
 
 
-def after_hours_html():
+def _after_hours_html():
     assets = ASSETS / "after-hours"
     page = (assets / "index.html").read_text(encoding="utf-8")
     styles = (ASSETS / "studio.css").read_text(encoding="utf-8")
@@ -141,6 +141,10 @@ def after_hours_html():
     maison_styles = (ASSETS / "maison.css").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="../maison.css">', f"<style>{maison_styles}</style>")
     page = page.replace('<link rel="stylesheet" href="../studio.css">', f"<style>{styles}</style>")
+    editorial_css = (assets / "editorial.css").read_text(encoding="utf-8")
+    editorial_js = (assets / "editorial.js").read_text(encoding="utf-8")
+    page = page.replace('<link rel="stylesheet" href="editorial.css">', f"<style>{editorial_css}</style>")
+    page = page.replace('<script src="editorial.js"></script>', f"<script>{editorial_js}</script>")
     page = page.replace('<script src="bottle.js"></script>',
                         f'<script type="text/plain" id="three-runtime">{three}</script><script>{bottle}</script>')
     page = page.replace('"frames/orbit/poster.webp"', f'"{webp_data_url(FRAGRANCE_POSTER)}"')
@@ -192,7 +196,7 @@ is_mobile = bool(re.search(r"Android|iPhone|iPad|iPod|Mobile", user_agent, re.I)
 if is_watch:
     page = meridian_html()
 elif is_fragrance:
-    page = after_hours_html()
+    page = _after_hours_html()
 else:
     page = portfolio_html(mobile=is_mobile)
 with st.container(key="portfolio_viewport"):

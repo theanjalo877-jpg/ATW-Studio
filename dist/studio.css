@@ -683,17 +683,19 @@ section[id],footer[id]{scroll-margin-top:18px}
  @media(hover:hover){.top nav a:hover{transform:scale(1.09)}}
 }
 
-.portfolio .collection-fragrance .collection-glimpse{
- background:var(--dark);
- border-color:transparent;
- border-bottom-color:var(--maison-line,rgba(232,190,109,.23));
- border-radius:0
-}
+.portfolio .collection-fragrance .collection-glimpse,
 .portfolio .collection-fragrance .collection-glimpse:is(:hover,:focus-within){
- border-color:transparent;
- border-bottom-color:var(--maison-active,var(--gold))
+ background:#0b0e0c;
+ border:none;
+ border-radius:0
 }
 .collection-fragrance .collection-placeholder{position:relative}
 .fragrance-preview{position:absolute;inset:0;pointer-events:none}
 .collection-fragrance img{grid-area:1 / 1}
-.collection-fragrance .collection-placeholder:has(.fragrance-preview[data-ready]) img{visibility:hidden}
+.collection-fragrance :is(img,.fragrance-preview canvas){transition:opacity .42s ease}
+.collection-fragrance .fragrance-preview canvas{opacity:0}
+.collection-fragrance .fragrance-preview[data-ready] canvas{opacity:1}
+.collection-fragrance .collection-placeholder:has(.fragrance-preview[data-ready]) img{opacity:0}
+@media(prefers-reduced-motion:reduce){
+ .collection-fragrance :is(img,.fragrance-preview canvas){transition:none}
+}
