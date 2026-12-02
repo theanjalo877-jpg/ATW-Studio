@@ -883,11 +883,26 @@ section[id],footer[id]{scroll-margin-top:18px}
  font-size:clamp(.9rem,1.25vw,1.05rem);line-height:1.5;color:#f3e4d3;
 }
 .pulse-access {
- display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:44px;
- padding:.65rem 1.15rem;border-radius:999px;background:#e9ae72;color:#19110e;
- font-size:.86rem;font-weight:700;box-shadow:0 3px 22px #07080a80;
+ position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;
+ min-height:44px;padding:.65rem 1.15rem;border:1px solid #e9ae7280;border-radius:999px;
+ background:transparent;color:#e9ae72;font-size:.86rem;font-weight:700;
+ transition:color .3s,border-color .3s,box-shadow .3s;
 }
-.pulse-access:is(:hover,:focus-visible) {background:#ffcb95;color:#19110e}
+.pulse-access::before {
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(105deg,transparent 30%,#ffcc9540 50%,transparent 70%);
+ transform:translateX(-110%);opacity:0;
+}
+.pulse-access:is(:hover,:focus-visible) {
+ color:#ffe0b6;border-color:#e9ae72;box-shadow:0 0 1.15rem #e9ae7236;
+}
+@media(prefers-reduced-motion:no-preference) {
+ .pulse-access:is(:hover,:focus-visible)::before {animation:pulse-button-shine .85s ease-out}
+ @keyframes pulse-button-shine {
+  18%,75%{opacity:1}
+  to{transform:translateX(110%);opacity:0}
+ }
+}
 .pulse-controls:not([hidden]) {display:flex;justify-content:space-between;align-items:center;gap:1rem}
 .pulse-page-progress {display:flex;gap:.35rem}
 .pulse-page-progress button::before {
