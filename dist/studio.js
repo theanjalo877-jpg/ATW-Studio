@@ -522,7 +522,9 @@ if (!reduced.matches) {
     const ink = canvas.getContext('2d');
     const acts = [...teaser.querySelectorAll('[data-pulse-act]')];
     const word = teaser.querySelector('.pulse-word');
+    const pageButtons = [...teaser.querySelectorAll('[data-pulse-page]')];
     const period = 60 / 72;
+    video.playbackRate = .92;
     const tracePeak = .515;
     const visibleCycles = 3.4;
     const finalPage = 13;
@@ -534,6 +536,10 @@ if (!reduced.matches) {
     function show(beat) {
       current = beat;
       teaser.dataset.beat = beat;
+      pageButtons.forEach(button => {
+        if (Number(button.dataset.pulsePage) === beat) button.setAttribute('aria-current', 'true');
+        else button.removeAttribute('aria-current');
+      });
       acts.forEach((act, i) => {
         const inactive = i !== beat - 1;
         act.inert = inactive;
@@ -543,7 +549,7 @@ if (!reduced.matches) {
 
     function draw() {
       const hasFilm = !video.paused && !video.error && video.readyState >= 2;
-      const phase = ((hasFilm ? video.currentTime : time) / period) % 1;
+      const phase = ((hasFilm ? video.currentTime : time * video.playbackRate) / period) % 1;
       const envelope = (center, spread) => Math.exp(-(((phase - center) / spread) ** 2));
       const pulse = Math.min(1, envelope(.16, .15) + .55 * envelope(.39, .12));
       word.style.translate = canAnimate() ? `0 ${-4 * pulse}px` : '';
@@ -556,7 +562,7 @@ if (!reduced.matches) {
       const range = width - 2 * x0;
       const amplitude = Math.min(height * .19, 104);
       const head = Math.min(time / 1.65, 1);
-      const rightPhase = time / period + tracePeak;
+      const rightPhase = time * video.playbackRate / period + tracePeak;
       const leftPhase = rightPhase - visibleCycles * head;
       const intensity = current === 3 ? .46 : .72;
       const colour = ink.createLinearGradient(x0, 0, width - x0, 0);
@@ -652,12 +658,13 @@ if (!reduced.matches) {
       time += Math.min(.10, delta);
       const beat = time < 5.5 ? 1 : time < 6.65 ? 0
         : time < 11.85 ? 2 : time < finalPage ? 0 : 3;
-      if (beat !== current) show(beat);
+      if (!teaser.classList.contains('pulse-manual') && beat !== current) show(beat);
       draw();
       schedule();
     }
 
     function replay() {
+      teaser.classList.remove('pulse-manual');
       started = true;
       previous = 0;
       time = canAnimate() ? 0 : finalPage;
@@ -667,9 +674,15 @@ if (!reduced.matches) {
       schedule();
     }
 
+    pageButtons.forEach(button => button.addEventListener('click', () => {
+      started = true;
+      teaser.classList.add('pulse-manual');
+      show(Number(button.dataset.pulsePage));
+    }));
+
     const replayButton = teaser.querySelector('.pulse-replay');
     replayButton.addEventListener('click', replay);
-    teaser.querySelector('.pulse-controls').hidden = !canAnimate();
+    teaser.querySelector('.pulse-controls').hidden = false;
     teaser.classList.toggle('pulse-static', !canAnimate());
     if (canAnimate()) time = 0;
     show(canAnimate() ? 1 : 3);
@@ -698,12 +711,11 @@ if (!reduced.matches) {
     });
     function syncPulseMotion() {
       teaser.classList.toggle('pulse-static', !canAnimate());
-      teaser.querySelector('.pulse-controls').hidden = !canAnimate();
       previous = 0;
       if (!canAnimate()) {
         started = true;
         time = Math.max(time, finalPage);
-        show(3);
+        if (!teaser.classList.contains('pulse-manual')) show(3);
         draw();
       }
       syncVideo();

@@ -877,15 +877,19 @@ section[id],footer[id]{scroll-margin-top:18px}
  background:linear-gradient(102deg,#985735,#c87d4b 25%,#efb98a 42%,#c87d4b 55%,#75c2ac 72%,#c87d4b 91%);
  background-size:225% 100%;background-clip:text;-webkit-text-fill-color:transparent;
 }
-.pulse-subtitle {max-width:63ch;margin:0 auto 1.5rem;font-size:clamp(.74rem,1.2vw,.95rem);color:#c5ac96;text-wrap:balance}
+.pulse-footer {position:relative;padding:1rem 0 0;background:var(--pulse-obsidian)}
+.pulse-subtitle {
+ max-width:66ch;margin:0 auto .75rem;text-align:center;text-wrap:balance;
+ font-size:clamp(.9rem,1.25vw,1.05rem);line-height:1.5;color:#f3e4d3;
+}
 .pulse-access {display:inline-block;color:#f0b689;border-bottom:1px solid #c87d4b66;padding:.18em 0 .32em;font-size:.82rem}
 .pulse-access:is(:hover,:focus-visible) {color:#f9d1ab;border-color:currentColor}
 .pulse-controls:not([hidden]) {display:flex;justify-content:space-between;align-items:center;gap:1rem}
-.pulse-page-progress {display:flex;gap:.45rem}
-.pulse-page-progress span {display:block;width:clamp(18px,3vw,38px);height:2px;background:#c87d4b35}
-.pulse-teaser[data-beat="1"] .pulse-page-progress span:nth-child(1),
-.pulse-teaser[data-beat="2"] .pulse-page-progress span:nth-child(2),
-.pulse-teaser[data-beat="3"] .pulse-page-progress span:nth-child(3) {
+.pulse-page-progress {display:flex;gap:.35rem}
+.pulse-page-progress button::before {
+ content:"";display:block;width:100%;height:2px;background:#9f7358;transition:background .2s;
+}
+.pulse-page-progress button:is([aria-current],:hover,:focus-visible)::before {
  background:linear-gradient(90deg,var(--pulse-copper),var(--pulse-teal));
 }
 .pulse-controls button {
@@ -897,10 +901,8 @@ section[id],footer[id]{scroll-margin-top:18px}
 @media(prefers-reduced-motion:no-preference) {
 
  .pulse-teaser:not(.pulse-static)[data-beat="3"] .pulse-reveal-word {animation:pulse-lock 2.6s cubic-bezier(.16,1,.3,1) both}
- .pulse-teaser:not(.pulse-static)[data-beat="3"] .pulse-word {animation:gold-wave 8s ease-in-out infinite alternate}
- .pulse-teaser:not(.pulse-static)[data-beat="3"] .pulse-subtitle,
  .pulse-teaser:not(.pulse-static)[data-beat="3"] .pulse-access {animation:pulse-dissolve 1.15s .9s cubic-bezier(.16,1,.3,1) both}
- .pulse-teaser:not(.pulse-in-view) :is(.pulse-problem,.pulse-shift,.pulse-reveal-word,.pulse-word,.pulse-subtitle,.pulse-access) {animation-play-state:paused}
+ .pulse-teaser:not(.pulse-in-view) :is(.pulse-problem,.pulse-shift,.pulse-reveal-word,.pulse-word,.pulse-access) {animation-play-state:paused}
  @keyframes pulse-dissolve {from{opacity:0;filter:blur(12px);transform:translateY(14px)}to{opacity:1;filter:none;transform:none}}
  @keyframes pulse-lock {
   0%{opacity:0;transform:scale(1.28);filter:blur(18px)}
@@ -942,3 +944,7 @@ section[id],footer[id]{scroll-margin-top:18px}
 }
 
 .work .pulse-teaser {margin-block:clamp(36px,6vw,86px)}
+
+.pulse-word .pulse-warm {color:#e9ae72;-webkit-text-fill-color:#e9ae72}
+.pulse-teaser.pulse-manual .pulse-act {transition:none;animation:none}
+.pulse-teaser.pulse-manual :is(.pulse-reveal-word,.pulse-access) {animation:none}
