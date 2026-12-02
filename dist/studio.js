@@ -438,14 +438,15 @@ if (!reduced.matches) {
 
 {
   const fragrance = document.querySelector('.collection-fragrance');
-  const mount = fragrance?.querySelector('.fragrance-preview');
+  const banner = fragrance?.querySelector('.collection-glimpse');
+  const mount = banner?.querySelector('.fragrance-preview');
   if (mount && 'IntersectionObserver' in window) {
     const fragranceLoader = new IntersectionObserver(async ([entry]) => {
       if (!entry.isIntersecting) return;
       fragranceLoader.disconnect();
       try {
         await loadPortfolioThree();
-        mountFragrancePreview(mount, fragrance.querySelector('.collection-glimpse'), {orbit: true});
+        mountFragrancePreview(mount, banner, {orbit: true});
       } catch {
         // The poster remains visible when the runtime or WebGL is unavailable.
       }

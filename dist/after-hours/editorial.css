@@ -1,5 +1,5 @@
 html {scroll-behavior:smooth}
-body {margin:0;background:#06080a;color:#e0e5eb;font:400 1rem/1.65 var(--maison-sans)}
+body {margin:0;background:#040609;color:#e0e5eb;font:400 1rem/1.65 var(--maison-sans)}
 .fragrance-page {
  --silver:#d4dce6;
  --muted:#afb8c4;
@@ -22,11 +22,11 @@ body {margin:0;background:#06080a;color:#e0e5eb;font:400 1rem/1.65 var(--maison-
  position:fixed;inset:0;width:100%;height:100%;pointer-events:none
 }
 .fragrance-viewer {z-index:0;overflow:clip}
-.fragrance-display {--halo:80,96,120;isolation:isolate}
+.fragrance-display {--halo:22,31,43;isolation:isolate}
 .fragrance-display::before {
  content:"";position:absolute;inset:0;
- background:radial-gradient(ellipse 76% 98% at 71% 47%,rgba(var(--halo),.31),transparent 83%),
- linear-gradient(150deg,#162638 0%,#0c1522 48%,#06080a 92%);
+ background:radial-gradient(ellipse 76% 98% at 71% 47%,rgba(var(--halo),.44),transparent 74%),
+ #040609;
 }
 .fragrance-display::after {
  content:"";position:absolute;inset:auto 0 0;height:17%;z-index:3;
@@ -91,7 +91,7 @@ body {margin:0;background:#06080a;color:#e0e5eb;font:400 1rem/1.65 var(--maison-
 .phase-copy {min-height:3em}
 .fragrance-chapter {align-content:center}
 .fragrance-chapter.notes,.fragrance-chapter.closing {
- background:radial-gradient(ellipse at 50% 53%,#162638 0%,#06080a 75%);
+ background:radial-gradient(ellipse at 50% 53%,#101821 0%,#040609 75%);
  justify-items:center;text-align:center
 }
 .fragrance-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:min(100%,840px);margin:2rem 0 0;border-block:1px solid var(--line)}
@@ -108,12 +108,42 @@ body {margin:0;background:#06080a;color:#e0e5eb;font:400 1rem/1.65 var(--maison-
 .fragrance-controls select {background:#131920;border:1px solid var(--line);padding:.26rem .3rem;margin-left:.25rem}
 .fragrance-chapter .signature {font-size:clamp(4rem,12vw,11rem);line-height:1.14;margin:.07em 0 0;padding:.13em .18em .2em}
 .disclosure {font-style:italic}
+.study-notes {max-width:38ch;color:var(--muted);font-size:.87rem}
+.study-notes strong {color:var(--silver)}
+.fragrance-page h1.morph-wordmark {
+ position:relative;background:none;-webkit-text-fill-color:currentColor
+}
+.morph-wordmark .script-wordmark,.morph-wordmark .silver-glyph {
+ background:var(--foil);background-size:310% 100%;background-position:100% 0;
+ background-clip:text;-webkit-text-fill-color:transparent
+}
+.serif-wordmark {
+ position:absolute;inset:.19em 0 auto;
+ font:500 .71em/.99 var(--maison-serif);letter-spacing:.018em;
+ color:var(--silver);pointer-events:none;opacity:0
+}
+.serif-word,.silver-glyph {display:inline-block}
+.silver-glyph {padding-inline:.025em;margin-inline:-.025em}
 .fragrance-page :focus-visible {outline:2px solid var(--silver);outline-offset:5px}
 @media(prefers-reduced-motion:no-preference) {
  .has-reveals .revealed :is(h2,.signature) {animation:silver-pass 5.4s cubic-bezier(.32,.08,.32,1) .22s both}
- .has-reveals .revealed h1 {
-  animation:silver-pass 6.8s cubic-bezier(.34,.04,.35,1) .35s both;
-  filter:drop-shadow(0 0 .18em #c4ddff26)
+ .has-reveals .revealed .script-wordmark {
+  animation:script-morph 4.9s cubic-bezier(.3,.05,.32,1) both,
+   silver-pass 6.8s cubic-bezier(.34,.04,.35,1) .38s both
+ }
+ .has-reveals .revealed .serif-wordmark {opacity:1}
+ .has-reveals .revealed .silver-glyph {
+  animation:glyph-morph 2.55s cubic-bezier(.3,.05,.32,1) both;
+  animation-delay:calc(var(--glyph) * 115ms)
+ }
+ @keyframes script-morph {
+  0% {opacity:.025} 23% {opacity:.14} 73%,100% {opacity:1}
+ }
+ @keyframes glyph-morph {
+  0% {opacity:.84;background-position:100% 0}
+  36% {opacity:1;background-position:38% 0}
+  65% {opacity:.48}
+  100% {opacity:0;transform:translateY(-.10em);background-position:0 0}
  }
  .has-reveals .revealed :is(.maison-kicker,.micro-spec,.fragrance-grid,.scroll-cue) {
   animation:editorial-arrival 1.7s cubic-bezier(.16,1,.3,1) both

@@ -173,21 +173,18 @@ function studioEnvironment(T, renderer) {
   const height = 192;
   const data = new Float32Array(width * height * 4);
   const lights = [
-    {angle: -.93, spread: .16, reach: .64, rgb: [3.15, 3.28, 3.48]},
-    {angle: 1.02, spread: .21, reach: .72, rgb: [1.65, 1.9, 2.5]},
-    {angle: -2.45, spread: .39, reach: .48, rgb: [.40, .55, .79]},
-    {angle: 2.42, spread: .44, reach: .54, rgb: [.43, .63, 1.18]},
+    {angle: -.92, spread: .078, reach: .81, rgb: [15.6, 15.8, 16]},
+    {angle: 1.32, spread: .105, reach: .86, rgb: [15.7, 15.85, 16]},
   ];
   for (let y = 0; y < height; y++) {
     const latitude = Math.PI * ((y + .5) / height - .5);
     for (let x = 0; x < width; x++) {
       const longitude = 2 * Math.PI * ((x + .5) / width - .5);
       const offset = 4 * (y * width + x);
-      const fill = .045 + .14 * Math.max(0, Math.sin(latitude));
-      data.set([fill, fill, fill * 1.2, 1], offset);
+      data[offset + 3] = 1;
       for (const {angle, spread, reach, rgb} of lights) {
         const delta = Math.atan2(Math.sin(longitude - angle), Math.cos(longitude - angle));
-        const strip = Math.exp(-.5 * ((delta / spread) ** 2 + (latitude / reach) ** 6))
+        const strip = Math.exp(-.5 * ((delta / spread) ** 6 + (latitude / reach) ** 8))
           * Math.cos(latitude) ** 2;
         for (let channel = 0; channel < 3; channel++) data[offset + channel] += rgb[channel] * strip;
       }
@@ -231,91 +228,6 @@ function engravingNormalMap(T, relief) {
   return new T.CanvasTexture(canvas);
 }
 
-function createLuxuryStorm(T, rimLight) {
-  const scene = new T.Scene();
-  const uniforms = {
-    uTime: {value: 0},
-    uFlash: {value: 0},
-    uStrikePos: {value: new T.Vector2(.65, .72)},
-    uIsMobile: {value: 0},
-  };
-  const geometry = new T.PlaneGeometry(2, 2);
-  const material = new T.ShaderMaterial({
-    uniforms, transparent: true, depthTest: false, depthWrite: false,
-    vertexShader: `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = vec4(position.xy, .999, 1.0);
-      }`,
-    fragmentShader: `
-      varying vec2 vUv;
-      uniform float uTime, uFlash, uIsMobile;
-      uniform vec2 uStrikePos;
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123); }
-      float noise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x),
-                   mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-      }
-      float fbm(vec2 p) {
-        float v = 0.0, a = .5;
-        for (int i = 0; i < 4; i++) {
-          if (i >= 2 && uIsMobile > .5) break;
-          v += a * noise(p);
-          p = p * 2.03 + vec2(1.7, 9.2);
-          a *= .5;
-        }
-        return v;
-      }
-      void main() {
-        vec2 uv = vUv * vec2(2.2, 1.4);
-        float drift = fbm(uv + vec2(uTime * .025, -uTime * .01));
-        float detail = fbm(uv * 2.4 - vec2(uTime * .04, 0.0));
-        float cloud = smoothstep(.38, .85, drift * .7 + detail * .3);
-        float edge = smoothstep(0.0, .25, vUv.x) * (1.0 - smoothstep(.75, 1.0, vUv.x))
-                   * smoothstep(0.0, .22, vUv.y) * (1.0 - smoothstep(.78, 1.0, vUv.y));
-        float glow = exp(-distance(vUv, uStrikePos) * 3.4) * uFlash * (.45 + cloud * 1.15);
-        vec3 color = vec3(.11, .12, .14) + vec3(.62, .76, .96) * glow;
-        gl_FragColor = vec4(color, clamp((cloud * .12 + glow * .54) * edge, 0.0, .70));
-      }`,
-  });
-  const mesh = new T.Mesh(geometry, material);
-  mesh.frustumCulled = false;
-  scene.add(mesh);
-  let nextStrike = 2.5;
-  let age = -1;
-
-  function triggerStrike() {
-    age = 0;
-    nextStrike = 8 + Math.random() * 8;
-    uniforms.uStrikePos.value.set(.45 + Math.random() * .4, .55 + Math.random() * .3);
-  }
-
-  function update(dt, elapsed, enabled, reduced) {
-    uniforms.uTime.value = reduced ? 0 : elapsed;
-    let flash = 0;
-    if (enabled && !reduced) {
-      nextStrike -= dt;
-      if (nextStrike <= 0) triggerStrike();
-      if (age >= 0) {
-        age += dt;
-        const leader = Math.max(0, 1 - Math.abs(age - .052) / .052);
-        const returnStroke = Math.max(0, 1 - Math.abs(age - .172) / .052);
-        const afterglow = age > .172 ? .16 * Math.exp(-(age - .172) * 13) : 0;
-        flash = leader * .68 + returnStroke * .49 + afterglow;
-        if (age >= .64) age = -1;
-      }
-    } else {
-      age = -1;
-    }
-    uniforms.uFlash.value = flash;
-    rimLight.intensity = .8 + flash * 3.6;
-  }
-  return {scene, geometry, material, update, triggerStrike};
-}
-
 // Serif outlines from Liberation Serif (SIL Open Font License).
 const letterOutlines = {"A":[1479,[["M",461,53],["L",461,0],["L",20,0],["L",20,53],["L",172,80],["L",629,1352],["L",819,1352],["L",1294,80],["L",1464,53],["L",1464,0],["L",897,0],["L",897,53],["L",1077,80],["L",944,467],["L",416,467],["L",281,80],["M",676,1208],["L",446,557],["L",913,557]]],"F":[1139,[["M",424,602],["L",424,80],["L",647,53],["L",647,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,692],["L",819,692],["L",850,852],["L",911,852],["L",911,440],["L",850,440],["L",819,602]]],"T":[1251,[["M",315,0],["L",315,53],["L",528,80],["L",528,1255],["L",477,1255],["Q",224,1255,131,1235],["L",104,1026],["L",37,1026],["L",37,1341],["L",1217,1341],["L",1217,1026],["L",1149,1026],["L",1122,1235],["Q",1092,1242,991,1248],["Q",890,1253,770,1253],["L",721,1253],["L",721,80],["L",934,53],["L",934,0]]],"E":[1251,[["M",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,727],["L",786,727],["L",817,887],["L",881,887],["L",881,475],["L",817,475],["L",786,637],["L",424,637],["L",424,90],["L",688,90],["Q",946,90,1026,106],["L",1083,354],["L",1149,354],["L",1130,0],["L",59,0]]],"R":[1366,[["M",424,588],["L",424,80],["L",627,53],["L",627,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",638,1341],["Q",890,1341,1010,1256],["Q",1130,1171,1130,983],["Q",1130,849,1057,752],["Q",984,654,855,616],["L",1218,80],["L",1363,53],["L",1363,0],["L",1042,0],["L",665,588],["M",931,969],["Q",931,1122,856,1186],["Q",782,1251,595,1251],["L",424,1251],["L",424,678],["L",601,678],["Q",780,678,856,744],["Q",931,811,931,969]]]," ":[512,[]],"H":[1479,[["M",59,0],["L",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",596,1341],["L",596,1288],["L",424,1262],["L",424,735],["L",1055,735],["L",1055,1262],["L",883,1288],["L",883,1341],["L",1419,1341],["L",1419,1288],["L",1247,1262],["L",1247,80],["L",1419,53],["L",1419,0],["L",883,0],["L",883,53],["L",1055,80],["L",1055,645],["L",424,645],["L",424,80],["L",596,53],["L",596,0]]],"O":[1479,[["M",293,672],["Q",293,349,401,204],["Q",509,59,739,59],["Q",968,59,1077,204],["Q",1186,349,1186,672],["Q",1186,993,1078,1134],["Q",969,1276,739,1276],["Q",508,1276,400,1134],["Q",293,993,293,672],["M",84,672],["Q",84,1356,739,1356],["Q",1063,1356,1229,1182],["Q",1395,1009,1395,672],["Q",1395,330,1227,155],["Q",1059,-20,739,-20],["Q",420,-20,252,154],["Q",84,329,84,672]]],"U":[1479,[["M",1159,1262],["L",979,1288],["L",979,1341],["L",1436,1341],["L",1436,1288],["L",1264,1262],["L",1264,461],["Q",1264,220,1132,100],["Q",999,-20,747,-20],["Q",480,-20,348,100],["Q",215,221,215,442],["L",215,1262],["L",43,1288],["L",43,1341],["L",579,1341],["L",579,1288],["L",407,1262],["L",407,457],["Q",407,92,762,92],["Q",954,92,1056,183],["Q",1159,274,1159,453]]],"S":[1139,[["M",139,361],["L",204,361],["L",239,180],["Q",276,133,366,97],["Q",457,61,545,61],["Q",685,61,764,132],["Q",842,204,842,330],["Q",842,402,812,449],["Q",781,496,732,528],["Q",682,561,619,584],["Q",556,606,490,629],["Q",423,652,360,680],["Q",297,708,248,751],["Q",198,794,168,858],["Q",137,921,137,1014],["Q",137,1174,257,1265],["Q",377,1356,590,1356],["Q",752,1356,942,1313],["L",942,1034],["L",877,1034],["L",842,1198],["Q",740,1272,590,1272],["Q",456,1272,380,1218],["Q",305,1163,305,1067],["Q",305,1002,336,959],["Q",366,916,416,886],["Q",465,855,528,833],["Q",592,811,658,788],["Q",725,764,788,734],["Q",852,705,902,660],["Q",951,614,982,548],["Q",1012,483,1012,387],["Q",1012,193,893,86],["Q",774,-20,550,-20],["Q",442,-20,333,-1],["Q",224,18,139,51]]]};
 
@@ -327,7 +239,7 @@ function machinedWordmark(T) {
   let pen = -advance / 2;
   const group = new T.Group();
   const silver = new T.MeshStandardMaterial({color: 0xdce4ee, metalness: .98, roughness: .12,
-    emissive: 0x343e4b, emissiveIntensity: .57});
+    emissive: 0x526275, emissiveIntensity: .72});
   for (const letter of words) {
     const [width, outline] = letterOutlines[letter];
     if (outline.length) {
@@ -360,11 +272,11 @@ function machinedWordmark(T) {
 
 function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit = false} = {}) {
   const T = window.THREE;
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, matchMedia('(max-width: 768px), (pointer: coarse)').matches ? 1.5 : 1.75));
+  const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.45;
+  renderer.toneMappingExposure = 1.18;
   renderer.domElement.className = 'collection-canvas';
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1.72, 1.72, 1.72, -1.72, .1, 30);
@@ -377,14 +289,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   scene.environment = environment.texture;
   const glassGeometry = superellipseLoft(T, t => crystalProfile(bodyBase + bodyHeight * t), 96, {punt: .145});
   const glass = new T.Mesh(glassGeometry, new T.MeshPhysicalMaterial({
-    color: 0x040507, transmission: 0, ior: 1.54, reflectivity: 1,
+    color: 0x020305, transmission: 0, ior: 1.54, reflectivity: 1,
     roughness: .02, metalness: .20, clearcoat: 1, clearcoatRoughness: .02,
     envMapIntensity: 3.8, transparent: true, opacity: 1, depthWrite: false,
   }));
   glass.renderOrder = 2;
   glass.material.onBeforeCompile = shader => {
-    shader.uniforms.pitchBlack = {value: new T.Color(0x040507)};
-    shader.uniforms.sapphire = {value: new T.Color(0x163d66)};
+    shader.uniforms.pitchBlack = {value: new T.Color(0x020305)};
+    shader.uniforms.sapphire = {value: new T.Color(0x071729)};
     shader.vertexShader = 'varying float glassHeight;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       glassHeight = (position.y + ${-bodyBase}) / ${bodyHeight};
@@ -392,14 +304,15 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     shader.fragmentShader = 'varying float glassHeight; uniform vec3 pitchBlack, sapphire;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
-      float blue = 1.0 - smoothstep(.08, .46, glassHeight);
+      float blue = 1.0 - smoothstep(.06, .35, glassHeight);
       diffuseColor.rgb = mix(pitchBlack, sapphire, blue);
     `).replace('#include <opaque_fragment>', `
-      float edge = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.1);
+      float edge = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 5.0);
       float blueGlow = exp(-pow((glassHeight - .14) * 5.4, 2.0));
       vec3 specular = totalSpecular + clearcoatSpecularDirect + clearcoatSpecularIndirect;
-      outgoingLight = outgoingLight - specular + specular * mix(.052, .46, edge);
-      outgoingLight += vec3(.011, .053, .145) * blueGlow * (.24 + edge * 1.35);
+      outgoingLight = outgoingLight - specular + specular * mix(.21, .62, edge);
+      outgoingLight += vec3(.025, .032, .044) * edge;
+      outgoingLight += vec3(.0065, .018, .044) * blueGlow * (.24 + edge * 1.35);
       diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);
       #include <opaque_fragment>
     `);
@@ -415,7 +328,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }, 32, {punt: .16, openTop: true}), new T.MeshPhysicalMaterial({
     color: 0x081b33, ior: 1.54, roughness: .055, metalness: .36,
     clearcoat: 1, envMapIntensity: .93, side: T.DoubleSide,
-    emissive: 0x0d4474, emissiveIntensity: .30,
+    emissive: 0x133559, emissiveIntensity: .22,
     transparent: true, depthWrite: false,
   }));
   punt.material.onBeforeCompile = shader => {
@@ -430,7 +343,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   };
   punt.renderOrder = 1;
   bottle.add(punt);
-  const uplight = new T.PointLight(0x3b82c4, 3.6, 3.3, 2);
+  const uplight = new T.PointLight(0x346b9d, 1.35, 3.0, 2);
   uplight.position.set(-.14, -1.95, .48);
   bottle.add(uplight);
 
@@ -554,8 +467,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
 
   const chrome = new T.MeshPhysicalMaterial({
-    color: 0xdce4ee, metalness: 1, roughness: .06, clearcoat: 1, clearcoatRoughness: .04,
-    envMapIntensity: 1.25,
+    color: 0xffffff, metalness: 1, roughness: .02, clearcoat: 1, clearcoatRoughness: .02,
+    envMapIntensity: 4.5,
   });
   const capProfile = [
     [0, .96], [.211, .96], [.232, .974], [.239, .998], [.239, 1.476],
@@ -646,14 +559,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   bottle.add(face);
 
   const key = new T.DirectionalLight(0xe2ebff, 1.1);
-  const rim = new T.DirectionalLight(0x9ba9ff, .8);
+  const rim = new T.DirectionalLight(0x9ec0eb, .8);
   key.position.set(-3, 2, 3);
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
   const palette = [
-    [0xe2ebff, 0xadbcd3],
-    [0xc4d1ee, 0x8199c5],
-    [0xf2f6ff, 0xc0d4ff],
+    [0xe2ebff, 0x9ec0eb],
+    [0xc4d1ee, 0x9ec0eb],
+    [0xf2f6ff, 0x9ec0eb],
   ].map(colors => colors.map(hex => new T.Color(hex)));
   const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
@@ -663,7 +576,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
   const editorial = story?.querySelector('.fragrance-editorial');
   const stormToggle = mount.closest('.fragrance-page')?.querySelector('[data-storm]');
-  const storm = story ? createLuxuryStorm(T, rim) : null;
+  const storm = story || orbit ? createLuxuryStorm(T, rim, orbit) : null;
   let stormEnabled = Boolean(storm);
   const rocks = story ? [volcanicStone(T, 12), volcanicStone(T, 45)] : [];
   for (const rock of rocks) scene.add(rock);
@@ -689,17 +602,18 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   let hoverX = 0, hoverY = 0, spin = 0, velocity = 0, dragX = 0;
   let pointerId = null, lastDrag = 0, dragVelocity = 0, dragged = false;
   let frame = 0, previous = 0, visible = false, orbitAngle = 0, lift = 0;
-  let hovering = false, manualAssembly = null, manualArrived = false;
+  let hovering = orbit && matchMedia('(hover:hover)').matches && interaction.matches(':hover'), manualAssembly = null, manualArrived = false;
   let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
   let mobile = false;
   const chapterZoom = [1, 1.35, 1.9, 2.1, 1.14];
-  const chapterAim = [0, .22, .63, .38, 0];
+  const chapterAim = [0, .22, .63, 1.48, 0];
   const basePitch = .025;
   const baseYaw = -.25;
   const smooth = value => {
     const t = T.MathUtils.clamp(value, 0, 1);
     return t * t * (3 - 2 * t);
   };
+  if (hovering && !reduced.matches) storm?.triggerStrike(true);
   bottle.rotation.set(basePitch, baseYaw, -.025);
   const render = () => {
     if (storm) {
@@ -724,7 +638,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     aspect = width / height;
     mobile = width <= 768;
     if (storm) storm.material.uniforms.uIsMobile.value = Number(compact.matches);
-    const dpr = Math.min(window.devicePixelRatio || 1, compact.matches ? 1.5 : 1.75);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
     if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
     bottle.position.x = story && !mobile ? 1.55 : 0;
     project();
@@ -742,7 +656,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       velocity *= .89 ** elapsed;
       if (Math.abs(velocity) < .0001) velocity = 0;
     }
-    if (orbit && !hovering && !reduced.matches) orbitAngle += elapsed * .22 / 60;
+    if (orbit && !reduced.matches) orbitAngle += elapsed * (.35 + .24 * lift) / 60;
     if (story && pointerId === null && !reduced.matches) orbitAngle = Math.sin(now * .00028) * .14;
     lift = T.MathUtils.lerp(lift, orbit && hovering && !reduced.matches ? 1 : 0, weight);
     let macro = 0, reveal = 0, closing = 0, depth = 0;
@@ -782,7 +696,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       const zoom = T.MathUtils.lerp(chapterZoom[chapter], chapterZoom[chapter + 1], step);
       const targetY = T.MathUtils.lerp(chapterAim[chapter], chapterAim[chapter + 1], step);
       framing = T.MathUtils.lerp(framing, targetY, weight);
-      const scale = 1 + 1.14 * expansion;
+      const scale = 1 + .12 * expansion;
       if (Math.abs(camera.zoom - zoom) > .0001 || Math.abs(projectionScale - scale) > .0001) {
         camera.zoom = T.MathUtils.lerp(camera.zoom, zoom, weight);
         projectionScale = scale;
@@ -825,12 +739,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const observer = new ResizeObserver(resize);
   observer.observe(mount);
   const visibility = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
+    visible = entry.isIntersecting && entry.intersectionRatio > 0;
     cancelAnimationFrame(frame);
     previous = 0;
     if (visible) frame = requestAnimationFrame(update);
-  });
-  visibility.observe(mount);
+  }, {threshold: [0, .00001]});
+  visibility.observe(orbit ? interaction : mount);
   slider?.addEventListener('input', () => {
     updateLiquid();
     render();
@@ -867,6 +781,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }, options);
   interaction.addEventListener('pointerenter', event => {
     hovering = event.pointerType !== 'touch';
+    if (orbit && hovering && !reduced.matches) storm?.triggerStrike(true);
   }, options);
   (story ? document.documentElement : interaction).addEventListener('pointerleave', () => {
     hovering = false;

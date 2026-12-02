@@ -46,7 +46,8 @@ def portfolio_html(revision):
     page = inline_maison_script(page, "maison.js")
     script = (ASSETS / "studio.js").read_text(encoding="utf-8")
     page = page.replace('<script src="studio.js" defer></script>', "")
-    page = page.replace('<script src="after-hours/bottle.js" defer></script>', "")
+    for name in ("storm.js", "bottle.js"):
+        page = page.replace(f'<script src="after-hours/{name}" defer></script>', "")
     page = page.replace('<link rel="stylesheet" href="studio.css">', f"<style>{styles}</style>")
 
     def embed_image(match):
@@ -74,8 +75,10 @@ const watchLoader = new IntersectionObserver(async ([entry]) => {{
 }});
 watchLoader.observe(watchPreview);
 </script>"""
-    bottle = (ASSETS / "after-hours" / "bottle.js").read_text(encoding="utf-8")
-    return page.replace("</body>", f"<script>{bottle}</script>{preview_script}<script>{script}</script></body>")
+    fragrance = ASSETS / "after-hours"
+    storm = (fragrance / "storm.js").read_text(encoding="utf-8")
+    bottle = (fragrance / "bottle.js").read_text(encoding="utf-8")
+    return page.replace("</body>", f"<script>{storm}</script><script>{bottle}</script>{preview_script}<script>{script}</script></body>")
 
 
 def inline_maison_script(page, url):
@@ -120,6 +123,8 @@ def after_hours_html(revision):
     watch = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
     three = re.search(r"<script>(.*?)</script>", watch, flags=re.S)[1]
     bottle = (assets / "bottle.js").read_text(encoding="utf-8")
+    storm = (assets / "storm.js").read_text(encoding="utf-8")
+    page = page.replace('<script src="storm.js"></script>', f"<script>{storm}</script>")
     maison_styles = (ASSETS / "maison.css").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="../maison.css">', f"<style>{maison_styles}</style>")
     page = page.replace('<link rel="stylesheet" href="../studio.css">', f"<style>{styles}</style>")
@@ -146,13 +151,13 @@ def experience_revisions():
     return (
         asset_revision((*maison, ASSETS / "index.html", ASSETS / "studio.css",
                         ASSETS / "studio.js", *ASSETS.glob("*.webp"), watch_index,
-                        meridian / "frames/orbit/000.webp", poster, fragrance / "bottle.js")),
+                        meridian / "frames/orbit/000.webp", poster, fragrance / "bottle.js", fragrance / "storm.js")),
         asset_revision((*maison, watch_index, *meridian.glob("calderis-*.jpg"),
                         *meridian.glob("frames/*/poster.webp"), meridian / "sand.js",
                         meridian / "editorial.css", meridian / "editorial.js")),
         asset_revision((ASSETS / "maison.css", ASSETS / "studio.css", watch_index, poster,
                         *(fragrance / name for name in
-                          ("index.html", "editorial.css", "editorial.js", "bottle.js")))),
+                          ("index.html", "editorial.css", "editorial.js", "bottle.js", "storm.js")))),
     )
 
 
