@@ -84,57 +84,123 @@ function crystalProfile(y) {
   return [.50 - .075 * (1 - foot) - .258 * roll, y, .36 - .063 * (1 - foot) - .118 * roll];
 }
 
-function volcanicStone(T, seed) {
-  const geometry = new T.IcosahedronGeometry(1, 19);
-  const points = geometry.attributes.position;
-  const colors = [];
-  const dark = new T.Color(0x07090d);
-  const ash = new T.Color(0x7a899a);
-  const color = new T.Color();
+function basaltLandscape(T) {
   function hash(x, y, z) {
-    const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7 + seed) * 43758.5453;
+    const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
     return n - Math.floor(n);
   }
   function noise(x, y, z) {
     const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z);
-    const ease = t => t * t * (3 - 2 * t);
+    const smooth = t => t * t * (3 - 2 * t);
     const mix = T.MathUtils.lerp;
-    const a = ease(x - i), b = ease(y - j), c = ease(z - k);
+    const a = smooth(x - i), b = smooth(y - j), c = smooth(z - k);
     const plane = q => mix(mix(hash(i,j,q),hash(i+1,j,q),a),mix(hash(i,j+1,q),hash(i+1,j+1,q),a),b);
     return mix(plane(k), plane(k+1), c);
   }
-  for (let i = 0; i < points.count; i++) {
-    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
-    const shape = noise(x * 2.3, y * 2.5, z * 2.3);
-    const fractures = noise(x * 7, y * 9, z * 7);
-    const grains = noise(x * 22, y * 21, z * 22);
-    const taper = .95 - .23 * Math.max(y, 0);
-    const radius = .72 + shape * .56 + fractures * .21 + grains * .07;
-    points.setXYZ(i, x * radius * taper + y * .25, y * radius, z * radius);
-    color.copy(dark).lerp(ash, Math.pow(fractures * .48 + grains * .52, 2.1));
-    colors.push(color.r, color.g, color.b);
+  function ridges(x, y, z) {
+    let result = 0, weight = .57;
+    for (let octave = 0; octave < 5; octave++) {
+      const ridge = 1 - Math.abs(2 * noise(x,y,z) - 1);
+      result += weight * ridge * ridge;
+      weight *= .52 * (.55 + .45 * ridge);
+      x *= 2.17;
+      y *= 2.11;
+      z *= 2.13;
+    }
+    return result;
   }
-  geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-  geometry.computeVertexNormals();
-  const material = new T.MeshStandardMaterial({
-    vertexColors: true, color: 0xb7c4d7, roughness: .85, metalness: .11, envMapIntensity: .65,
-  });
-  material.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec3 stonePoint;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
-      #include <begin_vertex>
-      stonePoint = position;
-    `);
-    shader.fragmentShader = 'varying vec3 stonePoint;\n' + shader.fragmentShader.replace('#include <color_fragment>', `
-      #include <color_fragment>
-      vec3 p = stonePoint;
-      float grain = sin(91.0*p.x + 13.0*sin(35.0*p.z)) * sin(82.0*p.y + 11.0*sin(37.0*p.x));
-      float vein = pow(max(0.0, sin(24.0*p.y + 6.0*sin(12.0*p.x + 9.0*p.z))), 12.0);
-      float ridge = smoothstep(.12, .83, p.y + .22*p.x);
-      diffuseColor.rgb *= .69 + .51*grain*grain + ridge*vein*.8;
-      diffuseColor.rgb += vec3(.024,.031,.045)*ridge*vein;
-    `);
-  };
-  return new T.Mesh(geometry, material);
+  const size = 256;
+  const pixels = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const u = x / size * Math.PI * 2, v = y / size * Math.PI * 2;
+      const height = ridges((3 + Math.cos(v)) * Math.cos(u), (3 + Math.cos(v)) * Math.sin(u), 3 * Math.sin(v));
+      const offset = (y * size + x) * 4;
+      pixels.fill(Math.round(height * 255), offset, offset + 3);
+      pixels[offset + 3] = 255;
+    }
+  }
+  const bump = new T.DataTexture(pixels,size,size);
+  bump.wrapS = bump.wrapT = T.RepeatWrapping;
+  bump.repeat.set(3, 2);
+  bump.magFilter = T.LinearFilter;
+  bump.minFilter = T.LinearMipmapLinearFilter;
+  bump.generateMipmaps = true;
+  bump.needsUpdate = true;
+
+  function sculpt(seed, foreground, distant) {
+    // Five ridged octaves use a denser mesh than the engine's linear detail scale.
+    const detail = 5;
+    const geometry = new T.IcosahedronGeometry(1, detail * (foreground || distant ? 2 : 5));
+    const points = geometry.attributes.position;
+    const normals = geometry.attributes.normal;
+    const colors = new Float32Array(points.count * 3);
+    const dark = new T.Color(foreground ? 0x05080c : 0x101820);
+    const ash = new T.Color(distant ? 0x202b3a : 0x576779);
+    const color = new T.Color();
+    function surface(p, target) {
+      const {x,y,z} = p;
+      const folds = ridges(x * 2.2 + seed,y * 2.7,z * 2.3);
+      const radius = .8 + folds * .72 + noise(x*3+seed,y*3,z*3)*.36;
+      const shelf = 1 - .15 * Math.max(0,y);
+      return target.set(x * radius * shelf + y * .16, y * radius, z * radius);
+    }
+    const point = new T.Vector3(), tangent = new T.Vector3(), bitangent = new T.Vector3();
+    const samples = [new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()];
+    const normal = new T.Vector3(), tangentSlope = new T.Vector3(), bitangentSlope = new T.Vector3();
+    const axis = new T.Vector3(0,1,0), pole = new T.Vector3(1,0,0);
+    for (let i = 0; i < points.count; i++) {
+      point.fromBufferAttribute(points,i).normalize();
+      tangent.crossVectors(Math.abs(point.y) > .93 ? pole : axis,point).normalize();
+      bitangent.crossVectors(point,tangent);
+      surface(samples[0].copy(point).addScaledVector(tangent,.002).normalize(),samples[0]);
+      surface(samples[1].copy(point).addScaledVector(tangent,-.002).normalize(),samples[1]);
+      surface(samples[2].copy(point).addScaledVector(bitangent,.002).normalize(),samples[2]);
+      surface(samples[3].copy(point).addScaledVector(bitangent,-.002).normalize(),samples[3]);
+      normal.crossVectors(tangentSlope.subVectors(samples[0],samples[1]),bitangentSlope.subVectors(samples[2],samples[3])).normalize();
+      const grain = ridges(point.x*5+seed,point.y*5,point.z*5);
+      color.copy(dark).lerp(ash,grain * (foreground ? .12 : .76)).toArray(colors,i*3);
+      surface(point,point);
+      points.setXYZ(i,point.x,point.y,point.z);
+      normals.setXYZ(i,normal.x,normal.y,normal.z);
+    }
+    geometry.setAttribute('color',new T.BufferAttribute(colors,3));
+    const material = new T.MeshStandardMaterial({
+      vertexColors:true, bumpMap:foreground ? null : bump, bumpScale:.08,
+      roughness:.85, metalness:.06, envMapIntensity:foreground ? .12 : .88,
+      transparent:foreground, depthWrite:!foreground,
+    });
+    material.onBeforeCompile = shader => {
+      shader.vertexShader = 'varying vec3 basaltPoint; varying float basaltRise;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
+        #include <begin_vertex>
+        basaltPoint = position;
+        basaltRise = normal.y;
+      `);
+      shader.fragmentShader = 'varying vec3 basaltPoint; varying float basaltRise;\n' + shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+        #include <roughnessmap_fragment>
+        vec3 p = basaltPoint;
+        float crevice = abs(sin(17.0*p.y + 6.0*sin(8.0*p.x + 7.0*p.z)));
+        float wet = smoothstep(.18,.72,basaltRise) * smoothstep(.16,.7,crevice);
+        roughnessFactor = mix(.85,.28,wet);
+      `);
+      if (foreground) {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+          diffuseColor.a *= smoothstep(.02,.49,max(0.0,dot(normal,normalize(vViewPosition))));
+          #include <opaque_fragment>
+        `);
+      }
+    };
+    return new T.Mesh(geometry,material);
+  }
+  const layers = [
+    {depth:-2.5, parallax:.055, edge:.79, floor:.76, height:.38, width:.41},
+    {depth:.4, parallax:.14, edge:.54, floor:.98, height:.41, width:.34},
+    {depth:2.2, parallax:.29, edge:.93, floor:1.20, height:.45, width:.43},
+  ];
+  const rocks = layers.flatMap((layer,index) => [-1,1].map(side => ({
+    ...layer, side, mesh:sculpt(index*18 + (side < 0 ? 12 : 45),index===2,index===0),
+  })));
+  return {rocks,bump};
 }
 
 function meniscusGeometry(T, width, depth, height) {
@@ -470,12 +536,40 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     color: 0xffffff, metalness: 1, roughness: .02, clearcoat: 1, clearcoatRoughness: .02,
     envMapIntensity: 4.5,
   });
+  const cap = new T.Group();
   const capProfile = [
-    [0, .96], [.211, .96], [.232, .974], [.239, .998], [.239, 1.476],
-    [.244, 1.501], [.270, 1.520], [.281, 1.552], [.281, 1.612],
-    [.274, 1.641], [.251, 1.668], [.211, 1.680], [0, 1.680],
+    [0,.953],[.226,.953],[.251,.975],[.254,1.007],
+    [.254,1.49],[.277,1.524],[.280,1.622],[.252,1.676],[0,1.676],
   ];
-  const cap = new T.Mesh(new T.LatheGeometry(capProfile.map(([r, y]) => new T.Vector2(r, y)), 128), chrome);
+  const cut = new T.LatheGeometry(capProfile.map(([r,y]) => new T.Vector2(r,y)),96);
+  const cutPoints = cut.attributes.position;
+  for (let i = 0; i < cutPoints.count; i++) {
+    const x = cutPoints.getX(i), z = cutPoints.getZ(i);
+    const slice = Math.PI / 4;
+    const face = ((Math.atan2(x,z) + Math.PI * 2 + slice / 2) % slice) - slice / 2;
+    const polygon = Math.cos(slice / 2) / Math.cos(face);
+    cutPoints.setX(i,x * polygon);
+    cutPoints.setZ(i,z * polygon);
+  }
+  cut.computeVertexNormals();
+  const stopper = new T.MeshPhysicalMaterial({
+    color:0x0b0e14, ior:1.56, roughness:.015, metalness:.12, clearcoat:1,
+    clearcoatRoughness:.01, reflectivity:1, envMapIntensity:4.8,
+    transmission:.72, thickness:.47, attenuationColor:0x7084a4, attenuationDistance:.48,
+  });
+  stopper.onBeforeCompile = shader => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
+      float crystalEdge = pow(1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),5.0);
+      outgoingLight += vec3(.35,.43,.57) * crystalEdge;
+      #include <opaque_fragment>
+    `);
+  };
+  cap.add(new T.Mesh(cut,stopper));
+  const inner = new T.Mesh(new T.CylinderGeometry(.123,.188,.60,8),
+    new T.MeshPhysicalMaterial({color:0x26364e, roughness:.035, metalness:.44, envMapIntensity:2.4}));
+  inner.position.y = 1.266;
+  inner.rotation.y = Math.PI / 8;
+  cap.add(inner);
   bottle.add(cap);
   const collarProfile = [[0,.88],[.224,.88],[.242,.896],[.245,.925],[.232,.957],[0,.957]];
   const collar = new T.Mesh(
@@ -576,10 +670,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
   const editorial = story?.querySelector('.fragrance-editorial');
   const stormToggle = mount.closest('.fragrance-page')?.querySelector('[data-storm]');
-  const storm = story || orbit ? createLuxuryStorm(T, rim, orbit) : null;
+  const storm = story || orbit ? createLuxuryStorm(T, rim, orbit, orbit ? interaction : document.documentElement) : null;
   let stormEnabled = Boolean(storm);
-  const rocks = story ? [volcanicStone(T, 12), volcanicStone(T, 45)] : [];
-  for (const rock of rocks) scene.add(rock);
+  const terrain = story || orbit ? basaltLandscape(T) : null;
+  const rocks = terrain?.rocks ?? [];
+  for (const {mesh} of rocks) scene.add(mesh);
   if (rocks.length) {
     const stoneLight = new T.DirectionalLight(0x93acd0, .55);
     stoneLight.position.set(-2, 5, 1);
@@ -635,6 +730,21 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
   }
+  function placeTerrain() {
+    const span = camera.right / camera.zoom;
+    const rise = camera.top / camera.zoom;
+    const centerY = story ? camera.position.y - .32 : 0;
+    for (const layer of rocks) {
+      const {mesh,side,depth,edge,floor,height,width,parallax} = layer;
+      const motion = reduced.matches ? 0 : parallax;
+      const dock = story ? Math.min(span * .48,1.65) : Math.min(span * .46,1.24);
+      const baseline = depth === .4 ? Math.min(rise*.89, 1.66) : rise*floor;
+      mesh.position.set(camera.position.x + side * (depth === .4 ? dock : span*edge) - hoverX*motion,
+        centerY - baseline - hoverY*motion*.21 - currentProgress*motion*.15,depth);
+      mesh.scale.set(Math.min(span*width,2.25), Math.min(rise*height,depth === .4 ? .39 : .94), depth === .4 ? .5 : .72);
+      mesh.rotation.set(.18 + hoverY*motion*.11,side * .36,side * .13);
+    }
+  }
   function resize() {
     const {clientWidth: width, clientHeight: height} = mount;
     if (!width || !height) return;
@@ -646,6 +756,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     bottle.position.x = story && !mobile ? 1.55 : 0;
     project();
     renderer.setSize(width, height, false);
+    placeTerrain();
     render();
   }
   function update(now) {
@@ -718,24 +829,13 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       cap.position.y = .86 * expansion;
       collar.position.y = .14 * expansion;
       atomizer.position.y = .40 * expansion;
-      const spread = camera.right / camera.zoom;
-      const rise = camera.top / camera.zoom;
-      const parallax = reduced.matches ? 0 : hoverX * .13;
-      rocks.forEach((rock, i) => {
-        const side = i ? 1 : -1;
-        rock.position.set(aimX + side * spread * (mobile ? .95 : .87) - parallax,
-          aimY - rise * (i ? .99 : 1.10) - currentProgress * .042, 1.4);
-        const width = Math.min(spread * .45, 1.52);
-        const tilt = reduced.matches ? 0 : hoverY * .025;
-        rock.scale.set(width, rise * (i ? .60 : .43), .64);
-        rock.rotation.set(.19 + tilt, i ? -.28 : .42, side * .17 + parallax * .22);
-      });
 
     } else if (orbit && Math.abs(camera.zoom - (1 + .08 * lift)) > .0001) {
       camera.zoom = 1 + .08 * lift;
       project();
     }
-    storm?.update(elapsed / 60, stormEnabled, reduced.matches);
+    placeTerrain();
+    storm?.update(elapsed / 60, stormEnabled, reduced.matches || (orbit && document.body.classList.contains('motion-paused')));
     moveLiquid(Math.min(elapsed, 6), now, reduced.matches);
     render();
     frame = requestAnimationFrame(update);
@@ -750,6 +850,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     cancelAnimationFrame(frame);
     previous = 0;
     if (visible) frame = requestAnimationFrame(update);
+    else storm?.clearFlash();
   }, {threshold: [0, .00001]});
   visibility.observe(orbit ? interaction : mount);
   slider?.addEventListener('input', () => {
@@ -828,10 +929,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     texture.dispose();
     bump.dispose();
     normal.dispose();
-    for (const rock of rocks) {
-      rock.geometry.dispose();
-      rock.material.dispose();
+    for (const {mesh} of rocks) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
     }
+    terrain?.bump.dispose();
+    storm?.clearFlash();
     storm?.geometry.dispose();
     storm?.material.dispose();
     bottle.traverse(object => {

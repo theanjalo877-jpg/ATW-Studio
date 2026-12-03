@@ -208,3 +208,16 @@ h2 .char {
   22%,100% {background-position:100% 0;text-shadow:0 0 0 transparent}
  }
 }
+
+.fragrance-light-bleed{
+ position:fixed;inset:0;pointer-events:none;z-index:0;
+ background:radial-gradient(ellipse at 65% 32%,#a0c7ff38,transparent 76%);
+ opacity:var(--lightning-flash,0);
+}
+.fragrance-page :is(.nocturne-nav,.fragrance-sequences,.fragrance-editorial) :is(h1,h2,h3,p,dt,dd,.maison-kicker,.scroll-cue,.micro-spec,.fragrance-grid a){
+ text-shadow:0 0 calc(22px * var(--lightning-flash,0)) rgb(180 215 255 / calc(.75 * var(--lightning-flash,0)));
+ filter:brightness(calc(1 + .8 * var(--lightning-flash,0)));
+}
+@media(prefers-reduced-motion:reduce){
+ .fragrance-light-bleed{display:none}
+}

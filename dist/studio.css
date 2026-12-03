@@ -1017,3 +1017,15 @@ section[id],footer[id]{scroll-margin-top:18px}
  @keyframes hero-skill-reveal{from{opacity:0;transform:translateY(7px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
  @keyframes hero-skill-shine{from{background-position:100% 0}to{background-position:0 0}}
 }
+
+.portfolio .collection-fragrance .fragrance-flash-title{
+ background:linear-gradient(106deg,#dce4ee 36%,#dce4ee 43%,#f9fcff 49%,#b5d5ff 53%,#dce4ee 61%);
+ background-size:240% 100%;background-position:var(--lightning-sweep,100%) 0;
+ background-clip:text;-webkit-text-fill-color:transparent;
+ filter:brightness(calc(1 + .65 * var(--lightning-flash,0))) drop-shadow(0 0 calc(16px * var(--lightning-flash,0)) rgb(186 220 255 / calc(.85 * var(--lightning-flash,0))));
+}
+.collection-fragrance .collection-glimpse::after{
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:-1;
+ opacity:var(--lightning-flash,0);
+ background:radial-gradient(ellipse at 61% 50%,#abc9fc45,transparent 74%);
+}

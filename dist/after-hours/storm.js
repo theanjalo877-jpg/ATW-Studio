@@ -1,4 +1,4 @@
-function createLuxuryStorm(T, rimLight, preview) {
+function createLuxuryStorm(T, rimLight, preview, lightTarget = document.documentElement) {
   const scene = new T.Scene();
   const uniforms = {
     uTime: {value: 0},
@@ -77,7 +77,9 @@ function createLuxuryStorm(T, rimLight, preview) {
         float air = clamp((cloud*uClouds + glow*.63 + bolt) * edge,0.0,.82);
         float horizon = exp(-dot((vUv-vec2(.68,.22))*vec2(1.5,2.3),(vUv-vec2(.68,.22))*vec2(1.5,2.3)));
         vec3 sky = mix(uSky, uHorizon, horizon);
-        vec3 atmosphere = mix(sky, color * color, air);
+        float bleed = uFlash * (.23 + .44 * exp(-distance(vUv,uStrikePos)*1.35));
+        vec3 flashSky = vec3(.28,.43,.70) * bleed * (.28 + cloud * .72);
+        vec3 atmosphere = mix(sky, color * color, air) + flashSky + vec3(.62,.77,.98)*bolt*.50;
         gl_FragColor = uPreview > .5 ? vec4(color,air) : vec4(atmosphere,1.0);
         if (uPreview < .5) {
           #include <colorspace_fragment>
@@ -100,7 +102,7 @@ function createLuxuryStorm(T, rimLight, preview) {
     [0x040609, 0x101826, .16, .24, 0],
   ].map(([sky, horizon, ...settings]) => [new T.Color(sky), new T.Color(horizon), ...settings]);
   const trilogy = [moods[0], moods[2], moods[4]];
-  let lightning = preview ? 1 : 0;
+  let lightning = preview ? 1 : .32;
   const scrubSky = new T.Color(), scrubHorizon = new T.Color();
 
   function setMood(index, blend, phase, influence) {
@@ -120,7 +122,7 @@ function createLuxuryStorm(T, rimLight, preview) {
     uniforms.uSpeed.value = channel(3);
     const strength = channel(4);
     if (lightning < .45 && strength >= .45 && age < 0) nextStrike = Math.min(nextStrike, .38);
-    lightning = strength;
+    lightning = Math.max(.32,strength);
   }
 
   function triggerStrike(hover = false) {
@@ -133,6 +135,21 @@ function createLuxuryStorm(T, rimLight, preview) {
     uniforms.uStrikePos.value.set((preview ? .32 : .46) + Math.random() * .34, .57 + Math.random() * .18);
   }
 
+  let lastFlash;
+  function publishFlash(envelope) {
+    const value = T.MathUtils.clamp(envelope,0,1).toFixed(3);
+    if (value === lastFlash && envelope === 0) return;
+    lastFlash = value;
+    lightTarget.style.setProperty('--lightning-flash', value);
+    lightTarget.style.setProperty('--lightning-sweep', `${100 * (1 - Math.min(1,Math.max(0,age/.36)))}%`);
+  }
+
+  function clearFlash() {
+    uniforms.uFlash.value = 0;
+    rimLight.intensity = .8;
+    publishFlash(0);
+  }
+
   function update(dt, enabled, reduced) {
     if (!reduced) vaporTime += dt * uniforms.uSpeed.value;
     uniforms.uTime.value = vaporTime;
@@ -142,7 +159,7 @@ function createLuxuryStorm(T, rimLight, preview) {
       nextStrike -= dt;
       if (nextStrike <= 0) triggerStrike();
       if (age >= 0) {
-        age += dt;
+        age += Math.min(dt, .052);
         const leader = Math.max(0, 1 - Math.abs(age - .052) / .052);
         const returnStroke = Math.max(0, 1 - Math.abs(age - .172) / .052);
         const afterglow = age > .172 ? .16 * Math.exp(-(age - .172) * 13) : 0;
@@ -154,7 +171,8 @@ function createLuxuryStorm(T, rimLight, preview) {
     }
     flash *= lightning;
     uniforms.uFlash.value = flash;
-    rimLight.intensity = .8 + flash * 3.6;
+    rimLight.intensity = .8 + flash * 4.4;
+    publishFlash(flash);
   }
-  return {scene, geometry, material, update, triggerStrike, setMood};
+  return {scene, geometry, material, update, triggerStrike, setMood, clearFlash};
 }
