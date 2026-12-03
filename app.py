@@ -50,8 +50,8 @@ WORK_PAGES = {
 def portfolio_html(revision, view="home"):
     page = (ASSETS / "index.html").read_text(encoding="utf-8")
     allowed = {view} if view == "home" else {view, "subpage"}
-    page = re.sub(r"<!-- portfolio:(\w+) -->(.*?)<!-- /portfolio -->",
-                  lambda match: match[2] if match[1] in allowed else "", page, flags=re.S)
+    page = re.sub(r"<!-- portfolio:([\w,]+) -->(.*?)<!-- /portfolio -->",
+                  lambda match: match[2] if allowed.intersection(match[1].split(",")) else "", page, flags=re.S)
     page = page.replace('data-portfolio-page=""', f'data-portfolio-page="{view}"')
     page = re.sub(r'href="(\?work=\w+)"', r'href="/\1" target="_blank" rel="noopener noreferrer"', page)
     routes = (ASSETS / "portfolio-pages.js").read_text(encoding="utf-8")

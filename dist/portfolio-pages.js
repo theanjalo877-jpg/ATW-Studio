@@ -10,8 +10,8 @@
       const marker = node.data.trim();
       if (marker.startsWith('portfolio:')) start = node;
       else if (marker === '/portfolio' && start) {
-        const key = start.data.trim().split(':')[1];
-        if (key !== view && !(key === 'subpage' && view !== 'home')) remove.push([start,node]);
+        const keys = start.data.trim().split(':')[1].split(',');
+        if (!keys.includes(view) && !(keys.includes('subpage') && view !== 'home')) remove.push([start,node]);
         start = undefined;
       }
     }
