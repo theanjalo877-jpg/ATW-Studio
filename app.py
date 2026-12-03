@@ -17,7 +17,7 @@ FRAGRANCE_POSTER = "after-hours/frames/orbit/poster.webp"
 
 
 PORTFOLIO_VIDEOS = (
-    "office-intro.mp4", "qame-film.mp4", "qame-store-film.mp4",
+    "office-intro.mp4", "qame-film.mp4",
     "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4",
 )
 
@@ -27,12 +27,12 @@ def _video_bytes(path, _revision):
     return path.read_bytes()
 
 
-def portfolio_video_urls(mobile):
+def portfolio_video_urls():
     # Streamlit tracks media references per session.
     manager = runtime.get_instance().media_file_mgr
     urls = []
     for name in PORTFOLIO_VIDEOS:
-        asset = ASSETS / ("qame-store-mobile.mp4" if mobile and name == "qame-store-film.mp4" else name)
+        asset = ASSETS / name
         data = _video_bytes(asset, asset.stat().st_mtime_ns)
         urls.append((name, manager.add(data, "video/mp4", f"portfolio-video:{name}")))
     return tuple(urls)
@@ -228,10 +228,8 @@ if is_watch:
 elif is_fragrance:
     page = fragrance
 else:
-    user_agent = st.context.headers.get("User-Agent", "")
-    is_mobile = bool(re.search(r"Android|iPhone|iPad|iPod|Mobile", user_agent, re.I))
     page = portfolio
-    for name, url in portfolio_video_urls(is_mobile):
+    for name, url in portfolio_video_urls():
         # Resolve media through the app proxy when hosted under a subpath.
         path = url.removeprefix("/") if url.startswith("/media/") else url
         page = page.replace(f'src="{name}"', f'src="{path}"')

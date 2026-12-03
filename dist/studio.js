@@ -231,7 +231,7 @@ for (const feature of document.querySelectorAll('.qame-film')) {
   const film = feature.querySelector('video');
   const play = feature.querySelector('.qame-play');
   const sound = feature.querySelector('.qame-sound');
-  const name = feature.classList.contains('qame-store-film') ? 'QAMÉ storefront film' : 'QAMÉ film';
+  const name = 'QAMÉ film';
   let inView = false, playIntent = !reduced.matches;
 
   function syncFilm() {
@@ -782,4 +782,12 @@ if (!reduced.matches) {
     show(0);
     schedule();
   }
+}
+
+const heroSkills = document.querySelector('.hero-skills');
+if (heroSkills && 'IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio >= .45) heroSkills.classList.add('is-visible');
+    else if (!entry.isIntersecting) heroSkills.classList.remove('is-visible');
+  }, {threshold:[0,.45]}).observe(heroSkills);
 }
