@@ -687,6 +687,10 @@ if (!reduced.matches) {
       started = true;
       teaser.classList.add('pulse-manual');
       show(Number(button.dataset.pulsePage));
+      const stage = teaser.querySelector('.pulse-acts').getBoundingClientRect();
+      if (stage.top + stage.height / 2 < 0 || stage.top + stage.height / 2 > window.innerHeight) {
+        teaser.scrollIntoView({block: 'center', behavior: 'instant'});
+      }
     }));
 
     const replayButton = teaser.querySelector('.pulse-replay');
