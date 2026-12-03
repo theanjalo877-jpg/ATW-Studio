@@ -739,3 +739,47 @@ if (!reduced.matches) {
     resizeSignal();
   }
 }
+
+{
+  const story = document.querySelector('.pulse-research');
+  if (story && 'IntersectionObserver' in window) {
+    const controls = story.querySelector('.pulse-story-controls');
+    const buttons = [...controls.querySelectorAll('[data-chapter]')];
+    const pages = [...story.querySelectorAll('.pulse-story-pages article')];
+    const playback = controls.querySelector('[data-story-play]');
+    let active = 0, timer, visible = false, manual = false;
+    function show(index) {
+      active = index;
+      pages.forEach((page, i) => { page.hidden = i !== active; });
+      buttons.forEach((button, i) => button.setAttribute('aria-pressed', String(i === active)));
+    }
+    function schedule() {
+      clearTimeout(timer);
+      const permitted = canAnimate() && !document.hidden;
+      playback.hidden = !canAnimate();
+      playback.textContent = manual ? 'Play' : 'Pause';
+      if (visible && permitted && !manual) timer = setTimeout(() => {
+        show((active + 1) % pages.length);
+        schedule();
+      }, 14500);
+    }
+    buttons.forEach((button, i) => button.addEventListener('click', () => {
+      manual = true;
+      show(i);
+      schedule();
+    }));
+    playback.addEventListener('click', () => { manual = !manual; schedule(); });
+    story.addEventListener('focusin', event => {
+      if (event.target === playback) return;
+      manual = true;
+      schedule();
+    });
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; schedule(); }, {threshold:.25}).observe(story);
+    document.addEventListener('visibilitychange', schedule);
+    document.addEventListener('studio-motion', schedule);
+    reduced.addEventListener('change', schedule);
+    controls.hidden = false;
+    show(0);
+    schedule();
+  }
+}
