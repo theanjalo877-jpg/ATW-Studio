@@ -751,7 +751,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     aspect = width / height;
     mobile = width <= 768;
     if (storm) storm.material.uniforms.uIsMobile.value = Number(compact.matches);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, compact.matches ? 1.65 : 2.5);
     if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
     bottle.position.x = story && !mobile ? 1.55 : 0;
     project();
@@ -761,7 +761,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   function update(now) {
     if (!visible) return;
-    const elapsed = previous ? T.MathUtils.clamp((now - previous) / (1000 / 60), .05, 15) : 1;
+    const seconds = previous ? Math.min(1, (now - previous) / 1000) : 1 / 60;
+    const elapsed = T.MathUtils.clamp(seconds * 60, .05, 15);
     previous = now;
     const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .06;
     const weight = reduced.matches ? 1 : 1 - (1 - rate) ** elapsed;
@@ -835,7 +836,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       project();
     }
     placeTerrain();
-    storm?.update(elapsed / 60, stormEnabled, reduced.matches || (orbit && document.body.classList.contains('motion-paused')));
+    storm?.update(seconds, stormEnabled, reduced.matches || (orbit && document.body.classList.contains('motion-paused')));
     moveLiquid(Math.min(elapsed, 6), now, reduced.matches);
     render();
     frame = requestAnimationFrame(update);
