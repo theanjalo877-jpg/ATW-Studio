@@ -195,15 +195,17 @@ document.querySelectorAll('.project, .build-bay').forEach(project => projectObse
       const project = link.dataset.contact === 'project';
       opener = link;
       heading.textContent = project ? 'Discuss your project' : 'Email Anjalo';
-      message.textContent = project ? 'Tell me which app you’re interested in or what you’d like to improve.' : 'Copy the address or open a new message in Gmail.';
+      message.textContent = project ? 'Tell me about your business, what you need, and when you’d like to launch.' : 'Copy the address or open a new message in Gmail.';
       composeUrl.searchParams.set('su', project ? 'ATW Studio project consultation' : 'Hello from ATW Studio');
+      if (project) composeUrl.searchParams.set('body','Hi Anjalo,\n\nBusiness or project:\nWhat I would like to build or improve:\nIdeal launch date:\nLinks or references:\n\nThanks,');
+      else composeUrl.searchParams.delete('body');
       compose.href = composeUrl.href;
       status.textContent = '';
       dialog.showModal();
       return;
     }
 
-    const focus = target.querySelector('h2') || target;
+    const focus = target.querySelector('h2, h3') || target;
     if (!focus.hasAttribute('tabindex')) focus.tabIndex = -1;
     focus.focus({preventScroll:true});
     target.scrollIntoView({behavior:reduced.matches ? 'instant' : 'smooth', block:'start'});

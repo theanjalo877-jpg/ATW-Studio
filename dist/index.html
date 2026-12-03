@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="maison.css">
 </head>
 <body class="portfolio">
-<a class="skip" href="#case-studies">Skip to case studies</a>
+<a class="skip" href="#work-index">Skip to work categories</a>
 <header class="top" id="top">
  <a class="brand" href="#top" aria-label="ATW Studio home"><span class="metal-wave nav-wave">A<span class="brand-join">T<span>W</span></span><span>.</span></span></a>
  <nav aria-label="Main navigation"><a class="collection-nav" href="meridian/" aria-label="Meridian™"><span class="metal-wave nav-wave">Meridian<sup>™</sup></span></a><a class="collection-nav" href="after-hours/"><span class="metal-wave nav-wave">After Hours</span></a><a href="#qame" class="qame-nav-link">QAMÉ</a><a href="#case-studies"><span class="metal-wave nav-wave">Case studies</span></a><a href="#work"><span class="metal-wave nav-wave">Concept Lab</span></a><a href="#skills"><span class="metal-wave nav-wave">Skills</span></a></nav>
@@ -46,7 +46,7 @@
       <li><span>Interactive 3D &amp; coded motion</span></li>
      </ul>
     </div>
-    <div class="hero-actions"><a href="#work">Try the apps</a><button type="button" id="motion" class="replay" hidden>Pause motion</button><button type="button" id="replay" class="replay" hidden>Replay intro</button></div>
+    <div class="hero-actions"><a href="#work-index">Browse work</a><button type="button" id="motion" class="replay" hidden>Pause motion</button><button type="button" id="replay" class="replay" hidden>Replay intro</button></div>
    </div>
   </div>
   <aside class="contact-dock" aria-label="Quick contact"><span class="contact-guide" aria-hidden="true"><img src="contact-look.webp" alt=""><img src="contact-email.webp" alt=""><img src="contact-whatsapp.webp" alt=""></span><a href="#contact" data-contact="email"><span aria-hidden="true">✉</span> Email</a><a href="https://wa.me/971524381749" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">●</span> WhatsApp</a></aside>
@@ -57,6 +57,34 @@
    <span class="collection-placeholder"><img src="after-hours/frames/orbit/poster.webp" alt="" width="440" height="360" loading="eager" fetchpriority="high"><span class="fragrance-preview" aria-hidden="true"></span></span>
    <span class="collection-invite"><span class="collection-soon">Extrait de Parfum</span><span class="collection-cta">Explore <span class="calderis-script">After Hours</span></span></span>
   </a>
+ </section>
+ <section class="section work-index" id="work-index" aria-labelledby="work-index-heading">
+  <div class="section-heading"><h2 id="work-index-heading">Explore the work</h2></div>
+  <nav class="work-index-nav" aria-label="Work categories">
+   <a href="#web-applications">Web applications</a>
+   <a href="#analytics">Analytics &amp; BI</a>
+   <a href="#product-design">Product design</a>
+   <a href="#brand-development">Brand development</a>
+  </nav>
+  <div class="work-index-grid">
+   <section id="web-applications" aria-labelledby="web-applications-heading">
+    <h3 id="web-applications-heading">Web applications</h3>
+    <ul><li><a href="#fleetrelay">FleetRelay</a> · Fleet dispatch</li><li><a href="#verifydesk">VerifyDesk</a> · Supplier verification</li><li><a href="#pulse">PULSE</a> · Invoicing, stock and cash</li></ul>
+   </section>
+   <section id="analytics" aria-labelledby="analytics-heading">
+    <h3 id="analytics-heading">Analytics &amp; BI</h3>
+    <ul><li><a href="#clearview">ClearView</a> · Business diagnostics</li><li><a href="#careem-analyst">Careem Auto-Analyst</a> · Growth analytics prototype</li><li><a href="#case-studies">Case studies</a> · Aviation, customer experience and conversion</li></ul>
+   </section>
+   <section id="product-design" aria-labelledby="product-design-heading">
+    <h3 id="product-design-heading">Product design</h3>
+    <ul><li><a href="meridian/">L. Calderis</a> · Watch design and 3D</li><li><a href="after-hours/">After Hours</a> · Fragrance and 3D</li><li><a href="#fab-designer-studio">FAB Designer Studio</a> · Interactive design tool</li></ul>
+   </section>
+   <section id="brand-development" aria-labelledby="brand-development-heading">
+    <h3 id="brand-development-heading">Brand development</h3>
+    <ul><li><a href="#qame">QAMÉ</a> · Coffee brand concept</li><li><a href="#lysse-atelier">Lysse Atelier</a> · Fashion collaboration</li><li><a href="#etihad-study">The Rebranding Dividend</a> · Etihad brand strategy</li></ul>
+   </section>
+  </div>
+  <p class="work-index-contact">Building a brand, podcast, or creator site? <a class="text-link" href="#contact" data-contact="project">Tell me what you’re working on</a>.</p>
  </section>
  <section class="section qame-feature" id="qame" aria-labelledby="qame-heading">
   <div class="qame-editorial">
@@ -108,12 +136,13 @@
   <div class="study-index">
    <div class="study-grid">
     <article class="study-card study-loyalty" data-study><div class="study-art study-flight"><img src="study-emirates.webp" alt="Emirates aircraft flying above the clouds" loading="lazy"></div><p class="eyebrow">Emirates · Customer experience</p><h3>Why Customer Loyalty Is Becoming More Valuable Than Ticket Sales</h3><p>Examines where loyalty creates value beyond the initial booking.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/emirates-loyalty" target="_blank" rel="noopener noreferrer">Read the Emirates case study</a></article>
-    <article class="study-card study-rebrand" data-study><div class="study-art study-flight"><img src="study-etihad.webp" alt="Etihad Airways A380 flying through golden clouds" loading="lazy"></div><p class="eyebrow">Etihad Airways · Brand strategy</p><h3>The Rebranding Dividend</h3><p>Looks at the role of brand, sustainability and loyalty in the airline’s turnaround.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/etihad-rebranding" target="_blank" rel="noopener noreferrer">Read the Etihad case study</a></article>
+    <article class="study-card study-rebrand" id="etihad-study" data-study><div class="study-art study-flight"><img src="study-etihad.webp" alt="Etihad Airways A380 flying through golden clouds" loading="lazy"></div><p class="eyebrow">Etihad Airways · Brand strategy</p><h3>The Rebranding Dividend</h3><p>Looks at the role of brand, sustainability and loyalty in the airline’s turnaround.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/etihad-rebranding" target="_blank" rel="noopener noreferrer">Read the Etihad case study</a></article>
     <article class="study-card study-network" data-study><div class="study-art study-flight"><img src="study-air-arabia.webp" alt="Air Arabia Airbus climbing above blue mountain ridges" loading="lazy"></div><p class="eyebrow">Air Arabia · Aviation strategy</p><h3>The Low-Cost Formula That Built a Region</h3><p>Examines the low-cost operating model and how it expanded across hubs.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/air-arabia" target="_blank" rel="noopener noreferrer">Read the Air Arabia case study</a></article>
     <article class="study-card study-signals" data-study><div class="study-art" aria-hidden="true"><svg viewBox="0 0 360 136" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path opacity=".5" d="M40 27h280M40 63h280M40 99h280"/><path class="study-draw" pathLength="1" d="M40 91h37l15-17 24 10 27-42 25 28 19-11 18 12 37-35 17 11 20-28 41 6"/><circle cx="279" cy="19" r="4" fill="currentColor"/></svg></div><p class="eyebrow">Simulated airline · Customer experience</p><h3>Airline Customer Experience Intelligence Dashboard</h3><p>Uses an illustrative carrier to show how service KPIs and customer feedback can guide action.</p><a href="https://anjalotwilson-portfolio.base44.app/case-study/airline-cx" target="_blank" rel="noopener noreferrer">Open the dashboard case study</a></article>
     <article class="study-card study-funnel" data-study><div class="study-art" aria-hidden="true"><svg viewBox="0 0 360 136" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M62 21h236l-33 25H95zM100 55h160l-26 22H126zM138 86h84l-16 20h-52z"/><path class="study-draw" pathLength="1" d="M180 21v85l31 18h74"/><circle cx="285" cy="124" r="4" fill="currentColor"/></svg></div><p class="eyebrow">E-commerce · Business intelligence</p><h3>The Invisible Revenue Leak</h3><p>Investigates where online shoppers drop off between discovery and purchase.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/the-invisible-revenue-leak" target="_blank" rel="noopener noreferrer">Read the revenue case study</a></article>
    </div>
    <a class="text-link" href="https://anjalotwilson-portfolio.base44.app/case-studies" target="_blank" rel="noopener noreferrer">Browse the full case study archive</a>
+   <p class="study-feedback">Work in aviation, customer experience, or analytics? <a class="text-link" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com&amp;su=ATW+Studio+%C2%B7+Case+study+feedback&amp;body=Hi+Anjalo%2C%0A%0ACase+study+I+read%3A%0AWhat+matched+my+experience%3A%0AWhat+I+would+challenge+or+add%3A%0A%0AThanks%2C" target="_blank" rel="noopener noreferrer">Share your perspective on a case study</a>.</p>
   </div>
  </section>
  <section class="section work" id="work" aria-labelledby="concept-lab-heading">
@@ -125,10 +154,10 @@
   </ul>
   <div class="section-heading prototype-heading"><div><p class="concept-eyebrow">BESPOKE SYSTEMS</p><h3>The Digital Atelier</h3><p>Interactive intelligence systems built to turn operational complexity into immediate clarity.</p></div></div>
   <div class="project-grid">
-   <article class="project project-clearview"><div class="project-visual cash" aria-hidden="true"><div class="mini"><span>Cash forecast</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Business intelligence</p><h3>ClearView Business Intelligence</h3><p>Upload a business file to see what needs attention, from cash shortfalls and late invoices to stock and staffing issues.</p><a class="pill" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch Live Environment →</a></div></article>
-   <article class="project project-fleetrelay"><div class="project-visual map" aria-hidden="true"><div class="mini"><svg viewBox="0 0 280 110" fill="none"><path d="M15 92h47V64h57V42h60V19h79" stroke="#eabf61" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 7"/><path class="dispatch-pulse" d="M15 92h47V64h57V42h60V19h79" pathLength="100" stroke="#fff0bf" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 100"/><circle cx="15" cy="92" r="6" fill="#eabf61"/><circle cx="258" cy="19" r="6" fill="#eabf61"/></svg><span>Fleet response drill</span></div></div><div class="project-body"><p class="eyebrow">Fleet &amp; logistics</p><h3>FleetRelay</h3><p>Run a simulated breakdown on mapped Al Ain streets. FleetRelay checks spare seats, driver availability and the next assignment before suggesting a replacement bus.</p><a class="pill" href="https://fleetrelay-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Simulate Dispatch →</a></div></article>
-   <article class="project"><div class="project-visual verify" aria-hidden="true"><div class="sheet"><i></i><i></i><i></i><b>✓</b></div></div><div class="project-body"><p class="eyebrow">Finance controls</p><h3>VerifyDesk</h3><p>Try a supplier bank-detail review with fictional records, a callback, and a separate approver.</p><a class="pill" href="https://verifydesk-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Open VerifyDesk</a></div></article>
-   <article class="project"><div class="project-visual analyst" aria-hidden="true"><div class="mini"><span>Customer behaviour</span><div class="signal"><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Growth analytics prototype</p><h3>Careem Auto-Analyst</h3><p>An independent prototype for analysing churn, customer acquisition cost, lifetime value and cohorts using simulated food delivery data. No Careem affiliation.</p><a class="pill" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Open Careem Auto-Analyst</a></div></article>
+   <article class="project project-clearview" id="clearview"><div class="project-visual cash" aria-hidden="true"><div class="mini"><span>Cash forecast</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Business intelligence</p><h3>ClearView Business Intelligence</h3><p>Upload a business file to see what needs attention, from cash shortfalls and late invoices to stock and staffing issues.</p><a class="pill" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch Live Environment →</a></div></article>
+   <article class="project project-fleetrelay" id="fleetrelay"><div class="project-visual map" aria-hidden="true"><div class="mini"><svg viewBox="0 0 280 110" fill="none"><path d="M15 92h47V64h57V42h60V19h79" stroke="#eabf61" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 7"/><path class="dispatch-pulse" d="M15 92h47V64h57V42h60V19h79" pathLength="100" stroke="#fff0bf" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 100"/><circle cx="15" cy="92" r="6" fill="#eabf61"/><circle cx="258" cy="19" r="6" fill="#eabf61"/></svg><span>Fleet response drill</span></div></div><div class="project-body"><p class="eyebrow">Fleet &amp; logistics</p><h3>FleetRelay</h3><p>Run a simulated breakdown on mapped Al Ain streets. FleetRelay checks spare seats, driver availability and the next assignment before suggesting a replacement bus.</p><a class="pill" href="https://fleetrelay-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Simulate Dispatch →</a></div></article>
+   <article class="project" id="verifydesk"><div class="project-visual verify" aria-hidden="true"><div class="sheet"><i></i><i></i><i></i><b>✓</b></div></div><div class="project-body"><p class="eyebrow">Finance controls</p><h3>VerifyDesk</h3><p>Try a supplier bank-detail review with fictional records, a callback, and a separate approver.</p><a class="pill" href="https://verifydesk-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Open VerifyDesk</a></div></article>
+   <article class="project" id="careem-analyst"><div class="project-visual analyst" aria-hidden="true"><div class="mini"><span>Customer behaviour</span><div class="signal"><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Growth analytics prototype</p><h3>Careem Auto-Analyst</h3><p>An independent prototype for analysing churn, customer acquisition cost, lifetime value and cohorts using simulated food delivery data. No Careem affiliation.</p><a class="pill" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Open Careem Auto-Analyst</a></div></article>
   </div>
   <section class="pulse-teaser pulse-static" id="pulse" aria-label="ATW. PULSE preview" data-beat="3">
    <video class="pulse-video" src="pulse-teaser.mp4" autoplay muted loop playsinline preload="none" aria-hidden="true"></video>
