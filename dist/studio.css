@@ -1030,21 +1030,54 @@ section[id],footer[id]{scroll-margin-top:18px}
  background:radial-gradient(ellipse at 61% 50%,#abc9fc45,transparent 74%);
 }
 
-.work-index{padding-block:clamp(32px,5vw,64px)}
-.work-index .section-heading{margin-bottom:1rem}
-.work-index-nav{display:flex;flex-wrap:wrap;gap:.35rem 1.2rem;margin-bottom:1.2rem}
+.work-index{padding-block:clamp(40px,7vw,104px);text-align:center}
+.work-index .section-heading{display:block;margin:0}
 .work-index a,.study-feedback a{color:var(--gold);text-decoration:underline;text-underline-offset:.24em}
 .work-index a:hover,.study-feedback a:hover{color:#fff0c8}
-.work-index-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:.9rem 1.6rem}
-.work-index-grid section{border-top:1px solid #d2b27640;padding-top:.85rem;scroll-margin-top:1rem}
+.work-index-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,3vw,44px)}
+.work-index-grid section{position:relative;padding:1.35rem 0 0}
 .work-index-grid h3{margin:0 0 .55rem;font:500 1.22rem StudioSerif,Georgia,serif}
-.work-index-grid ul{margin:0;padding-inline-start:1em;color:#c4c6bc;font-size:.89rem;line-height:1.55}
-.work-index-grid li{margin-block:.42rem}
+.work-index-grid p{max-width:29ch;margin:.45em auto 0;color:#c4c6bc;line-height:1.55}
+.work-map-branches{position:relative;height:clamp(72px,9vw,136px);margin-top:14px}
+.work-map-branches span{
+ position:absolute;inset:0;
+ background:linear-gradient(to bottom,transparent 0%,#ffe1a0 48%,transparent 68%) 0 170%/100% 38% no-repeat,#a2824c;
+ clip-path:polygon(50% 4%,calc(50% + 1px) 4%,calc(var(--branch-end) + 1px) 100%,var(--branch-end) 100%);
+}
+.work-map-branches span:nth-child(1){--branch-end:calc((100% - clamp(12px,3vw,44px) * 2) / 6);--pulse-delay:0s}
+.work-map-branches span:nth-child(2){--branch-end:50%;--pulse-delay:1.15s}
+.work-map-branches span:nth-child(3){--branch-end:calc(100% - (100% - clamp(12px,3vw,44px) * 2) / 6);--pulse-delay:2.3s}
+.work-map-branches::after,.work-index-grid section::before{
+ content:"";position:absolute;left:50%;width:7px;height:7px;border-radius:50%;
+ background:#e1bc7d;box-shadow:0 0 13px #e0ac6266;transform:translate(-50%,-50%);
+}
+.work-map-branches::after{top:4%}
+.work-index-grid section::before{top:0}
+@media(prefers-reduced-motion:no-preference){
+ .work-map-branches span{animation:work-map-signal 5.6s var(--pulse-delay) infinite}
+ .work-index-grid section::before{animation:work-map-node 5.6s var(--node-delay,0s) infinite}
+ .work-index-grid section:nth-child(1){--node-delay:1.4s}
+ .work-index-grid section:nth-child(2){--node-delay:2.55s}
+ .work-index-grid section:nth-child(3){--node-delay:3.7s}
+ .motion-paused .work-map-branches span,.motion-paused .work-index-grid section::before{animation-play-state:paused}
+ @keyframes work-map-signal{0%{background-position:0 -72%}36%,100%{background-position:0 170%}}
+ @keyframes work-map-node{0%,36%,100%{opacity:.65;scale:1}18%{opacity:1;scale:1.55}}
+}
+@media(max-width:700px){
+ .work-index{text-align:start}
+ .work-map-branches{display:none}
+ .work-index-grid{position:relative;grid-template-columns:1fr;gap:1.35rem;margin:1.2rem 0;padding:0 0 0 2rem}
+ .work-index-grid::before{content:"";position:absolute;inset:0 auto 1.6rem .35rem;width:1px;background:linear-gradient(transparent,#a2824c 12%,#a2824c 82%,transparent)}
+ .work-index-grid section{padding:0}
+ .work-index-grid section::before{left:-1.65rem;top:.83rem}
+ .work-index-grid section::after{content:"";position:absolute;left:-1.65rem;top:.8rem;width:1.05rem;height:1px;background:#a2824c}
+ .work-index-grid p{margin-inline:0}
+}
 .work-index-contact,.study-feedback{margin:1.35rem 0 0;color:#c4c6bc;font-size:.9rem}
 
 .work-page-heading{padding-bottom:clamp(20px,3vw,42px)}
 .work-page-heading h1{margin:0 0 .35em;font:500 clamp(2.6rem,7vw,6rem)/1.02 StudioSerif,Georgia,serif;color:#f4e8d0}
-.work-page-heading p,.work-index-grid p{margin:.45em 0 0;color:#c4c6bc;line-height:1.55}
+.work-page-heading p{margin:.45em 0 0;color:#c4c6bc;line-height:1.55}
 .work-page-heading + .section{padding-top:clamp(20px,4vw,58px)}
 .top nav [aria-current="page"]{text-decoration:underline;text-underline-offset:.4em;color:var(--gold)}
 .work-page-footer{
