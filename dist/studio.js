@@ -522,6 +522,7 @@ if (!reduced.matches) {
     const ink = canvas.getContext('2d');
     const acts = [...teaser.querySelectorAll('[data-pulse-act]')];
     const word = teaser.querySelector('.pulse-word');
+    const letters = [...word.querySelectorAll('.pulse-letter')];
     const pageButtons = [...teaser.querySelectorAll('[data-pulse-page]')];
     const period = 60 / 72;
     video.playbackRate = .92;
@@ -549,12 +550,20 @@ if (!reduced.matches) {
 
     function draw() {
       const hasFilm = !video.paused && !video.error && video.readyState >= 2;
-      const phase = ((hasFilm ? video.currentTime : time * video.playbackRate) / period) % 1;
-      const envelope = (center, spread) => Math.exp(-(((phase - center) / spread) ** 2));
-      const pulse = Math.min(1, envelope(.16, .15) + .55 * envelope(.39, .12));
-      word.style.translate = canAnimate() ? `0 ${-4 * pulse}px` : '';
-      word.style.scale = canAnimate() ? String(1 + .04 * pulse) : '';
-      word.style.setProperty('--pulse-glow', canAnimate() ? String(.18 + .38 * pulse) : '.18');
+      const rhythm = (hasFilm ? video.currentTime : time * video.playbackRate) / period;
+      const cycle = rhythm % 3;
+      const phase = rhythm % 1;
+      const envelope = (value, center, spread) => Math.exp(-(((value - center) / spread) ** 2));
+      const pulse = Math.min(1, envelope(phase, .16, .15) + .55 * envelope(phase, .39, .12));
+      const together = canAnimate() && cycle >= 2 ? pulse : 0;
+      word.style.translate = `0 ${-4 * together}px`;
+      word.style.scale = String(1 + .04 * together);
+      word.style.setProperty('--pulse-glow', String(.18 + .38 * together));
+      letters.forEach((letter, index) => {
+        const lift = canAnimate() && cycle < 2 ? envelope(cycle, .2 + index * .34, .10) : 0;
+        letter.style.translate = `0 ${-6 * lift}px`;
+        letter.style.scale = String(1 + .035 * lift);
+      });
       if (!ink) return;
       ink.clearRect(0, 0, width, height);
       if (hasFilm) return;

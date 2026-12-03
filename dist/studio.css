@@ -967,3 +967,9 @@ section[id],footer[id]{scroll-margin-top:18px}
 .pulse-word .pulse-warm {color:#e9ae72;-webkit-text-fill-color:#e9ae72}
 .pulse-teaser.pulse-manual .pulse-act {transition:none;animation:none}
 .pulse-teaser.pulse-manual :is(.pulse-reveal-word,.pulse-access) {animation:none}
+
+.pulse-word {display:inline-flex;align-items:baseline;white-space:nowrap;letter-spacing:.025em;margin-inline:0;font-size:clamp(2rem,8vw,8rem)}
+.pulse-word .pulse-prefix {font:inherit;letter-spacing:inherit;-webkit-text-fill-color:#e9ae72;-webkit-text-stroke:0;text-shadow:none}
+.pulse-word .pulse-letter {display:inline-block;color:#14b8a6;-webkit-text-fill-color:currentColor}
+.pulse-word .pulse-warm {color:#e9ae72}
+@media(max-width:480px){.pulse-word{font-size:clamp(1.65rem,9.4vw,3.3rem)}}
