@@ -27,20 +27,35 @@ def _video_bytes(path, _revision):
     return path.read_bytes()
 
 
-def portfolio_video_urls():
+def portfolio_video_urls(page):
     # Streamlit tracks media references per session.
     manager = runtime.get_instance().media_file_mgr
     urls = []
     for name in PORTFOLIO_VIDEOS:
+        if f'src="{name}"' not in page:
+            continue
         asset = ASSETS / name
         data = _video_bytes(asset, asset.stat().st_mtime_ns)
         urls.append((name, manager.add(data, "video/mp4", f"portfolio-video:{name}")))
     return tuple(urls)
 
 
-@st.cache_data(max_entries=2, show_spinner=False)
-def portfolio_html(revision):
+WORK_PAGES = {
+    "home": "", "web": "Apps & Systems", "studies": "Case Studies",
+    "brand": "Brands & Concepts", "skills": "Skills",
+}
+
+
+@st.cache_data(max_entries=12, show_spinner=False)
+def portfolio_html(revision, view="home"):
     page = (ASSETS / "index.html").read_text(encoding="utf-8")
+    allowed = {view} if view == "home" else {view, "subpage"}
+    page = re.sub(r"<!-- portfolio:(\w+) -->(.*?)<!-- /portfolio -->",
+                  lambda match: match[2] if match[1] in allowed else "", page, flags=re.S)
+    page = page.replace('data-portfolio-page=""', f'data-portfolio-page="{view}"')
+    page = re.sub(r'href="(\?work=\w+)"', r'href="/\1" target="_blank" rel="noopener noreferrer"', page)
+    routes = (ASSETS / "portfolio-pages.js").read_text(encoding="utf-8")
+    page = page.replace('<script src="portfolio-pages.js" defer></script>', "")
     styles = (ASSETS / "studio.css").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="maison.css">', f"<style>{(ASSETS / 'maison.css').read_text(encoding='utf-8')}</style>")
     page = inline_maison_script(page, "maison.js")
@@ -58,6 +73,8 @@ def portfolio_html(revision):
     page = page.replace('"meridian/frames/orbit/000.webp"', '"' + watch_frame_url("orbit/000.webp") + '"')
     page = page.replace('href="after-hours/"', 'href="/?experience=after-hours" target="_blank" rel="noopener noreferrer"')
     page = page.replace(f'"{FRAGRANCE_POSTER}"', f'"{webp_data_url(FRAGRANCE_POSTER)}"')
+    if view != "brand":
+        return page.replace("</body>", f"<script>{routes}</script><script>{script}</script></body>")
     watch_page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
     three, model, *_ = re.findall(r"<script>(.*?)</script>", watch_page, flags=re.S)
     preview_script = f"""
@@ -73,12 +90,12 @@ const watchLoader = new IntersectionObserver(async ([entry]) => {{
   program.textContent = document.getElementById('watch-renderer').textContent;
   document.body.append(program);
 }});
-watchLoader.observe(watchPreview);
+if (watchPreview) watchLoader.observe(watchPreview);
 </script>"""
     fragrance = ASSETS / "after-hours"
     storm = (fragrance / "storm.js").read_text(encoding="utf-8")
     bottle = (fragrance / "bottle.js").read_text(encoding="utf-8")
-    return page.replace("</body>", f"<script>{storm}</script><script>{bottle}</script>{preview_script}<script>{script}</script></body>")
+    return page.replace("</body>", f"<script>{storm}</script><script>{bottle}</script>{preview_script}<script>{routes}</script><script>{script}</script></body>")
 
 
 def inline_maison_script(page, url):
@@ -150,7 +167,7 @@ def experience_revisions():
     poster = ASSETS / FRAGRANCE_POSTER
     return (
         asset_revision((*maison, ASSETS / "index.html", ASSETS / "studio.css",
-                        ASSETS / "studio.js", *ASSETS.glob("*.webp"), watch_index,
+                        ASSETS / "studio.js", ASSETS / "portfolio-pages.js", *ASSETS.glob("*.webp"), watch_index,
                         meridian / "frames/orbit/000.webp", poster, fragrance / "bottle.js", fragrance / "storm.js")),
         asset_revision((*maison, watch_index, *meridian.glob("calderis-*.jpg"),
                         *meridian.glob("frames/*/poster.webp"), meridian / "sand.js",
@@ -183,9 +200,12 @@ HEALTH_HEARTBEAT = """
 
 
 experience = st.query_params.get("experience")
+work_view = st.query_params.get("work", "home")
+if work_view not in WORK_PAGES:
+    work_view = "home"
 is_watch = experience in {"meridian", "emirati"}
 is_fragrance = experience == "after-hours"
-page_title = "ATW Studio · Anjalo Theophine Wilson"
+page_title = f"{WORK_PAGES[work_view]} · ATW Studio" if work_view != "home" else "ATW Studio · Anjalo Theophine Wilson"
 if is_watch:
     page_title = "Meridian · L. Calderis · ATW Studio"
 elif is_fragrance:
@@ -228,8 +248,8 @@ if is_watch:
 elif is_fragrance:
     page = fragrance
 else:
-    page = portfolio
-    for name, url in portfolio_video_urls():
+    page = portfolio if work_view == "home" else portfolio_html(experience_revisions()[0], work_view)
+    for name, url in portfolio_video_urls(page):
         # Resolve media through the app proxy when hosted under a subpath.
         path = url.removeprefix("/") if url.startswith("/media/") else url
         page = page.replace(f'src="{name}"', f'src="{path}"')

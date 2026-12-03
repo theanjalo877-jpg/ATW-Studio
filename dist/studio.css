@@ -1041,3 +1041,23 @@ section[id],footer[id]{scroll-margin-top:18px}
 .work-index-grid ul{margin:0;padding-inline-start:1em;color:#c4c6bc;font-size:.89rem;line-height:1.55}
 .work-index-grid li{margin-block:.42rem}
 .work-index-contact,.study-feedback{margin:1.35rem 0 0;color:#c4c6bc;font-size:.9rem}
+
+.work-page-heading{padding-bottom:clamp(20px,3vw,42px)}
+.work-page-heading h1{margin:0 0 .35em;font:500 clamp(2.6rem,7vw,6rem)/1.02 StudioSerif,Georgia,serif;color:#f4e8d0}
+.work-page-heading p,.work-index-grid p{margin:.45em 0 0;color:#c4c6bc;line-height:1.55}
+.work-page-heading + .section{padding-top:clamp(20px,4vw,58px)}
+.top nav [aria-current="page"]{text-decoration:underline;text-underline-offset:.4em;color:var(--gold)}
+.work-page-footer{
+ display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.25rem;
+ margin:clamp(30px,5vw,70px) clamp(20px,6vw,88px) 0;padding:1.2rem 0 2rem;
+ border-top:1px solid #d2b27640;font-size:.87rem;color:#dbd4c4
+}
+.work-page-footer a{color:var(--gold)}
+.work-page-footer small{margin-inline-start:auto}
+
+.work-index-grid h3{font-size:clamp(1.55rem,2.5vw,2.15rem)}
+.work-index-grid h3 a{text-decoration:none;display:inline-flex;align-items:baseline;gap:.5em}
+.work-index-grid h3 a span{font-size:.65em;transition:transform .25s ease}
+@media(prefers-reduced-motion:no-preference){
+ .work-index-grid h3 a:is(:hover,:focus-visible) span{transform:translate(.12em,-.12em)}
+}

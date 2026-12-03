@@ -25,7 +25,7 @@ const canAnimate = () => !paused && !reduced.matches;
   words.forEach(word => observer.observe(word));
 }
 
-{
+if (document.querySelector('.closing-wordmark')) {
   const wordmark = document.querySelector('.closing-wordmark');
   const mark = wordmark.querySelector('strong');
   const letter = document.createRange();
@@ -40,7 +40,7 @@ const canAnimate = () => !paused && !reduced.matches;
   document.fonts.ready.then(centerStudio);
 }
 
-{
+if (stage) {
   const video = stage.querySelector('.stage-video');
   const nameLetters = [...stage.querySelectorAll('.office-name > span')].flatMap(word => {
     const letters = Array.from(word.textContent, character => {
@@ -334,7 +334,7 @@ const studyMotionObserver = new IntersectionObserver(entries => {
 }, {threshold:.15});
 document.querySelectorAll('.study-banner, .study-card:has(.study-flight)').forEach(card => studyMotionObserver.observe(card));
 
-{
+if (document.querySelector('.closing-film')) {
   const closing = document.querySelector('.closing-film');
   const film = closing.querySelector('video');
   const dock = document.querySelector('.contact-dock');
@@ -377,7 +377,7 @@ document.querySelectorAll('.study-banner, .study-card:has(.study-flight)').forEa
   document.addEventListener('studio-motion', syncClosingFilm);
 }
 
-{
+if (document.querySelector('.fab-cover video')) {
   const preview = document.querySelector('.fab-cover video');
   let inView = false, heldPointer = null, heldKey = false;
   function syncFabPreview() {
@@ -426,7 +426,7 @@ document.querySelectorAll('.study-banner, .study-card:has(.study-flight)').forEa
   document.addEventListener('studio-motion', syncFabPreview);
 }
 
-if (!reduced.matches) {
+if (!reduced.matches && document.querySelector('.fab-copy')) {
   const copy = document.querySelector('.fab-copy');
   const description = copy.querySelector('.fab-description');
   const reveal = new IntersectionObserver(([entry]) => {

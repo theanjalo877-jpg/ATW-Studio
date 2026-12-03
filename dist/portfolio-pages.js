@@ -1,0 +1,33 @@
+{
+  const views = new Set(['home', 'web', 'studies', 'brand', 'skills']);
+  const requested = new URLSearchParams(location.search).get('work');
+  const view = document.body.dataset.portfolioPage || (views.has(requested) ? requested : 'home');
+  if (!document.body.dataset.portfolioPage) {
+    const blocks = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
+    const remove = [];
+    let start;
+    for (let node = blocks.nextNode(); node; node = blocks.nextNode()) {
+      const marker = node.data.trim();
+      if (marker.startsWith('portfolio:')) start = node;
+      else if (marker === '/portfolio' && start) {
+        const key = start.data.trim().split(':')[1];
+        if (key !== view && !(key === 'subpage' && view !== 'home')) remove.push([start,node]);
+        start = undefined;
+      }
+    }
+    for (const [first,last] of remove) {
+      const range = document.createRange();
+      range.setStartBefore(first);
+      range.setEndAfter(last);
+      range.deleteContents();
+    }
+    document.body.dataset.portfolioPage = view;
+  }
+  const nav = document.querySelector('.top nav');
+  const current = nav.querySelector(`[data-work-route="${view}"]`);
+  current?.setAttribute('aria-current','page');
+  if (view !== 'home') {
+    const title = document.querySelector('main h1, main h2')?.textContent.trim();
+    if (title) document.title = `${title} · ATW Studio`;
+  }
+}

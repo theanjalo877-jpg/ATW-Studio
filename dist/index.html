@@ -8,22 +8,19 @@
 <link rel="stylesheet" href="studio.css">
 <script src="after-hours/storm.js" defer></script>
 <script src="after-hours/bottle.js" defer></script>
+<script src="portfolio-pages.js" defer></script>
 <script src="studio.js" defer></script>
 <link rel="stylesheet" href="maison.css">
 </head>
-<body class="portfolio">
-<a class="skip" href="#work-index">Skip to work categories</a>
+<body class="portfolio" data-portfolio-page="">
+<a class="skip" href="#main-content">Skip to content</a>
 <header class="top" id="top">
- <a class="brand" href="#top" aria-label="ATW Studio home"><span class="metal-wave nav-wave">A<span class="brand-join">T<span>W</span></span><span>.</span></span></a>
- <nav aria-label="Main navigation"><a class="collection-nav" href="meridian/" aria-label="Meridian™"><span class="metal-wave nav-wave">Meridian<sup>™</sup></span></a><a class="collection-nav" href="after-hours/"><span class="metal-wave nav-wave">After Hours</span></a><a href="#qame" class="qame-nav-link">QAMÉ</a><a href="#case-studies"><span class="metal-wave nav-wave">Case studies</span></a><a href="#work"><span class="metal-wave nav-wave">Concept Lab</span></a><a href="#skills"><span class="metal-wave nav-wave">Skills</span></a></nav>
+ <a class="brand" href="?work=home" data-work-route="home" aria-label="ATW Studio home"><span class="metal-wave nav-wave">A<span class="brand-join">T<span>W</span></span><span>.</span></span></a>
+ <nav aria-label="Main navigation"><a href="?work=web" data-work-route="web"><span class="metal-wave nav-wave">Apps &amp; Systems</span></a><a href="?work=brand" data-work-route="brand"><span class="metal-wave nav-wave">Brands &amp; Concepts</span></a><a href="?work=studies" data-work-route="studies"><span class="metal-wave nav-wave">Case Studies</span></a><a href="?work=skills" data-work-route="skills"><span class="metal-wave nav-wave">Skills</span></a></nav>
  <a class="top-contact" href="#contact" data-contact="project">Discuss a project</a>
 </header>
-<main>
- <div class="collection-panel"><a class="collection-glimpse" href="meridian/" aria-label="Preview the Meridian Collection, a watch concept by ATW Studio">
-  <span class="collection-copy"><span class="collection-label"><span class="collection-heritage">Meridian</span><sup>™</sup> Collection</span><strong class="calderis-mark calderis-script">L. Calderis</strong></span>
-  <span class="collection-placeholder"><img src="meridian/frames/orbit/000.webp" alt="" width="112" height="90"></span>
-  <span class="collection-invite"><span class="collection-soon">Coming soon</span><span class="collection-cta">Explore <span class="calderis-mark calderis-script">L. Calderis</span></span></span>
- </a><span class="collection-watch" aria-hidden="true"></span></div>
+<main id="main-content">
+<!-- portfolio:home -->
  <section class="hero" aria-labelledby="full-name">
   <div class="stage title-sequence" id="intro">
    <div class="office-shot">
@@ -51,113 +48,24 @@
   </div>
   <aside class="contact-dock" aria-label="Quick contact"><span class="contact-guide" aria-hidden="true"><img src="contact-look.webp" alt=""><img src="contact-email.webp" alt=""><img src="contact-whatsapp.webp" alt=""></span><a href="#contact" data-contact="email"><span aria-hidden="true">✉</span> Email</a><a href="https://wa.me/971524381749" target="_blank" rel="noopener noreferrer"><span aria-hidden="true">●</span> WhatsApp</a></aside>
  </section>
- <section class="collection-panel collection-fragrance" aria-labelledby="after-hours-heading">
-  <a class="collection-glimpse" href="after-hours/">
-   <span class="collection-copy"><span class="collection-label">Nocturne Collection</span><strong class="calderis-script fragrance-flash-title" id="after-hours-heading">After Hours</strong></span>
-   <span class="collection-placeholder"><img src="after-hours/frames/orbit/poster.webp" alt="" width="440" height="360" loading="eager" fetchpriority="high"><span class="fragrance-preview" aria-hidden="true"></span></span>
-   <span class="collection-invite"><span class="collection-soon">Extrait de Parfum</span><span class="collection-cta">Explore <span class="calderis-script">After Hours</span></span></span>
-  </a>
- </section>
  <section class="section work-index" id="work-index" aria-labelledby="work-index-heading">
   <div class="section-heading"><h2 id="work-index-heading">Explore the work</h2></div>
-  <nav class="work-index-nav" aria-label="Work categories">
-   <a href="#web-applications">Web applications</a>
-   <a href="#analytics">Analytics &amp; BI</a>
-   <a href="#product-design">Product design</a>
-   <a href="#brand-development">Brand development</a>
-  </nav>
   <div class="work-index-grid">
-   <section id="web-applications" aria-labelledby="web-applications-heading">
-    <h3 id="web-applications-heading">Web applications</h3>
-    <ul><li><a href="#fleetrelay">FleetRelay</a> · Fleet dispatch</li><li><a href="#verifydesk">VerifyDesk</a> · Supplier verification</li><li><a href="#pulse">PULSE</a> · Invoicing, stock and cash</li></ul>
-   </section>
-   <section id="analytics" aria-labelledby="analytics-heading">
-    <h3 id="analytics-heading">Analytics &amp; BI</h3>
-    <ul><li><a href="#clearview">ClearView</a> · Business diagnostics</li><li><a href="#careem-analyst">Careem Auto-Analyst</a> · Growth analytics prototype</li><li><a href="#case-studies">Case studies</a> · Aviation, customer experience and conversion</li></ul>
-   </section>
-   <section id="product-design" aria-labelledby="product-design-heading">
-    <h3 id="product-design-heading">Product design</h3>
-    <ul><li><a href="meridian/">L. Calderis</a> · Watch design and 3D</li><li><a href="after-hours/">After Hours</a> · Fragrance and 3D</li></ul>
-   </section>
-   <section id="brand-development" aria-labelledby="brand-development-heading">
-    <h3 id="brand-development-heading">Brand development</h3>
-    <ul><li><a href="#qame">QAMÉ</a> · Coffee brand concept</li><li><a href="#lysse-atelier">Lysse Atelier</a> · Fashion collaboration</li><li><a href="#fab-designer-studio">Fab Designer Studio</a> · Fashion collaboration</li><li><a href="#etihad-study">The Rebranding Dividend</a> · Etihad brand strategy</li></ul>
-   </section>
+   <section><h3><a href="?work=web">Apps &amp; Systems <span aria-hidden="true">↗</span></a></h3><p>Explore live tools for operations, finance and analytics.</p></section>
+   <section><h3><a href="?work=brand">Brands &amp; Concepts <span aria-hidden="true">↗</span></a></h3><p>Step inside QAMÉ, Meridian, After Hours and more.</p></section>
+   <section><h3><a href="?work=studies">Case Studies <span aria-hidden="true">↗</span></a></h3><p>Read independent research on aviation, customer experience and revenue.</p></section>
   </div>
   <p class="work-index-contact">Building a brand, podcast, or creator site? <a class="text-link" href="#contact" data-contact="project">Tell me what you’re working on</a>.</p>
  </section>
- <section class="section qame-feature" id="qame" aria-labelledby="qame-heading">
-  <div class="qame-editorial">
-   <div class="qame-story">
-    <h2 id="qame-heading">QAMÉ</h2>
-    <p class="qame-tagline">A small cup. A different mood.</p>
-    <p class="eyebrow qame-credit">An independent coffee brand concept by <span class="qame-maker">ATW. Studio.</span></p>
-    <p class="qame-origin"><span>The name draws on <em>qamar</em>, Arabic for moon.</span> <span>I chose it for the quiet mood it suggests,</span> <span>then shaped it with a French-influenced accent to give the name its own rhythm.</span></p>
-    <p class="qame-anticipation"><span>More about the brand is</span> <strong>coming soon.</strong></p>
-   </div>
-   <figure class="qame-film qame-portrait-film">
-    <div class="qame-moonlight" aria-hidden="true"><i></i><i></i><i></i></div>
-    <video src="qame-film.mp4" poster="qame-film-poster.webp" width="1080" height="1920" muted playsinline loop preload="none" aria-label="QAMÉ coffee brand concept film"></video>
-    <figcaption><button type="button" class="qame-play" aria-label="Play QAMÉ film">Play film</button><button type="button" class="qame-sound" aria-label="Unmute QAMÉ film">Unmute</button></figcaption>
-   </figure>
-  </div>
- </section>
- <section class="section atelier-feature" id="lysse-atelier" aria-labelledby="atelier-heading">
-  <img class="atelier-scene" src="lysse-preview.webp" alt="A woman in a terracotta linen blouse stands in slanting sunlight against a weathered plaster wall" width="1600" height="900" loading="lazy">
-  <div class="atelier-copy">
-   <p class="eyebrow">Fashion collaboration</p>
-   <h2 id="atelier-heading"><span>lysse atelier</span></h2>
-   <p>Lysse Atelier pays attention to the details that make everyday clothes worth returning to. I collaborate on Instagram projects that give those details space, from the texture of the fabric to the way a garment falls.</p>
-   <a class="atelier-link" href="https://www.instagram.com/lysseatelier/" target="_blank" rel="noopener noreferrer">View on Instagram <span aria-hidden="true">↗</span></a>
-  </div>
- </section>
- <section class="section fab-feature" id="fab-designer-studio" aria-labelledby="fab-heading">
-  <div class="fab-copy">
-   <p class="eyebrow">Fashion collaboration</p>
-   <h2 id="fab-heading"><span>Fab Designer Studio</span></h2>
-   <p class="fab-tagline">Creating style you’ll love.</p>
-   <p class="fab-description">From the first sketch to the finished outfit, the studio designs bridal, festive, and everyday wear. It also offers crochet training for anyone who wants to learn the craft.</p>
-   <a class="atelier-link" href="https://www.instagram.com/_fab_designer_studio/reels/" target="_blank" rel="noopener noreferrer">Explore the studio’s reels <span aria-hidden="true">↗</span></a>
-  </div>
-  <figure class="fab-cover">
-   <video tabindex="0" src="fab-preview.mp4" poster="fab-poster.webp" width="540" height="960" muted playsinline loop preload="none" aria-label="Five Fab Designer Studio previews featuring sewing, training, and finished outfits. Press and hold to pause."></video>
-   <figcaption><a href="https://www.instagram.com/reel/Df81BJ-zKjc/" target="_blank" rel="noopener noreferrer">From stitch to outfit ↗</a><a href="https://www.instagram.com/reel/Df6yWSMzmKA/" target="_blank" rel="noopener noreferrer">Rayon collection ↗</a><a href="https://www.instagram.com/reel/DfPthflTMrU/" target="_blank" rel="noopener noreferrer">Fashion training ↗</a><a href="https://www.instagram.com/reel/DfPHyL9zjRk/" target="_blank" rel="noopener noreferrer">The making process ↗</a><a href="https://www.instagram.com/reel/Df9TRSjAZ8h/" target="_blank" rel="noopener noreferrer">Children’s dresses ↗</a></figcaption>
-  </figure>
- </section>
- <section class="studies" id="case-studies" aria-labelledby="studies-heading">
-  <div class="study-banner">
-   <div class="reading-room" aria-hidden="true">
-    <img src="study-library.webp" alt="" loading="lazy">
-    <span class="reading-room-light"></span>
-    <span class="reading-room-dust"></span>
-   </div>
-   <div class="study-intro"><p class="eyebrow">Independent research</p><h2 id="studies-heading"><span class="metal-wave study-wave">Case studies</span></h2><p>Aviation strategy, customer journeys and business analytics, using public information and clearly labelled simulations.</p></div>
-  </div>
-  <div class="study-index">
-   <div class="study-grid">
-    <article class="study-card study-loyalty" data-study><div class="study-art study-flight"><img src="study-emirates.webp" alt="Emirates aircraft flying above the clouds" loading="lazy"></div><p class="eyebrow">Emirates · Customer experience</p><h3>Why Customer Loyalty Is Becoming More Valuable Than Ticket Sales</h3><p>Examines where loyalty creates value beyond the initial booking.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/emirates-loyalty" target="_blank" rel="noopener noreferrer">Read the Emirates case study</a></article>
-    <article class="study-card study-rebrand" id="etihad-study" data-study><div class="study-art study-flight"><img src="study-etihad.webp" alt="Etihad Airways A380 flying through golden clouds" loading="lazy"></div><p class="eyebrow">Etihad Airways · Brand strategy</p><h3>The Rebranding Dividend</h3><p>Looks at the role of brand, sustainability and loyalty in the airline’s turnaround.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/etihad-rebranding" target="_blank" rel="noopener noreferrer">Read the Etihad case study</a></article>
-    <article class="study-card study-network" data-study><div class="study-art study-flight"><img src="study-air-arabia.webp" alt="Air Arabia Airbus climbing above blue mountain ridges" loading="lazy"></div><p class="eyebrow">Air Arabia · Aviation strategy</p><h3>The Low-Cost Formula That Built a Region</h3><p>Examines the low-cost operating model and how it expanded across hubs.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/air-arabia" target="_blank" rel="noopener noreferrer">Read the Air Arabia case study</a></article>
-    <article class="study-card study-signals" data-study><div class="study-art" aria-hidden="true"><svg viewBox="0 0 360 136" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path opacity=".5" d="M40 27h280M40 63h280M40 99h280"/><path class="study-draw" pathLength="1" d="M40 91h37l15-17 24 10 27-42 25 28 19-11 18 12 37-35 17 11 20-28 41 6"/><circle cx="279" cy="19" r="4" fill="currentColor"/></svg></div><p class="eyebrow">Simulated airline · Customer experience</p><h3>Airline Customer Experience Intelligence Dashboard</h3><p>Uses an illustrative carrier to show how service KPIs and customer feedback can guide action.</p><a href="https://anjalotwilson-portfolio.base44.app/case-study/airline-cx" target="_blank" rel="noopener noreferrer">Open the dashboard case study</a></article>
-    <article class="study-card study-funnel" data-study><div class="study-art" aria-hidden="true"><svg viewBox="0 0 360 136" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M62 21h236l-33 25H95zM100 55h160l-26 22H126zM138 86h84l-16 20h-52z"/><path class="study-draw" pathLength="1" d="M180 21v85l31 18h74"/><circle cx="285" cy="124" r="4" fill="currentColor"/></svg></div><p class="eyebrow">E-commerce · Business intelligence</p><h3>The Invisible Revenue Leak</h3><p>Investigates where online shoppers drop off between discovery and purchase.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/the-invisible-revenue-leak" target="_blank" rel="noopener noreferrer">Read the revenue case study</a></article>
-   </div>
-   <a class="text-link" href="https://anjalotwilson-portfolio.base44.app/case-studies" target="_blank" rel="noopener noreferrer">Browse the full case study archive</a>
-   <p class="study-feedback">Work in aviation, customer experience, or analytics? <a class="text-link" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com&amp;su=ATW+Studio+%C2%B7+Case+study+feedback&amp;body=Hi+Anjalo%2C%0A%0ACase+study+I+read%3A%0AWhat+matched+my+experience%3A%0AWhat+I+would+challenge+or+add%3A%0A%0AThanks%2C" target="_blank" rel="noopener noreferrer">Share your perspective on a case study</a>.</p>
-  </div>
- </section>
- <section class="section work" id="work" aria-labelledby="concept-lab-heading">
-  <div class="section-heading"><div><p class="concept-eyebrow">BRAND &amp; PRODUCT EXPLORATIONS</p><h2 id="concept-lab-heading"><span class="gold-wave">Concept Lab</span></h2><p>Unsolicited brand concepts, visual identities, and interactive prototypes built for forward-thinking companies.</p></div></div>
-  <ul class="brand-projects" aria-label="Brand projects">
-   <li class="brand-qame"><a href="#qame"><span class="concept-badge">Brand Concept</span><img src="qame-film-poster.webp" alt="" loading="lazy"><i class="brand-steam" aria-hidden="true"></i><div><strong>QAMÉ<sup>™</sup></strong></div></a></li>
-   <li class="brand-calderis"><a href="meridian/"><span class="concept-badge">Product Design</span><img src="meridian/frames/orbit/000.webp" alt="" loading="lazy"><i class="brand-sheen" aria-hidden="true"></i><div><strong class="calderis-mark calderis-script">L. Calderis</strong></div></a></li>
-   <li class="brand-lysse"><a href="#lysse-atelier"><span class="concept-badge">Fashion Collab</span><img src="lysse-blue.webp" alt="" loading="lazy"><div><strong>lysse<sup>™</sup></strong></div></a></li>
-  </ul>
-  <div class="section-heading prototype-heading"><div><p class="concept-eyebrow">BESPOKE SYSTEMS</p><h3>The Digital Atelier</h3><p>Interactive intelligence systems built to turn operational complexity into immediate clarity.</p></div></div>
+<!-- /portfolio -->
+<!-- portfolio:web -->
+ <header class="section work-page-heading"><h1>Apps &amp; Systems</h1><p>Interactive applications for operations, analytics and finance.</p></header>
+ <section class="section work" id="work" aria-label="Web projects">
   <div class="project-grid">
    <article class="project project-clearview" id="clearview"><div class="project-visual cash" aria-hidden="true"><div class="mini"><span>Cash forecast</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Business intelligence</p><h3>ClearView Business Intelligence</h3><p>Upload a business file to see what needs attention, from cash shortfalls and late invoices to stock and staffing issues.</p><a class="pill" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch Live Environment →</a></div></article>
+   <article class="project" id="careem-analyst"><div class="project-visual analyst" aria-hidden="true"><div class="mini"><span>Customer behaviour</span><div class="signal"><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Growth analytics prototype</p><h3>Careem Auto-Analyst</h3><p>An independent prototype for analysing churn, customer acquisition cost, lifetime value and cohorts using simulated food delivery data. No Careem affiliation.</p><a class="pill" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Open Careem Auto-Analyst</a></div></article>
    <article class="project project-fleetrelay" id="fleetrelay"><div class="project-visual map" aria-hidden="true"><div class="mini"><svg viewBox="0 0 280 110" fill="none"><path d="M15 92h47V64h57V42h60V19h79" stroke="#eabf61" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 7"/><path class="dispatch-pulse" d="M15 92h47V64h57V42h60V19h79" pathLength="100" stroke="#fff0bf" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 100"/><circle cx="15" cy="92" r="6" fill="#eabf61"/><circle cx="258" cy="19" r="6" fill="#eabf61"/></svg><span>Fleet response drill</span></div></div><div class="project-body"><p class="eyebrow">Fleet &amp; logistics</p><h3>FleetRelay</h3><p>Run a simulated breakdown on mapped Al Ain streets. FleetRelay checks spare seats, driver availability and the next assignment before suggesting a replacement bus.</p><a class="pill" href="https://fleetrelay-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Simulate Dispatch →</a></div></article>
    <article class="project" id="verifydesk"><div class="project-visual verify" aria-hidden="true"><div class="sheet"><i></i><i></i><i></i><b>✓</b></div></div><div class="project-body"><p class="eyebrow">Finance controls</p><h3>VerifyDesk</h3><p>Try a supplier bank-detail review with fictional records, a callback, and a separate approver.</p><a class="pill" href="https://verifydesk-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Open VerifyDesk</a></div></article>
-   <article class="project" id="careem-analyst"><div class="project-visual analyst" aria-hidden="true"><div class="mini"><span>Customer behaviour</span><div class="signal"><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Growth analytics prototype</p><h3>Careem Auto-Analyst</h3><p>An independent prototype for analysing churn, customer acquisition cost, lifetime value and cohorts using simulated food delivery data. No Careem affiliation.</p><a class="pill" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Open Careem Auto-Analyst</a></div></article>
   </div>
   <section class="pulse-teaser pulse-static" id="pulse" aria-label="ATW. PULSE preview" data-beat="3">
    <video class="pulse-video" src="pulse-teaser.mp4" autoplay muted loop playsinline preload="none" aria-hidden="true"></video>
@@ -205,6 +113,90 @@
    <div class="build-copy"><p class="eyebrow">In development</p><h3 id="build-heading">More projects are coming</h3><p>Found a demo you like? Tell me what you’d change, or bring a workflow you want to improve.</p><a class="pill" href="#contact" data-contact="project">Discuss your project</a></div>
   </aside>
  </section>
+
+<!-- /portfolio -->
+<!-- portfolio:studies -->
+ <section class="studies" id="case-studies" aria-labelledby="studies-heading">
+  <div class="study-banner">
+   <div class="reading-room" aria-hidden="true">
+    <img src="study-library.webp" alt="" loading="lazy">
+    <span class="reading-room-light"></span>
+    <span class="reading-room-dust"></span>
+   </div>
+   <div class="study-intro"><p class="eyebrow">Independent research</p><h2 id="studies-heading"><span class="metal-wave study-wave">Case studies</span></h2><p>Aviation strategy, customer journeys and business analytics, using public information and clearly labelled simulations.</p></div>
+  </div>
+  <div class="study-index">
+   <div class="study-grid">
+    <article class="study-card study-loyalty" data-study><div class="study-art study-flight"><img src="study-emirates.webp" alt="Emirates aircraft flying above the clouds" loading="lazy"></div><p class="eyebrow">Emirates · Customer experience</p><h3>Why Customer Loyalty Is Becoming More Valuable Than Ticket Sales</h3><p>Examines where loyalty creates value beyond the initial booking.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/emirates-loyalty" target="_blank" rel="noopener noreferrer">Read the Emirates case study</a></article>
+    <article class="study-card study-rebrand" id="etihad-study" data-study><div class="study-art study-flight"><img src="study-etihad.webp" alt="Etihad Airways A380 flying through golden clouds" loading="lazy"></div><p class="eyebrow">Etihad Airways · Brand strategy</p><h3>The Rebranding Dividend</h3><p>Looks at the role of brand, sustainability and loyalty in the airline’s turnaround.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/etihad-rebranding" target="_blank" rel="noopener noreferrer">Read the Etihad case study</a></article>
+    <article class="study-card study-network" data-study><div class="study-art study-flight"><img src="study-air-arabia.webp" alt="Air Arabia Airbus climbing above blue mountain ridges" loading="lazy"></div><p class="eyebrow">Air Arabia · Aviation strategy</p><h3>The Low-Cost Formula That Built a Region</h3><p>Examines the low-cost operating model and how it expanded across hubs.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/air-arabia" target="_blank" rel="noopener noreferrer">Read the Air Arabia case study</a></article>
+    <article class="study-card study-signals" data-study><div class="study-art" aria-hidden="true"><svg viewBox="0 0 360 136" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path opacity=".5" d="M40 27h280M40 63h280M40 99h280"/><path class="study-draw" pathLength="1" d="M40 91h37l15-17 24 10 27-42 25 28 19-11 18 12 37-35 17 11 20-28 41 6"/><circle cx="279" cy="19" r="4" fill="currentColor"/></svg></div><p class="eyebrow">Simulated airline · Customer experience</p><h3>Airline Customer Experience Intelligence Dashboard</h3><p>Uses an illustrative carrier to show how service KPIs and customer feedback can guide action.</p><a href="https://anjalotwilson-portfolio.base44.app/case-study/airline-cx" target="_blank" rel="noopener noreferrer">Open the dashboard case study</a></article>
+    <article class="study-card study-funnel" data-study><div class="study-art" aria-hidden="true"><svg viewBox="0 0 360 136" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M62 21h236l-33 25H95zM100 55h160l-26 22H126zM138 86h84l-16 20h-52z"/><path class="study-draw" pathLength="1" d="M180 21v85l31 18h74"/><circle cx="285" cy="124" r="4" fill="currentColor"/></svg></div><p class="eyebrow">E-commerce · Business intelligence</p><h3>The Invisible Revenue Leak</h3><p>Investigates where online shoppers drop off between discovery and purchase.</p><a href="https://anjalotwilson-portfolio.base44.app/case-studies/the-invisible-revenue-leak" target="_blank" rel="noopener noreferrer">Read the revenue case study</a></article>
+   </div>
+   <a class="text-link" href="https://anjalotwilson-portfolio.base44.app/case-studies" target="_blank" rel="noopener noreferrer">Browse the full case study archive</a>
+   <p class="study-feedback">Work in aviation, customer experience, or analytics? <a class="text-link" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com&amp;su=ATW+Studio+%C2%B7+Case+study+feedback&amp;body=Hi+Anjalo%2C%0A%0ACase+study+I+read%3A%0AWhat+matched+my+experience%3A%0AWhat+I+would+challenge+or+add%3A%0A%0AThanks%2C" target="_blank" rel="noopener noreferrer">Share your perspective on a case study</a>.</p>
+  </div>
+ </section>
+
+<!-- /portfolio -->
+
+<!-- portfolio:brand -->
+ <header class="section work-page-heading"><h1>Brands &amp; Concepts</h1><p>Brand worlds, product design and fashion collaborations.</p></header>
+ <div class="collection-panel"><a class="collection-glimpse" href="meridian/" aria-label="Preview the Meridian Collection, a watch concept by ATW Studio">
+  <span class="collection-copy"><span class="collection-label"><span class="collection-heritage">Meridian</span><sup>™</sup> Collection</span><strong class="calderis-mark calderis-script">L. Calderis</strong></span>
+  <span class="collection-placeholder"><img src="meridian/frames/orbit/000.webp" alt="" width="112" height="90"></span>
+  <span class="collection-invite"><span class="collection-soon">Coming soon</span><span class="collection-cta">Explore <span class="calderis-mark calderis-script">L. Calderis</span></span></span>
+ </a><span class="collection-watch" aria-hidden="true"></span></div>
+ <section class="collection-panel collection-fragrance" aria-labelledby="after-hours-heading">
+  <a class="collection-glimpse" href="after-hours/">
+   <span class="collection-copy"><span class="collection-label">Nocturne Collection</span><strong class="calderis-script fragrance-flash-title" id="after-hours-heading">After Hours</strong></span>
+   <span class="collection-placeholder"><img src="after-hours/frames/orbit/poster.webp" alt="" width="440" height="360" loading="eager" fetchpriority="high"><span class="fragrance-preview" aria-hidden="true"></span></span>
+   <span class="collection-invite"><span class="collection-soon">Extrait de Parfum</span><span class="collection-cta">Explore <span class="calderis-script">After Hours</span></span></span>
+  </a>
+ </section>
+
+
+ <section class="section qame-feature" id="qame" aria-labelledby="qame-heading">
+  <div class="qame-editorial">
+   <div class="qame-story">
+    <h2 id="qame-heading">QAMÉ</h2>
+    <p class="qame-tagline">A small cup. A different mood.</p>
+    <p class="eyebrow qame-credit">An independent coffee brand concept by <span class="qame-maker">ATW. Studio.</span></p>
+    <p class="qame-origin"><span>The name draws on <em>qamar</em>, Arabic for moon.</span> <span>I chose it for the quiet mood it suggests,</span> <span>then shaped it with a French-influenced accent to give the name its own rhythm.</span></p>
+    <p class="qame-anticipation"><span>More about the brand is</span> <strong>coming soon.</strong></p>
+   </div>
+   <figure class="qame-film qame-portrait-film">
+    <div class="qame-moonlight" aria-hidden="true"><i></i><i></i><i></i></div>
+    <video src="qame-film.mp4" poster="qame-film-poster.webp" width="1080" height="1920" muted playsinline loop preload="none" aria-label="QAMÉ coffee brand concept film"></video>
+    <figcaption><button type="button" class="qame-play" aria-label="Play QAMÉ film">Play film</button><button type="button" class="qame-sound" aria-label="Unmute QAMÉ film">Unmute</button></figcaption>
+   </figure>
+  </div>
+ </section>
+ <section class="section atelier-feature" id="lysse-atelier" aria-labelledby="atelier-heading">
+  <img class="atelier-scene" src="lysse-preview.webp" alt="A woman in a terracotta linen blouse stands in slanting sunlight against a weathered plaster wall" width="1600" height="900" loading="lazy">
+  <div class="atelier-copy">
+   <p class="eyebrow">Fashion collaboration</p>
+   <h2 id="atelier-heading"><span>lysse atelier</span></h2>
+   <p>Lysse Atelier pays attention to the details that make everyday clothes worth returning to. I collaborate on Instagram projects that give those details space, from the texture of the fabric to the way a garment falls.</p>
+   <a class="atelier-link" href="https://www.instagram.com/lysseatelier/" target="_blank" rel="noopener noreferrer">View on Instagram <span aria-hidden="true">↗</span></a>
+  </div>
+ </section>
+ <section class="section fab-feature" id="fab-designer-studio" aria-labelledby="fab-heading">
+  <div class="fab-copy">
+   <p class="eyebrow">Fashion collaboration</p>
+   <h2 id="fab-heading"><span>Fab Designer Studio</span></h2>
+   <p class="fab-tagline">Creating style you’ll love.</p>
+   <p class="fab-description">From the first sketch to the finished outfit, the studio designs bridal, festive, and everyday wear. It also offers crochet training for anyone who wants to learn the craft.</p>
+   <a class="atelier-link" href="https://www.instagram.com/_fab_designer_studio/reels/" target="_blank" rel="noopener noreferrer">Explore the studio’s reels <span aria-hidden="true">↗</span></a>
+  </div>
+  <figure class="fab-cover">
+   <video tabindex="0" src="fab-preview.mp4" poster="fab-poster.webp" width="540" height="960" muted playsinline loop preload="none" aria-label="Five Fab Designer Studio previews featuring sewing, training, and finished outfits. Press and hold to pause."></video>
+   <figcaption><a href="https://www.instagram.com/reel/Df81BJ-zKjc/" target="_blank" rel="noopener noreferrer">From stitch to outfit ↗</a><a href="https://www.instagram.com/reel/Df6yWSMzmKA/" target="_blank" rel="noopener noreferrer">Rayon collection ↗</a><a href="https://www.instagram.com/reel/DfPthflTMrU/" target="_blank" rel="noopener noreferrer">Fashion training ↗</a><a href="https://www.instagram.com/reel/DfPHyL9zjRk/" target="_blank" rel="noopener noreferrer">The making process ↗</a><a href="https://www.instagram.com/reel/Df9TRSjAZ8h/" target="_blank" rel="noopener noreferrer">Children’s dresses ↗</a></figcaption>
+  </figure>
+ </section>
+
+<!-- /portfolio -->
+<!-- portfolio:skills -->
  <section class="skills-showcase" id="skills" aria-labelledby="skills-heading">
   <div class="skills-grid">
    <header class="skills-intro" id="profile">
@@ -241,7 +233,10 @@
    </div>
   </div>
  </section>
+
+<!-- /portfolio -->
 </main>
+<!-- portfolio:home -->
 <footer id="contact" class="closing-film" aria-label="ATW Studio closing film and contact links">
  <div class="closing-shot">
   <video src="studio-closing.mp4" poster="studio-closing-poster.webp" width="1920" height="1080" muted playsinline loop preload="none" aria-hidden="true"></video>
@@ -256,6 +251,15 @@
   </div>
  </div>
 </footer>
+
+<!-- /portfolio -->
+<!-- portfolio:subpage -->
+<footer id="contact" class="work-page-footer">
+ <a href="?work=home" data-work-route="home">ATW. Studio</a>
+ <a href="#contact" data-contact="project">Discuss a project</a>
+ <small>© Anjalo Theophine Wilson</small>
+</footer>
+<!-- /portfolio -->
 <dialog class="contact-dialog" id="contact-dialog" aria-labelledby="contact-heading">
  <div class="contact-dialog-header"><h2 id="contact-heading">Discuss your project</h2><form method="dialog"><button class="contact-close" type="submit" aria-label="Close contact panel" autofocus>×</button></form></div>
  <p id="contact-message">Tell me which app you’re interested in or what you’d like to improve.</p>
