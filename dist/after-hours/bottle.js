@@ -291,6 +291,115 @@ function engravingNormalMap(T, relief) {
   return new T.CanvasTexture(canvas);
 }
 
+function capEngraving(T) {
+  const size = 2048;
+  const height = document.createElement('canvas');
+  height.width = height.height = size;
+  const ctx = height.getContext('2d');
+  ctx.scale(size, size);
+  ctx.fillStyle = '#eee';
+  ctx.fillRect(0, 0, 1, 1);
+  function carve(draw, width) {
+    ctx.beginPath();
+    draw();
+    ctx.lineWidth = width * 1.9;
+    ctx.strokeStyle = '#aaa';
+    ctx.stroke();
+    ctx.lineWidth = width;
+    ctx.strokeStyle = '#292929';
+    ctx.stroke();
+  }
+  // Lathe UVs reserve the first eighth of the atlas for the crown.
+  for (let i = 0; i <= 96; i++) {
+    const x = i / 96;
+    carve(() => {
+      ctx.moveTo(x, i % 4 ? .057 : .025);
+      ctx.lineTo(x, .115);
+      ctx.moveTo(x, .158);
+      ctx.lineTo(x, .241);
+      ctx.moveTo(x, .619);
+      ctx.lineTo(x, .739);
+    }, .0013);
+  }
+  for (const y of [.028,.116,.151,.247,.294,.601,.616,.745]) {
+    carve(() => { ctx.moveTo(0,y); ctx.lineTo(1,y); }, .0026);
+  }
+  for (let i = -1; i <= 24; i++) {
+    const x = i / 24;
+    for (const y of [.382,.514]) {
+      carve(() => {
+        ctx.moveTo(x - .027,y);
+        ctx.lineTo(x,y - .082);
+        ctx.lineTo(x + .027,y);
+        ctx.lineTo(x,y + .082);
+        ctx.closePath();
+      }, .0018);
+    }
+  }
+  const depth = new T.CanvasTexture(height);
+  const normal = engravingNormalMap(T, height);
+  const roughnessCanvas = document.createElement('canvas');
+  roughnessCanvas.width = roughnessCanvas.height = size;
+  const roughness = roughnessCanvas.getContext('2d');
+  roughness.filter = 'invert(1)';
+  roughness.drawImage(height,0,0);
+  const rough = new T.CanvasTexture(roughnessCanvas);
+  for (const map of [depth,normal,rough]) map.wrapS = T.RepeatWrapping;
+  return {depth,normal,rough};
+}
+
+function crystalSeal(T) {
+  const size = 1024;
+  const crest = document.createElement('canvas');
+  crest.width = crest.height = size;
+  const ctx = crest.getContext('2d');
+  ctx.translate(512,512);
+  ctx.strokeStyle = ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const radius of [465,441,310]) {
+    ctx.lineWidth = radius === 441 ? 4 : 8;
+    ctx.beginPath();
+    ctx.arc(0,0,radius,0,Math.PI*2);
+    ctx.stroke();
+  }
+  for (let i = 0; i < 32; i++) {
+    ctx.save();
+    ctx.rotate(i * Math.PI / 16);
+    ctx.lineWidth = i % 4 ? 4 : 9;
+    ctx.beginPath();
+    ctx.moveTo(0,-320);
+    ctx.lineTo(0,i % 4 ? -341 : -364);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.font = '360px Georgia';
+  ctx.fillText('A',-105,7);
+  ctx.fillText('W',100,52);
+  ctx.font = '250px Georgia';
+  ctx.fillText('T',0,-100);
+  ctx.font = '55px Georgia';
+  const legend = 'NOCTURNE · EXTRAIT · N° 01';
+  [...legend].forEach((letter,i) => {
+    ctx.save();
+    ctx.rotate((i - (legend.length - 1) / 2) * .081);
+    ctx.fillText(letter,0,-389);
+    ctx.restore();
+  });
+  const height = document.createElement('canvas');
+  height.width = height.height = size;
+  const relief = height.getContext('2d');
+  relief.fillStyle = '#ddd';
+  relief.fillRect(0,0,size,size);
+  relief.globalCompositeOperation = 'difference';
+  relief.drawImage(crest,0,0);
+  return {
+    mask:new T.CanvasTexture(crest),
+    depth:new T.CanvasTexture(height),
+    normal:engravingNormalMap(T,height),
+  };
+}
+
 // Serif outlines from Liberation Serif (SIL Open Font License).
 const letterOutlines = {"A":[1479,[["M",461,53],["L",461,0],["L",20,0],["L",20,53],["L",172,80],["L",629,1352],["L",819,1352],["L",1294,80],["L",1464,53],["L",1464,0],["L",897,0],["L",897,53],["L",1077,80],["L",944,467],["L",416,467],["L",281,80],["M",676,1208],["L",446,557],["L",913,557]]],"F":[1139,[["M",424,602],["L",424,80],["L",647,53],["L",647,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,692],["L",819,692],["L",850,852],["L",911,852],["L",911,440],["L",850,440],["L",819,602]]],"T":[1251,[["M",315,0],["L",315,53],["L",528,80],["L",528,1255],["L",477,1255],["Q",224,1255,131,1235],["L",104,1026],["L",37,1026],["L",37,1341],["L",1217,1341],["L",1217,1026],["L",1149,1026],["L",1122,1235],["Q",1092,1242,991,1248],["Q",890,1253,770,1253],["L",721,1253],["L",721,80],["L",934,53],["L",934,0]]],"E":[1251,[["M",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",1065,1341],["L",1065,1020],["L",999,1020],["L",967,1237],["Q",855,1251,643,1251],["L",424,1251],["L",424,727],["L",786,727],["L",817,887],["L",881,887],["L",881,475],["L",817,475],["L",786,637],["L",424,637],["L",424,90],["L",688,90],["Q",946,90,1026,106],["L",1083,354],["L",1149,354],["L",1130,0],["L",59,0]]],"R":[1366,[["M",424,588],["L",424,80],["L",627,53],["L",627,0],["L",72,0],["L",72,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",638,1341],["Q",890,1341,1010,1256],["Q",1130,1171,1130,983],["Q",1130,849,1057,752],["Q",984,654,855,616],["L",1218,80],["L",1363,53],["L",1363,0],["L",1042,0],["L",665,588],["M",931,969],["Q",931,1122,856,1186],["Q",782,1251,595,1251],["L",424,1251],["L",424,678],["L",601,678],["Q",780,678,856,744],["Q",931,811,931,969]]]," ":[512,[]],"H":[1479,[["M",59,0],["L",59,53],["L",231,80],["L",231,1262],["L",59,1288],["L",59,1341],["L",596,1341],["L",596,1288],["L",424,1262],["L",424,735],["L",1055,735],["L",1055,1262],["L",883,1288],["L",883,1341],["L",1419,1341],["L",1419,1288],["L",1247,1262],["L",1247,80],["L",1419,53],["L",1419,0],["L",883,0],["L",883,53],["L",1055,80],["L",1055,645],["L",424,645],["L",424,80],["L",596,53],["L",596,0]]],"O":[1479,[["M",293,672],["Q",293,349,401,204],["Q",509,59,739,59],["Q",968,59,1077,204],["Q",1186,349,1186,672],["Q",1186,993,1078,1134],["Q",969,1276,739,1276],["Q",508,1276,400,1134],["Q",293,993,293,672],["M",84,672],["Q",84,1356,739,1356],["Q",1063,1356,1229,1182],["Q",1395,1009,1395,672],["Q",1395,330,1227,155],["Q",1059,-20,739,-20],["Q",420,-20,252,154],["Q",84,329,84,672]]],"U":[1479,[["M",1159,1262],["L",979,1288],["L",979,1341],["L",1436,1341],["L",1436,1288],["L",1264,1262],["L",1264,461],["Q",1264,220,1132,100],["Q",999,-20,747,-20],["Q",480,-20,348,100],["Q",215,221,215,442],["L",215,1262],["L",43,1288],["L",43,1341],["L",579,1341],["L",579,1288],["L",407,1262],["L",407,457],["Q",407,92,762,92],["Q",954,92,1056,183],["Q",1159,274,1159,453]]],"S":[1139,[["M",139,361],["L",204,361],["L",239,180],["Q",276,133,366,97],["Q",457,61,545,61],["Q",685,61,764,132],["Q",842,204,842,330],["Q",842,402,812,449],["Q",781,496,732,528],["Q",682,561,619,584],["Q",556,606,490,629],["Q",423,652,360,680],["Q",297,708,248,751],["Q",198,794,168,858],["Q",137,921,137,1014],["Q",137,1174,257,1265],["Q",377,1356,590,1356],["Q",752,1356,942,1313],["L",942,1034],["L",877,1034],["L",842,1198],["Q",740,1272,590,1272],["Q",456,1272,380,1218],["Q",305,1163,305,1067],["Q",305,1002,336,959],["Q",366,916,416,886],["Q",465,855,528,833],["Q",592,811,658,788],["Q",725,764,788,734],["Q",852,705,902,660],["Q",951,614,982,548],["Q",1012,483,1012,387],["Q",1012,193,893,86],["Q",774,-20,550,-20],["Q",442,-20,333,-1],["Q",224,18,139,51]]]};
 
@@ -538,7 +647,15 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     [0,.953],[.226,.953],[.251,.975],[.254,1.007],
     [.254,1.49],[.277,1.524],[.280,1.622],[.252,1.676],[0,1.676],
   ];
-  const cut = new T.LatheGeometry(capProfile.map(([r,y]) => new T.Vector2(r,y)),96);
+  const capSections = 16;
+  const capLathe = capProfile.flatMap(([radius,y], i) => {
+    const next = capProfile[i + 1];
+    if (!next) return [new T.Vector2(radius,y)];
+    return Array.from({length:capSections}, (_, j) =>
+      new T.Vector2(T.MathUtils.lerp(radius,next[0],j / capSections),
+        T.MathUtils.lerp(y,next[1],j / capSections)));
+  });
+  const cut = new T.LatheGeometry(capLathe,192);
   const cutPoints = cut.attributes.position;
   for (let i = 0; i < cutPoints.count; i++) {
     const x = cutPoints.getX(i), z = cutPoints.getZ(i);
@@ -549,24 +666,24 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     cutPoints.setZ(i,z * polygon);
   }
   cut.computeVertexNormals();
+  const capMaps = capEngraving(T);
   const stopper = new T.MeshPhysicalMaterial({
-    color:0x0b0e14, ior:1.56, roughness:.015, metalness:.12, clearcoat:1,
-    clearcoatRoughness:.01, reflectivity:1, envMapIntensity:4.8,
-    transmission:.72, thickness:.47, attenuationColor:0x7084a4, attenuationDistance:.48,
+    color:0xffffff, metalness:1, roughness:.42, clearcoat:1,
+    clearcoatRoughness:.025, envMapIntensity:4.5, aoMapIntensity:1.4,
+    normalMap:capMaps.normal, normalScale:new T.Vector2(2.8,2.8),
+    bumpMap:capMaps.depth, bumpScale:.04, roughnessMap:capMaps.rough,
+    displacementMap:capMaps.depth, displacementScale:.004, displacementBias:-.0036,
   });
   stopper.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>',`
-      float crystalEdge = pow(1.0 - clamp(dot(normal,normalize(vViewPosition)),0.0,1.0),5.0);
-      outgoingLight += vec3(.35,.43,.57) * crystalEdge;
-      #include <opaque_fragment>
+    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
+      #include <roughnessmap_fragment>
+      roughnessFactor = clamp(roughnessFactor * 1.18, .03, .42);
+    `).replace('#include <normal_fragment_maps>', `
+      #include <normal_fragment_maps>
+      normal = perturbNormalArb(-vViewPosition, normal, dHdxy_fwd(), faceDirection);
     `);
   };
   cap.add(new T.Mesh(cut,stopper));
-  const inner = new T.Mesh(new T.CylinderGeometry(.123,.188,.60,8),
-    new T.MeshPhysicalMaterial({color:0x26364e, roughness:.035, metalness:.44, envMapIntensity:2.4}));
-  inner.position.y = 1.266;
-  inner.rotation.y = Math.PI / 8;
-  cap.add(inner);
   bottle.add(cap);
   const collarProfile = [[0,.88],[.224,.88],[.242,.896],[.245,.925],[.232,.957],[0,.957]];
   const collar = new T.Mesh(
@@ -648,6 +765,46 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   };
   face.renderOrder = 4;
   bottle.add(face);
+
+  const sealMaps = crystalSeal(T);
+  const sealShine = {value:.05};
+  const sealNormal = new T.Vector3();
+  const sealPoint = new T.Vector3();
+  const sealLight = new T.Vector3();
+  function addSeal(size, centerX, centerY, strength) {
+    const geometry = new T.PlaneGeometry(size,size,32,32);
+    const points = geometry.attributes.position;
+    for (let i = 0; i < points.count; i++) {
+      const x = points.getX(i) + centerX;
+      const y = points.getY(i) + centerY;
+      const [width,,depth] = crystalProfile(y);
+      const z = depth * (1 - (Math.abs(x) / width) ** 3.6) ** (1 / 3.6);
+      points.setXYZ(i,x,y,z + .0025);
+    }
+    geometry.computeVertexNormals();
+    const material = new T.MeshPhysicalMaterial({
+      map:sealMaps.mask, emissiveMap:sealMaps.mask, emissive:0x9dc7ff,
+      color:0x334861, metalness:.35, roughness:.19, clearcoat:1,
+      normalMap:sealMaps.normal, normalScale:new T.Vector2(3.2,3.2),
+      bumpMap:sealMaps.depth, bumpScale:.014, transparent:true, depthWrite:false,
+      alphaTest:.02, opacity:.22 * strength,
+    });
+    material.onBeforeCompile = shader => {
+      shader.uniforms.uSealShine = sealShine;
+      shader.fragmentShader = 'uniform float uSealShine;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
+        float sealFresnel = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
+        outgoingLight += vec3(.39,.62,1.0) * uSealShine * (.45 + sealFresnel * .55);
+        diffuseColor.a *= min(3.8, 1.0 + 2.0 * uSealShine);
+        #include <opaque_fragment>
+      `);
+    };
+    const seal = new T.Mesh(geometry,material);
+    seal.renderOrder = 5;
+    bottle.add(seal);
+    return seal;
+  }
+  const shoulderSeal = addSeal(.27,0,.733,1);
+  const heelSeal = addSeal(.145,.295,-1.32,.48);
 
   const key = new T.DirectionalLight(0xe2ebff, 1.1);
   const rim = new T.DirectionalLight(0x9ec0eb, .8);
@@ -917,6 +1074,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     }
     placeTerrain(Math.min(seconds, 1 / 30));
     storm?.update(seconds, stormEnabled, reduced.matches || (orbit && document.body.classList.contains('motion-paused')));
+    shoulderSeal.visible = heelSeal.visible = frontVisible;
+    bottle.updateMatrixWorld();
+    sealNormal.set(0,0,1).transformDirection(bottle.matrixWorld);
+    sealPoint.set(0,.733,.36).applyMatrix4(bottle.matrixWorld);
+    sealLight.copy(key.position).sub(sealPoint).normalize();
+    const flash = storm?.material.uniforms.uFlash.value ?? 0;
+    const sweep = Math.max(0,sealNormal.dot(sealLight)) ** 6 + flash * .85;
+    sealShine.value = T.MathUtils.lerp(sealShine.value,.05 + 1.4 * Math.min(1,sweep),weight);
     moveLiquid(Math.min(elapsed, 6), now, reduced.matches);
     render();
     frame = requestAnimationFrame(update);
@@ -1010,6 +1175,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     texture.dispose();
     bump.dispose();
     normal.dispose();
+    for (const map of [...Object.values(capMaps), ...Object.values(sealMaps)]) map.dispose();
     for (const {mesh} of rocks) {
       mesh.geometry.dispose();
       mesh.material.dispose();
