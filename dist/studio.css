@@ -1123,20 +1123,51 @@ section[id],footer[id]{scroll-margin-top:18px}
 
 .work-map-title{position:relative}
 .collection-cta{display:inline-flex;align-items:baseline;justify-content:flex-end;gap:.34em}
+.collection-cta-title{position:relative}
+.collection-cta-glow{display:none}
 .collection-cta-arrow{display:inline-block}
+@property --cta-sweep {
+ syntax:"<number>";inherits:true;initial-value:1.25
+}
 .collection-meridian .collection-cta{--sweep-base:#e5c992;--sweep-light:#fff1c2}
 .collection-fragrance .collection-cta{--sweep-base:#dce4ee;--sweep-light:#b5dbff;--map-delay:1s}
 @media(max-width:580px){.collection-cta{justify-content:flex-start}}
 @media(prefers-reduced-motion:no-preference){
- :is(.work-map-title,.collection-cta-title){
+ .work-map-title{
   color:transparent;-webkit-text-fill-color:transparent;
   background:linear-gradient(100deg,var(--sweep-base,var(--gold)) 40%,var(--sweep-light,#fff3cf) 50%,var(--sweep-base,var(--gold)) 60%) 100% 0/260% 100%;
   background-clip:text;animation:work-title-glow 7.2s var(--map-delay,0s) infinite;
  }
- :is(.work-map-arrow,.collection-cta-arrow){animation:work-arrow-pass 7.2s var(--map-delay,0s) infinite}
+ .work-map-arrow{animation:work-arrow-pass 7.2s var(--map-delay,0s) infinite}
+ .collection-cta[style*="--map-title-width"]{
+  animation:collection-cta-sweep 7.2s linear var(--map-delay,0s) infinite;
+ }
+ .collection-cta[style*="--map-title-width"] .collection-cta-glow{
+  display:block;position:absolute;inset:0;color:var(--sweep-light);
+  -webkit-text-fill-color:var(--sweep-light);text-shadow:0 0 .4em var(--sweep-light);
+  mask-image:linear-gradient(90deg,transparent calc(var(--cta-sweep) * 100% - 15%),
+   #000 calc(var(--cta-sweep) * 100%),transparent calc(var(--cta-sweep) * 100% + 15%));
+  pointer-events:none;
+ }
+ .collection-cta[style*="--map-title-width"] .collection-cta-arrow{
+  translate:calc(min(0, var(--cta-sweep) - 1) * (var(--map-title-width) + .34em));
+  animation:collection-cta-arrow 7.2s linear var(--map-delay,0s) infinite;
+ }
+ @keyframes collection-cta-sweep{
+  0%,7%,100%{--cta-sweep:1.25}
+  8%{--cta-sweep:-.15}
+  43%{--cta-sweep:1}
+  51%{--cta-sweep:1.25}
+ }
+ @keyframes collection-cta-arrow{
+  0%,7%,100%{rotate:0deg;opacity:1}
+  7.5%,8%{rotate:45deg;opacity:0}
+  12%,43%{rotate:45deg;opacity:1;filter:drop-shadow(0 0 6px var(--sweep-light))}
+  51%{rotate:0deg;opacity:1;filter:none}
+ }
  .work-index-grid section:nth-child(2){--map-delay:1s}
  .work-index-grid section:nth-child(3){--map-delay:2s}
- .motion-paused :is(.work-map-title,.work-map-arrow,.collection-cta-title,.collection-cta-arrow){animation-play-state:paused}
+ .motion-paused :is(.work-map-title,.work-map-arrow,.collection-cta,.collection-cta-arrow){animation-play-state:paused}
  @keyframes work-title-glow{0%,8%{background-position-x:100%}43%,100%{background-position-x:0%}}
  @keyframes work-arrow-pass{
   0%,100%{translate:0;rotate:0deg;opacity:.82}
