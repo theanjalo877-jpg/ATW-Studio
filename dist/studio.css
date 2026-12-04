@@ -1094,3 +1094,11 @@ section[id],footer[id]{scroll-margin-top:18px}
 @media(prefers-reduced-motion:no-preference){
  .work-index-grid h3 a:is(:hover,:focus-visible) span{transform:translate(.12em,-.12em)}
 }
+
+.featured-experiences{max-width:54rem;margin:clamp(2.5rem,6vw,5rem) auto 0}
+.featured-experience-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.35rem 2rem}
+.work-index .featured-experience-links a{display:grid;gap:.35rem;text-decoration:none}
+.featured-experience-links strong{font:500 clamp(1.55rem,3vw,2.15rem)/1.15 StudioSerif,Georgia,serif}
+.featured-experience-links a > span:not(.featured-invite){color:#c4c6bc;font-size:.92rem}
+.featured-invite,.collection-cta{text-decoration:underline;text-underline-offset:.25em}
+@media(max-width:580px){.featured-experience-links{grid-template-columns:1fr}}
