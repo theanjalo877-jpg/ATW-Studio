@@ -1138,10 +1138,11 @@ section[id],footer[id]{scroll-margin-top:18px}
  .motion-paused :is(.work-map-title,.work-map-arrow){animation-play-state:paused}
  @keyframes work-title-glow{0%,8%{background-position-x:100%}43%,100%{background-position-x:0%}}
  @keyframes work-arrow-pass{
-  0%,100%{translate:0;opacity:.82}
-  7%{translate:0;opacity:0}
-  8%{translate:calc(-1 * var(--map-title-width,8rem));opacity:0}
-  13%{opacity:1;filter:drop-shadow(0 0 6px #ffe2a4)}
-  43%{translate:0;opacity:1;filter:none}
+  0%,100%{translate:0;rotate:0deg;opacity:.82}
+  7%{translate:0;rotate:0deg;opacity:0}
+  8%{translate:calc(-1 * var(--map-title-width,8rem));rotate:45deg;opacity:0}
+  11%{opacity:1;filter:drop-shadow(0 0 6px #ffe2a4)}
+  43%{translate:0;rotate:45deg;opacity:1;filter:none}
+  51%{translate:0;rotate:0deg;opacity:.82}
  }
 }
