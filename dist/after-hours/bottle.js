@@ -280,7 +280,7 @@ function engravingNormalMap(T, relief) {
       const bl = source[i + stride - 4], bc = source[i + stride], br = source[i + stride + 4];
       const dx = (tr + 2 * mr + br - tl - 2 * ml - bl) / 180;
       const dy = (tl + 2 * tc + tr - bl - 2 * bc - br) / 180;
-      const length = Math.hypot(dx, dy, 1);
+      const length = dx || dy ? Math.sqrt(dx * dx + dy * dy + 1) : 1;
       out[i] = 127.5 - dx / length * 127.5;
       out[i + 1] = 127.5 - dy / length * 127.5;
       out[i + 2] = 127.5 + 127.5 / length;
@@ -291,8 +291,7 @@ function engravingNormalMap(T, relief) {
   return new T.CanvasTexture(canvas);
 }
 
-function capEngraving(T) {
-  const size = 2048;
+function capEngraving(T, size) {
   const height = document.createElement('canvas');
   height.width = height.height = size;
   const ctx = height.getContext('2d');
@@ -346,11 +345,11 @@ function capEngraving(T) {
   return {depth,normal,rough};
 }
 
-function crystalSeal(T) {
-  const size = 1024;
+function crystalSeal(T, size) {
   const crest = document.createElement('canvas');
   crest.width = crest.height = size;
   const ctx = crest.getContext('2d');
+  ctx.scale(size / 1024, size / 1024);
   ctx.translate(512,512);
   ctx.strokeStyle = ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
@@ -664,7 +663,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     cutPoints.setZ(i,z * polygon);
   }
   cut.computeVertexNormals();
-  const capMaps = capEngraving(T);
+  const capMaps = capEngraving(T, orbit ? 512 : 2048);
   const stopper = new T.MeshPhysicalMaterial({
     color:0x111317, metalness:.94, roughness:.24, clearcoat:.85,
     clearcoatRoughness:.12, envMapIntensity:2.2,
@@ -709,8 +708,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   bottle.add(dipTube);
 
   const label = document.createElement('canvas');
-  label.width = label.height = 2048;
+  const labelSize = orbit ? 512 : 1024;
+  label.width = label.height = labelSize;
   const ink = label.getContext('2d');
+  ink.scale(labelSize / 2048, labelSize / 2048);
   ink.fillStyle = '#fff';
   ink.textAlign = 'center';
   function lettering(text, baseline, size, font, tracking) {
@@ -726,10 +727,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   lettering('100 ML · 3.4 FL. OZ.', 1770, 77, 'sans-serif', 15);
   const texture = new T.CanvasTexture(label);
   const relief = document.createElement('canvas');
-  relief.width = relief.height = 2048;
+  relief.width = relief.height = labelSize;
   const emboss = relief.getContext('2d');
   emboss.fillStyle = '#ccc';
-  emboss.fillRect(0, 0, 2048, 2048);
+  emboss.fillRect(0, 0, labelSize, labelSize);
   emboss.filter = 'blur(2px)';
   emboss.drawImage(label, 0, 0);
   const bump = new T.CanvasTexture(relief);
@@ -765,7 +766,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   face.renderOrder = 4;
   bottle.add(face);
 
-  const sealMaps = crystalSeal(T);
+  const sealMaps = crystalSeal(T, orbit ? 256 : 1024);
   const sealShine = {value:.05};
   const sealNormal = new T.Vector3();
   const sealPoint = new T.Vector3();
@@ -819,7 +820,6 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   ].map(colors => colors.map(hex => new T.Color(hex)));
   const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
-  const pointerTarget = story ? window : interaction;
   const explode = mount.closest('.fragrance-page')?.querySelector('[data-explode]');
   const presets = mount.closest('.fragrance-page')?.querySelector('[data-motion-preset]');
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
@@ -853,8 +853,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const options = {signal: events.signal};
   let hoverX = 0, hoverY = 0, spin = 0, velocity = 0, dragX = 0;
   let pointerId = null, lastDrag = 0, dragVelocity = 0, dragged = false;
-  let frame = 0, previous = 0, visible = false, orbitAngle = 0, lift = 0;
-  let hovering = orbit && matchMedia('(hover:hover)').matches && interaction.matches(':hover'), manualAssembly = null, manualArrived = false;
+  let frame = 0, previous = 0, visible = false, orbitAngle = 0;
+  let manualAssembly = null, manualArrived = false;
   let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
   let mobile = false;
   const chapterZoom = [1, 1.42, 1.95, 2.15, 1.22, 1.22];
@@ -987,7 +987,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     aspect = width / height;
     mobile = width <= 768;
     if (storm) storm.material.uniforms.uIsMobile.value = Number(compact.matches);
-    const dpr = Math.min(window.devicePixelRatio || 1, compact.matches ? 1.65 : 2.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, orbit ? 1.25 : compact.matches ? 1.65 : 2.5);
     if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
     bottle.position.x = story && !mobile ? 1.55 : 0;
     project();
@@ -997,7 +997,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   function update(now) {
     if (!visible) return;
-    const seconds = previous ? Math.min(1, (now - previous) / 1000) : 1 / 60;
+    const seconds = previous ? Math.min(.05, (now - previous) / 1000) : 1 / 60;
     const elapsed = T.MathUtils.clamp(seconds * 60, .05, 15);
     previous = now;
     const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .06;
@@ -1009,7 +1009,6 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     }
     if (orbit && !reduced.matches) orbitAngle += elapsed * .52 / 60;
     if (story && pointerId === null && !reduced.matches) orbitAngle = Math.sin(now * .00028) * .14;
-    lift = T.MathUtils.lerp(lift, orbit && hovering && !reduced.matches ? 1 : 0, weight);
     let reveal = 0, closing = 0, depth = 0;
     if (chapters.length) {
       const position = Math.max(0, -chapters[0].getBoundingClientRect().top);
@@ -1044,7 +1043,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const frontVisible = Math.cos(bottle.rotation.y) > .11;
     face.visible = frontVisible;
     wordmark.visible = frontVisible;
-    bottle.position.y = reduced.matches ? 0 : Math.sin(now * .0008) * .03 + lift * .045;
+    bottle.position.y = reduced.matches ? 0 : Math.sin(now * .0008) * .03;
 
     if (story) {
       const target = manualAssembly === null ? reveal * (1 - closing) : Number(manualAssembly);
@@ -1069,12 +1068,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       collar.position.y = .14 * expansion;
       atomizer.position.y = .40 * expansion;
 
-    } else if (orbit && Math.abs(camera.zoom - (1 + .025 * lift)) > .0001) {
-      camera.zoom = 1 + .025 * lift;
-      project();
     }
     placeTerrain(Math.min(seconds, 1 / 30));
-    storm?.update(seconds, stormEnabled, reduced.matches || (orbit && document.body.classList.contains('motion-paused')));
+    storm?.update(seconds, stormEnabled && !orbit, reduced.matches || (orbit && document.body.classList.contains('motion-paused')));
     shoulderSeal.visible = heelSeal.visible = frontVisible;
     bottle.updateMatrixWorld();
     sealNormal.set(0,0,1).transformDirection(bottle.matrixWorld);
@@ -1118,31 +1114,26 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     chapters[3].scrollIntoView({behavior: reduced.matches ? 'instant' : 'smooth', block: 'start'});
   }, options);
 
-  pointerTarget.addEventListener('pointermove', event => {
-    if (pointerId === event.pointerId) {
-      const delta = event.clientX - dragX;
-      const angle = delta * .012;
-      if (delta) {
-        spin += angle;
-        dragVelocity = T.MathUtils.clamp(angle * 16 / Math.max(8, event.timeStamp - lastDrag), -.18, .18);
-        dragX = event.clientX;
-        lastDrag = event.timeStamp;
-        dragged = true;
-      }
-    } else if (!reduced.matches && event.pointerType !== 'touch') {
-      const rect = story ? {left:0,top:0,width:window.innerWidth,height:window.innerHeight} : interaction.getBoundingClientRect();
-      hoverX = T.MathUtils.clamp(2 * (event.clientX - rect.left) / rect.width - 1, -1, 1);
-      hoverY = T.MathUtils.clamp(2 * (event.clientY - rect.top) / rect.height - 1, -1, 1);
-    }
-  }, options);
-  interaction.addEventListener('pointerenter', event => {
-    hovering = event.pointerType !== 'touch';
-  }, options);
-  (story ? document.documentElement : interaction).addEventListener('pointerleave', () => {
-    hovering = false;
-    hoverX = hoverY = 0;
-  }, options);
   if (story) {
+    window.addEventListener('pointermove', event => {
+      if (pointerId === event.pointerId) {
+        const delta = event.clientX - dragX;
+        const angle = delta * .012;
+        if (delta) {
+          spin += angle;
+          dragVelocity = T.MathUtils.clamp(angle * 16 / Math.max(8, event.timeStamp - lastDrag), -.18, .18);
+          dragX = event.clientX;
+          lastDrag = event.timeStamp;
+          dragged = true;
+        }
+      } else if (!reduced.matches && event.pointerType !== 'touch') {
+        hoverX = T.MathUtils.clamp(2 * event.clientX / window.innerWidth - 1, -1, 1);
+        hoverY = T.MathUtils.clamp(2 * event.clientY / window.innerHeight - 1, -1, 1);
+      }
+    }, options);
+    document.documentElement.addEventListener('pointerleave', () => {
+      hoverX = hoverY = 0;
+    }, options);
     window.addEventListener('pointerdown', event => {
       if (event.button !== 0 || pointerId !== null || event.target.closest?.('a,button,input,select,label,summary')) return;
       pointerId = event.pointerId;

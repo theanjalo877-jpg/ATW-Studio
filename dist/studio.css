@@ -1146,3 +1146,10 @@ section[id],footer[id]{scroll-margin-top:18px}
   51%{translate:0;rotate:0deg;opacity:.82}
  }
 }
+
+.collection-meridian .collection-glimpse{grid-template-columns:minmax(0,1fr) 146px auto}
+.collection-meridian .collection-placeholder img{width:146px;height:112px}
+@media(max-width:580px){
+ .collection-meridian .collection-glimpse{grid-template-columns:minmax(0,1fr) 88px}
+ .collection-meridian .collection-placeholder img{width:88px;height:86px}
+}

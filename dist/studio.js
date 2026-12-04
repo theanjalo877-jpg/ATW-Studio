@@ -474,7 +474,7 @@ if (!reduced.matches && document.querySelector('.fab-copy')) {
       } catch {
         // The poster remains visible when the runtime or WebGL is unavailable.
       }
-    });
+    }, {rootMargin: '420px 0px'});
     fragranceLoader.observe(fragrance);
   }
 }
