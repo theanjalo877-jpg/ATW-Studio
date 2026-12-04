@@ -8,6 +8,7 @@ function createLuxuryStorm(T, rimLight, preview, lightTarget = document.document
     uSpeed: {value: .34},
     uPreview: {value: Number(preview)},
     uFlash: {value: 0},
+    uStrikePos3D: {value: new T.Vector3()},
     uStrikePos: {value: new T.Vector2(.65, .72)},
     uBolt: {value: 0},
     uSeed: {value: 0},
@@ -125,17 +126,20 @@ function createLuxuryStorm(T, rimLight, preview, lightTarget = document.document
     lightning = Math.max(.32,strength);
   }
 
+  let strikeId = 0, strikeSide = 1;
   function triggerStrike(hover = false) {
     if (age >= 0 || (hover && cooldown > 0)) return;
     cooldown = 2.5;
-    uniforms.uBolt.value = hover || Math.random() < .38 ? 1 : 0;
+    strikeId++;
+    strikeSide *= -1;
+    uniforms.uBolt.value = preview ? 0 : 1;
     uniforms.uSeed.value = Math.random() * 91;
     age = 0;
     nextStrike = 8 + Math.random() * 8;
     uniforms.uStrikePos.value.set((preview ? .32 : .46) + Math.random() * .34, .57 + Math.random() * .18);
   }
 
-  let lastFlash;
+  let lastFlash, flashEnvelope = 0;
   function publishFlash(envelope) {
     const value = T.MathUtils.clamp(envelope,0,1).toFixed(3);
     if (value === lastFlash && envelope === 0) return;
@@ -146,6 +150,7 @@ function createLuxuryStorm(T, rimLight, preview, lightTarget = document.document
 
   function clearFlash() {
     uniforms.uFlash.value = 0;
+    flashEnvelope = 0;
     rimLight.intensity = .8;
     publishFlash(0);
   }
@@ -165,16 +170,19 @@ function createLuxuryStorm(T, rimLight, preview, lightTarget = document.document
         const leader = Math.max(0, 1 - Math.abs(age - .052) / .052);
         const returnStroke = Math.max(0, 1 - Math.abs(age - .172) / .052);
         const afterglow = age > .172 ? .16 * Math.exp(-(age - .172) * 13) : 0;
-        flash = leader * .68 + returnStroke * .49 + afterglow;
+        flash = preview ? Math.sin(Math.PI * Math.min(1, age / .42)) ** 2 * .72 :
+          leader * .68 + returnStroke * .49 + afterglow;
         if (age >= .64) age = -1;
       }
     } else {
       age = -1;
     }
-    flash *= lightning;
-    uniforms.uFlash.value = flash;
-    rimLight.intensity = .8 + flash * 4.4;
-    publishFlash(flash);
+    flash *= lightning * (preview ? .38 : 1);
+    uniforms.uFlash.value = preview ? 0 : flash;
+    flashEnvelope = flash;
+    rimLight.intensity = .8 + flash * (preview ? .48 : 1.2);
+    if (!preview) publishFlash(flash * .30);
   }
-  return {scene, geometry, material, update, triggerStrike, setMood, clearFlash};
+  return {scene, geometry, material, update, triggerStrike, setMood, clearFlash,
+    get flash() { return flashEnvelope; }, get strikeId() { return strikeId; }, get strikeSide() { return strikeSide; }};
 }

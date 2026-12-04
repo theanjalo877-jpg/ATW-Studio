@@ -84,7 +84,7 @@ function crystalProfile(y) {
   return [.50 - .075 * (1 - foot) - .258 * roll, y, .36 - .063 * (1 - foot) - .118 * roll];
 }
 
-function basaltLandscape(T) {
+function basaltLandscape(T, preview) {
   function hash(x, y, z) {
     const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
     return n - Math.floor(n);
@@ -128,10 +128,10 @@ function basaltLandscape(T) {
   bump.generateMipmaps = true;
   bump.needsUpdate = true;
 
-  function sculpt(seed, foreground, distant) {
+  function sculpt(seed, foreground, distant, cliff = false) {
     // Five ridged octaves use a denser mesh than the engine's linear detail scale.
     const detail = 5;
-    const geometry = new T.DodecahedronGeometry(1, detail * (foreground || distant ? 2 : 4));
+    const geometry = new T.DodecahedronGeometry(1, detail * (preview ? 1 : foreground || distant ? 2 : 4));
     const points = geometry.attributes.position;
     const normals = geometry.attributes.normal;
     const colors = new Float32Array(points.count * 3);
@@ -141,7 +141,8 @@ function basaltLandscape(T) {
     function surface(p, target) {
       const {x,y,z} = p;
       const folds = ridges(x * 2.2 + seed,y * 2.7,z * 2.3);
-      const radius = .8 + folds * .72 + noise(x*3+seed,y*3,z*3)*.36;
+      const spurs = cliff ? .20 * Math.sin(x * 10 + y * 2) ** 4 : 0;
+      const radius = .8 + folds * .72 + noise(x*3+seed,y*3,z*3)*.36 + spurs;
       const shelf = 1 - .15 * Math.max(0,y);
       const rise = y * radius;
       const strata = Math.sin(rise * 13 + x * 2 + z * 1.5);
@@ -171,7 +172,7 @@ function basaltLandscape(T) {
     geometry.setAttribute('color',new T.BufferAttribute(colors,3));
     const material = new T.MeshStandardMaterial({
       vertexColors:true, color:0x090b0e, bumpMap:bump, bumpScale:.06,
-      roughness:.34, metalness:.18, envMapIntensity:2.2, side:T.FrontSide,
+      roughness:.45, metalness:.12, envMapIntensity:.48, side:T.FrontSide, transparent:false,
     });
     material.onBeforeCompile = shader => {
       shader.vertexShader = 'varying vec3 basaltPoint; varying float basaltRise;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
@@ -184,20 +185,23 @@ function basaltLandscape(T) {
         vec3 p = basaltPoint;
         float crevice = abs(sin(17.0*p.y + 6.0*sin(8.0*p.x + 7.0*p.z)));
         float wet = smoothstep(.18,.72,basaltRise) * smoothstep(.16,.7,crevice);
-        roughnessFactor = mix(.88,.34,wet);
+        roughnessFactor = mix(.86,.16,wet);
       `);
     };
     return new T.Mesh(geometry,material);
   }
   const layers = [
-    {depth:-2.5, parallax:.055, edge:.82, floor:.68, height:.42, width:.29},
     {depth:.4, parallax:.14, edge:.54, floor:.98, height:.44, width:.24},
     {depth:2.2, parallax:.29, edge:.96, floor:1.15, height:.59, width:.31},
   ];
   const rocks = layers.flatMap((layer,index) => [-1,1].map(side => ({
-    ...layer, side, mesh:sculpt(index*18 + (side < 0 ? 12 : 45),index===2,index===0),
+    ...layer, side, mesh:sculpt(index*18 + (side < 0 ? 12 : 45),index===1,false),
   })));
-  return {rocks,bump};
+  const cliff = sculpt(43,false,true,true);
+  cliff.position.set(preview ? .95 : 2.6, -.25, -3);
+  cliff.scale.set(preview ? 3.3 : 2.9, 2.55, .84);
+  cliff.castShadow = cliff.receiveShadow = true;
+  return {rocks,bump,cliff};
 }
 
 function meniscusGeometry(T, width, depth, height) {
@@ -289,60 +293,6 @@ function engravingNormalMap(T, relief) {
   }
   context.putImageData(image, 0, 0);
   return new T.CanvasTexture(canvas);
-}
-
-function capEngraving(T, size) {
-  const height = document.createElement('canvas');
-  height.width = height.height = size;
-  const ctx = height.getContext('2d');
-  ctx.scale(size, size);
-  ctx.fillStyle = '#eee';
-  ctx.fillRect(0, 0, 1, 1);
-  ctx.strokeStyle = '#999';
-  ctx.lineWidth = .0015;
-  for (let i = 0; i <= 72; i++) {
-    const x = i / 72;
-    ctx.beginPath();
-    ctx.moveTo(x,.39);
-    ctx.lineTo(x,.605);
-    ctx.stroke();
-  }
-  // The top eighth of the lathe atlas maps angle and radius onto the crown.
-  const crest = document.createElement('canvas');
-  crest.width = crest.height = 256;
-  const ink = crest.getContext('2d');
-  ink.font = '64px Georgia';
-  ink.textAlign = 'center';
-  ink.textBaseline = 'middle';
-  ink.fillText('ATW',128,128);
-  ink.beginPath();
-  ink.arc(128,128,84,0,Math.PI * 2);
-  ink.lineWidth = 3;
-  ink.stroke();
-  const stencil = ink.getImageData(0,0,256,256).data;
-  const crown = ctx.getImageData(0,0,size,size / 8);
-  for (let x = 0; x < size; x++) {
-    const angle = x * Math.PI * 2 / size;
-    for (let y = 0; y < crown.height; y++) {
-      const radius = y * 117 / crown.height;
-      const u = Math.round(128 + radius * Math.sin(angle));
-      const v = Math.round(128 - radius * Math.cos(angle));
-      const shade = 238 - stencil[(v * 256 + u) * 4 + 3] * .33;
-      const pixel = (y * size + x) * 4;
-      crown.data[pixel] = crown.data[pixel + 1] = crown.data[pixel + 2] = shade;
-    }
-  }
-  ctx.putImageData(crown,0,0);
-  const depth = new T.CanvasTexture(height);
-  const normal = engravingNormalMap(T, height);
-  const roughnessCanvas = document.createElement('canvas');
-  roughnessCanvas.width = roughnessCanvas.height = size;
-  const roughness = roughnessCanvas.getContext('2d');
-  roughness.filter = 'invert(1)';
-  roughness.drawImage(height,0,0);
-  const rough = new T.CanvasTexture(roughnessCanvas);
-  for (const map of [depth,normal,rough]) map.wrapS = T.RepeatWrapping;
-  return {depth,normal,rough};
 }
 
 function crystalSeal(T, size) {
@@ -606,23 +556,24 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     causticTime.value = motionReduced ? 0 : now * .0016;
     const energy = Math.abs(sloshX) + Math.abs(sloshZ) + Math.abs(velocityX) + Math.abs(velocityZ);
     causticEnergy.value = motionReduced ? 0 : .14 + Math.min(.75, energy * 5.5);
-    const moving = !motionReduced && energy > .001;
+    const strikeRipple = rippleAge < 1.2 ? .006 * Math.sin(Math.PI * Math.min(1,rippleAge / 1.2)) * Math.exp(-2.7 * rippleAge) : 0;
+    const moving = !motionReduced && (energy > .001 || strikeRipple > 0);
     if (!moving && !surfaceMoving) return;
     const rippleAmp = Math.min(.009, energy * .12);
     const rimStart = surface.count - edge.count;
     for (let i = 0; i < surface.count; i++) {
       const offset = i * 3;
       const x = liquidRest[offset], y = liquidRest[offset + 1], z = liquidRest[offset + 2];
-      const ripple = Math.sin(radii[i] * 10 - now * .005) * rippleAmp;
+      const ripple = Math.sin(radii[i] * 10 - now * .005) * rippleAmp + Math.sin(radii[i] * 14 - rippleAge * 13) * strikeRipple;
       const height = y + (moving ? sloshX * x + sloshZ * z + ripple : 0);
       surface.setY(i, height);
-      const slope = radii[i] ? Math.cos(radii[i] * 10 - now * .005) * rippleAmp * 10 / radii[i] : 0;
+      const slope = radii[i] ? (Math.cos(radii[i] * 10 - now * .005) * rippleAmp * 10 + Math.cos(radii[i] * 14 - rippleAge * 13) * strikeRipple * 14) / radii[i] : 0;
       tiltNormal(waterNormal, waterRestNormal, i, moving ? sloshX + slope * x : 0, moving ? sloshZ + slope * z : 0);
       if (i >= rimStart) edge.setY(i - rimStart, height);
     }
     for (const [i, weight, radius] of wallVertices) {
       const offset = i * 3;
-      const ripple = Math.sin(radius * 10 - now * .005) * rippleAmp;
+      const ripple = Math.sin(radius * 10 - now * .005) * rippleAmp + Math.sin(radius * 14 - rippleAge * 13) * strikeRipple;
       const displacement = sloshX * wallRest[offset] + sloshZ * wallRest[offset + 2] + ripple;
       sidewall.setY(i, wallRest[offset + 1] + (moving ? weight * displacement : 0));
       tiltNormal(wallNormal, wallRestNormal, i, moving ? sloshX * weight : 0, moving ? sloshZ * weight : 0);
@@ -663,23 +614,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     cutPoints.setZ(i,z * polygon);
   }
   cut.computeVertexNormals();
-  const capMaps = capEngraving(T, orbit ? 512 : 2048);
   const stopper = new T.MeshPhysicalMaterial({
     color:0x111317, metalness:.94, roughness:.24, clearcoat:.85,
     clearcoatRoughness:.12, envMapIntensity:2.2,
-    normalMap:capMaps.normal, normalScale:new T.Vector2(.55,.55),
-    bumpMap:capMaps.depth, bumpScale:.01, roughnessMap:capMaps.rough,
-    displacementMap:capMaps.depth, displacementScale:.0007, displacementBias:-.00065,
   });
-  stopper.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
-      #include <roughnessmap_fragment>
-      roughnessFactor = .24 + .04 * smoothstep(.016,.095,roughnessFactor);
-    `).replace('#include <normal_fragment_maps>', `
-      #include <normal_fragment_maps>
-      normal = perturbNormalArb(-vViewPosition, normal, dHdxy_fwd(), faceDirection);
-    `);
-  };
   cap.add(new T.Mesh(cut,stopper));
   bottle.add(cap);
   const collarProfile = [[0,.88],[.224,.88],[.242,.896],[.245,.925],[.232,.957],[0,.957]];
@@ -829,11 +767,33 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const stormToggle = mount.closest('.fragrance-page')?.querySelector('[data-storm]');
   const storm = story || orbit ? createLuxuryStorm(T, rim, orbit, orbit ? interaction : document.documentElement) : null;
   let stormEnabled = Boolean(storm);
-  const terrain = story || orbit ? basaltLandscape(T) : null;
+  const terrain = story || orbit ? basaltLandscape(T, orbit) : null;
   const rocks = terrain?.rocks ?? [];
-  for (const {mesh} of rocks) scene.add(mesh);
+  for (const {mesh} of rocks) {
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+  }
+  const strikeLight = terrain ? new T.SpotLight(0xa8ccf5, 0, 13, .80, .32, 2) : null;
+  const strikeOrigin = storm?.material.uniforms.uStrikePos3D.value;
+  const ledge = new T.Vector3(orbit ? .92 : 2.65, -1.48,.55);
+  if (strikeLight) {
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    strikeLight.castShadow = true;
+    strikeLight.shadow.bias = -.0005;
+    strikeLight.shadow.normalBias = .018;
+    strikeLight.shadow.mapSize.setScalar(orbit ? 384 : 768);
+    strikeLight.shadow.camera.near = .25;
+    strikeLight.shadow.camera.far = 13;
+    strikeLight.target.position.copy(terrain.cliff.position);
+    scene.add(terrain.cliff, strikeLight, strikeLight.target);
+    const bounce = new T.PointLight(0x9e602d,.10,2.2,2);
+    bounce.position.set(ledge.x,-1.52,-1.55);
+    scene.add(bounce);
+  }
   if (rocks.length) {
-    const stoneLight = new T.DirectionalLight(0x93acd0, .55);
+    const stoneLight = new T.DirectionalLight(0x93acd0, .22);
     stoneLight.position.set(-2, 5, 1);
     scene.add(stoneLight);
   }
@@ -889,67 +849,123 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     camera.updateProjectionMatrix();
   }
   const bounds = new T.Box3();
-  const recoil = {y:0, speed:0, pitch:0, roll:0, pitchSpeed:0, rollSpeed:0};
-  const lastBottlePosition = new T.Vector3();
-  const bottleVelocity = new T.Vector3();
-  let hasBottlePosition = false;
-  let grounded = false;
   const shelfY = bodyBase - .018;
   const stoneFloor = terrain ? new T.Mesh(
     new T.CylinderGeometry(.66, .78, .11, 48),
     new T.MeshStandardMaterial({color:0x090b0e, roughness:.46, metalness:.12})
   ) : null;
-  let dustLife = 0;
-  const dust = terrain ? new T.Points(
+  let dustLife = 0, rippleAge = 2, accumulator = 0, shockDelay = Infinity;
+  let strikeId = -1;
+  let dustTexture;
+  if (story && terrain) {
+    const cloud = document.createElement('canvas');
+    cloud.width = cloud.height = 32;
+    const ink = cloud.getContext('2d');
+    const feather = ink.createRadialGradient(16,16,0,16,16,16);
+    feather.addColorStop(0,'rgba(255,255,255,.8)');
+    feather.addColorStop(.42,'rgba(255,255,255,.28)');
+    feather.addColorStop(1,'rgba(255,255,255,0)');
+    ink.fillStyle = feather;
+    ink.fillRect(0,0,32,32);
+    dustTexture = new T.CanvasTexture(cloud);
+  }
+  const dust = dustTexture ? new T.Points(
     new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(
       Array.from({length:18}, (_, i) => {
         const angle = i * 2.39996;
         return [Math.cos(angle) * .48, (i % 4) * .019, Math.sin(angle) * .48];
       }).flat(), 3)),
-    new T.PointsMaterial({color:0x93a5bc, size:.024, transparent:true, opacity:0, depthWrite:false})
+    new T.PointsMaterial({color:0x93a5bc, size:.13, map:dustTexture, transparent:true, opacity:0, depthWrite:false})
   ) : null;
-  if (stoneFloor) scene.add(stoneFloor, dust);
-
-  function placeTerrain(dt = 0, scrolling = false) {
-    if (!stoneFloor) return;
-    const motionEnabled = !reduced.matches;
-    bottle.rotation.z = -.025 + (motionEnabled ? recoil.roll : 0);
-    if (dt && motionEnabled) bottle.rotation.x += recoil.pitch;
-    if (dt && motionEnabled) bottle.position.y += recoil.y;
-    if (dt && hasBottlePosition) {
-      bottleVelocity.copy(bottle.position).sub(lastBottlePosition).multiplyScalar(1 / dt);
+  if (stoneFloor) scene.add(stoneFloor);
+  if (dust) scene.add(dust);
+  const pebbleMesh = dust ? new T.InstancedMesh(
+    new T.DodecahedronGeometry(1,0),
+    new T.MeshStandardMaterial({color:0x131923, roughness:.38, metalness:.06}),12
+  ) : null;
+  const pebbles = pebbleMesh ? Array.from({length:12}, (_,i) => {
+    const angle = i * 2.39996;
+    const size = .023 + (i % 4) * .006;
+    return {x:Math.cos(angle)*(.12+i*.019), z:Math.sin(angle)*(.12+i*.019),
+      y:size*.64, vx:0, vy:0, vz:0, spin:angle, angular:0, size};
+  }) : [];
+  const pebblePose = new T.Object3D();
+  const shelfRay = new T.Raycaster(new T.Vector3(),new T.Vector3(0,-1,0),0,4);
+  const shelfHits = [];
+  if (pebbleMesh) {
+    pebbleMesh.receiveShadow = true;
+    pebbleMesh.frustumCulled = false;
+    scene.add(pebbleMesh);
+  }
+  function updateShockwave(seconds, reducedMotion, ledgeMesh) {
+    if (!pebbleMesh) return;
+    const step = 1 / 120;
+    accumulator = Math.min(accumulator + seconds,.1);
+    while (accumulator >= step) {
+      accumulator -= step;
+      shockDelay -= step;
+      if (shockDelay <= 0) {
+        shockDelay = Infinity;
+        rippleAge = 0;
+        dustLife = .65;
+        for (const pebble of pebbles) {
+          const dx = ledge.x + pebble.x - strikeOrigin.x;
+          const dz = ledge.z + pebble.z - strikeOrigin.z;
+          const distance = Math.hypot(dx,dz) || 1;
+          pebble.vx += .11 * dx / distance;
+          pebble.vz += .11 * dz / distance;
+          pebble.vy += .29;
+          pebble.angular += 1.7 * Math.sign(dx);
+        }
+      }
+      rippleAge += step;
+      dustLife = Math.max(0,dustLife - step);
+      for (const pebble of pebbles) {
+        pebble.vy -= 4.2 * step;
+        pebble.y += pebble.vy * step;
+        if (pebble.y < pebble.size * .64) {
+          pebble.y = pebble.size * .64;
+          pebble.vy = pebble.vy < -.06 ? -pebble.vy * .25 : 0;
+          const speed = Math.hypot(pebble.vx,pebble.vz);
+          const friction = speed ? Math.max(0,1 - .52 * 4.2 * step / speed) : 0;
+          pebble.vx *= friction;
+          pebble.vz *= friction;
+          pebble.angular *= Math.exp(-8 * step);
+        }
+        pebble.x += pebble.vx * step;
+        pebble.z += pebble.vz * step;
+        pebble.spin += pebble.angular * step;
+      }
     }
-    lastBottlePosition.copy(bottle.position);
-    hasBottlePosition = true;
+    if (ledgeMesh) {
+      bounds.setFromObject(ledgeMesh);
+      ledge.set(ledgeMesh.position.x,bounds.max.y - .035,ledgeMesh.position.z);
+    }
+    pebbles.forEach((pebble,i) => {
+      const x = ledge.x+pebble.x, z = ledge.z+pebble.z;
+      shelfRay.ray.origin.set(x,ledge.y+1,z);
+      shelfHits.length = 0;
+      if (ledgeMesh) shelfRay.intersectObject(ledgeMesh,false,shelfHits);
+      pebblePose.position.set(x,(shelfHits[0]?.point.y ?? ledge.y)+pebble.y,z);
+      pebblePose.rotation.set(.17,pebble.spin,.24);
+      pebblePose.scale.set(pebble.size,pebble.size*.65,pebble.size*.8);
+      pebblePose.updateMatrix();
+      pebbleMesh.setMatrixAt(i,pebblePose.matrix);
+    });
+    pebbleMesh.instanceMatrix.needsUpdate = true;
+    dust.visible = !reducedMotion && dustLife > 0;
+    dust.position.copy(ledge);
+    dust.position.y += (.65 - dustLife) * .19;
+    dust.scale.setScalar(.6 + (.65 - dustLife) * 1.15);
+    dust.material.opacity = dustLife * .24;
+  }
 
+  function placeTerrain() {
+    if (!stoneFloor) return;
     bounds.setFromObject(glass);
     const {x: bottleX, z: bottleZ} = bottle.position;
-    const supportY = bodyBase * bottle.scale.y + shelfY - bodyBase;
-    const gap = bounds.min.y - supportY;
-    if (gap < 0) bottle.position.y -= gap;
-    if (dt && motionEnabled && !orbit) {
-      if (!scrolling && gap <= .004 && !grounded && bottleVelocity.y < -.01) {
-        recoil.speed += Math.min(.32, -bottleVelocity.y * .42);
-        recoil.pitchSpeed += T.MathUtils.clamp(-bottleVelocity.z * .15 + hoverY * .16, -.22, .22);
-        recoil.rollSpeed += T.MathUtils.clamp(bottleVelocity.x * .15 + hoverX * .16, -.22, .22);
-        const nearest = rocks.reduce((a,b) =>
-          a.mesh.position.distanceToSquared(bottle.position) < b.mesh.position.distanceToSquared(bottle.position) ? a : b);
-        nearest.kickSpeed = (nearest.kickSpeed ?? 0) + .15;
-        dustLife = 1;
-      }
-      for (const [position, speed] of [['y','speed'],['pitch','pitchSpeed'],['roll','rollSpeed']]) {
-        recoil[speed] = (recoil[speed] - recoil[position] * 44 * dt) * Math.exp(-9 * dt);
-        recoil[position] += recoil[speed] * dt;
-      }
-    }
-    grounded = gap <= .004;
+    const supportY = Math.min(bounds.min.y - .018, bodyBase * bottle.scale.y + shelfY - bodyBase);
     stoneFloor.position.set(bottleX, supportY - .055, bottleZ);
-    dustLife = motionEnabled ? Math.max(0, dustLife - dt * 2.6) : 0;
-    dust.visible = dustLife > 0;
-    dust.position.set(bottleX, supportY + (1 - dustLife) * .17, bottleZ);
-    dust.scale.setScalar(1 + (1 - dustLife) * .8);
-    dust.material.opacity = .24 * dustLife;
-    bounds.setFromObject(glass);
     const bottomY = bounds.min.y;
     const bottleRadius = Math.hypot(
       Math.max(bottleX - bounds.min.x, bounds.max.x - bottleX),
@@ -974,16 +990,13 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       );
       const dx = mesh.position.x - bottleX, dz = mesh.position.z - bottleZ;
       const distance = Math.hypot(dx, dz);
-      if (dt && motionEnabled) {
-        layer.kickSpeed = ((layer.kickSpeed ?? 0) - (layer.kick ?? 0) * 38 * dt) * Math.exp(-8 * dt);
-        layer.kick = (layer.kick ?? 0) + layer.kickSpeed * dt;
-      }
-      const separation = Math.max(0, bottleRadius + rockRadius + .32 - distance) + Math.max(0, layer.kick ?? 0);
+      const separation = Math.max(0, bottleRadius + rockRadius + .32 - distance);
       mesh.position.x += distance ? dx / distance * separation : side * separation;
       if (distance) mesh.position.z += dz / distance * separation;
       mesh.position.y -= Math.max(0, bounds.max.y - bottomY - .04);
     }
   }
+  let terrainPlaced = false;
   let renderWidth = 0, renderHeight = 0, editorialDepth = 0, scrollLift = 0;
   let chapterOffsets = [], firstChapterY = 0, editorialY = 0;
   function measureStory() {
@@ -1010,8 +1023,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     project();
     renderer.setSize(width, height, false);
     placeTerrain();
+    terrainPlaced = true;
     render();
   }
+  const projectedStrike = new T.Vector3();
   function update(now) {
     if (!visible) return;
     const seconds = previous ? Math.min(.05, (now - previous) / 1000) : 1 / 60;
@@ -1098,14 +1113,37 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       atomizer.position.y = .40 * expansion;
 
     }
-    placeTerrain(Math.min(seconds, 1 / 30), scrolling);
-    storm?.update(seconds, stormEnabled && !orbit, reduced.matches || (orbit && document.body.classList.contains('motion-paused')), !scrolling);
+    if (!orbit || !terrainPlaced) {
+      placeTerrain();
+      terrainPlaced = true;
+    }
+    if (storm && strikeLight) {
+      const paused = reduced.matches || (orbit && document.body.classList.contains('motion-paused'));
+      storm.update(seconds, stormEnabled, paused, !scrolling);
+      if (storm.strikeId !== strikeId) {
+        strikeId = storm.strikeId;
+        if (strikeId > 0) {
+          strikeOrigin.copy(terrain.cliff.position).add(projectedStrike.set(storm.strikeSide * .95,2.25,1.25));
+          strikeLight.position.copy(strikeOrigin);
+          renderer.shadowMap.needsUpdate = true;
+          if (pebbleMesh && !paused) shockDelay = ledge.distanceTo(strikeOrigin) / 12;
+        }
+      }
+      const flash = storm.flash;
+      strikeLight.intensity = flash * (orbit ? 11 : 34);
+      if (strikeId > 0) {
+        camera.updateMatrixWorld();
+        projectedStrike.copy(strikeOrigin).project(camera);
+        storm.material.uniforms.uStrikePos.value.set(projectedStrike.x*.5+.5,projectedStrike.y*.5+.5);
+      }
+      updateShockwave(seconds,paused,rocks.find(layer => layer.depth === .4 && layer.side === 1)?.mesh);
+    }
     shoulderSeal.visible = heelSeal.visible = frontVisible;
     bottle.updateMatrixWorld();
     sealNormal.set(0,0,1).transformDirection(bottle.matrixWorld);
     sealPoint.set(0,.733,.36).applyMatrix4(bottle.matrixWorld);
     sealLight.copy(key.position).sub(sealPoint).normalize();
-    const flash = storm?.material.uniforms.uFlash.value ?? 0;
+    const flash = storm?.flash ?? 0;
     const sweep = Math.max(0,sealNormal.dot(sealLight)) ** 6 + flash * .85;
     sealShine.value = T.MathUtils.lerp(sealShine.value,.05 + 1.4 * Math.min(1,sweep),weight);
     moveLiquid(Math.min(elapsed, 6), now, reduced.matches);
@@ -1200,16 +1238,22 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     texture.dispose();
     bump.dispose();
     normal.dispose();
-    for (const map of [...Object.values(capMaps), ...Object.values(sealMaps)]) map.dispose();
+    for (const map of Object.values(sealMaps)) map.dispose();
     for (const {mesh} of rocks) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }
     terrain?.bump.dispose();
+    terrain?.cliff.geometry.dispose();
+    terrain?.cliff.material.dispose();
+    strikeLight?.shadow.dispose();
+    pebbleMesh?.geometry.dispose();
+    pebbleMesh?.material.dispose();
     stoneFloor?.geometry.dispose();
     stoneFloor?.material.dispose();
     dust?.geometry.dispose();
     dust?.material.dispose();
+    dustTexture?.dispose();
     storm?.clearFlash();
     storm?.geometry.dispose();
     storm?.material.dispose();
