@@ -793,3 +793,16 @@ if (heroSkills && 'IntersectionObserver' in window) {
     else if (!entry.isIntersecting) heroSkills.classList.remove('is-visible');
   }, {threshold:[0,.45]}).observe(heroSkills);
 }
+
+if ('ResizeObserver' in window) {
+  const mapTitles = document.querySelectorAll('.work-map-title');
+  if (mapTitles.length) {
+    const measureMapTitles = new ResizeObserver(entries => {
+      for (const {target, contentRect} of entries) {
+        const link = target.closest('a');
+        link.style.setProperty('--map-title-width', `${contentRect.width}px`);
+      }
+    });
+    mapTitles.forEach(title => measureMapTitles.observe(title));
+  }
+}

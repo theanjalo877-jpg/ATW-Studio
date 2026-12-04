@@ -143,7 +143,7 @@ function basaltLandscape(T) {
       const folds = ridges(x * 2.2 + seed,y * 2.7,z * 2.3);
       const radius = .8 + folds * .72 + noise(x*3+seed,y*3,z*3)*.36;
       const shelf = 1 - .15 * Math.max(0,y);
-      return target.set(x * radius * shelf + y * .16, y * radius, z * radius);
+      return target.set(x * radius * shelf + y * .16, y * radius * (.86 + .22 * folds), z * radius);
     }
     const point = new T.Vector3(), tangent = new T.Vector3(), bitangent = new T.Vector3();
     const samples = [new T.Vector3(),new T.Vector3(),new T.Vector3(),new T.Vector3()];
@@ -181,7 +181,7 @@ function basaltLandscape(T) {
         vec3 p = basaltPoint;
         float crevice = abs(sin(17.0*p.y + 6.0*sin(8.0*p.x + 7.0*p.z)));
         float wet = smoothstep(.18,.72,basaltRise) * smoothstep(.16,.7,crevice);
-        roughnessFactor = mix(.85,.28,wet);
+        roughnessFactor = mix(.91,.40,wet);
       `);
       if (foreground) {
         shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
@@ -193,9 +193,9 @@ function basaltLandscape(T) {
     return new T.Mesh(geometry,material);
   }
   const layers = [
-    {depth:-2.5, parallax:.055, edge:.79, floor:.76, height:.38, width:.41},
-    {depth:.4, parallax:.14, edge:.54, floor:.98, height:.41, width:.34},
-    {depth:2.2, parallax:.29, edge:.93, floor:1.20, height:.45, width:.43},
+    {depth:-2.5, parallax:.055, edge:.82, floor:.68, height:.42, width:.29},
+    {depth:.4, parallax:.14, edge:.54, floor:.98, height:.44, width:.24},
+    {depth:2.2, parallax:.29, edge:.96, floor:1.15, height:.59, width:.31},
   ];
   const rocks = layers.flatMap((layer,index) => [-1,1].map(side => ({
     ...layer, side, mesh:sculpt(index*18 + (side < 0 ? 12 : 45),index===2,index===0),
@@ -737,12 +737,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     for (const layer of rocks) {
       const {mesh,side,depth,edge,floor,height,width,parallax} = layer;
       const motion = reduced.matches ? 0 : parallax;
-      const dock = story ? Math.min(span * .48,1.65) : Math.min(span * .46,1.24);
+      const dock = story ? Math.max(span * .43,1.45) : Math.max(span * .33,.95);
       const baseline = depth === .4 ? Math.min(rise*.89, 1.66) : rise*floor;
       mesh.position.set(camera.position.x + side * (depth === .4 ? dock : span*edge) - hoverX*motion,
-        centerY - baseline - hoverY*motion*.21 - currentProgress*motion*.15,depth);
-      mesh.scale.set(Math.min(span*width,2.25), Math.min(rise*height,depth === .4 ? .39 : .94), depth === .4 ? .5 : .72);
-      mesh.rotation.set(.18 + hoverY*motion*.11,side * .36,side * .13);
+        centerY - baseline + (side === 1 ? .16 : 0) - hoverY*motion*.21 - currentProgress*motion*.15,depth);
+      mesh.scale.set(Math.min(span*width,2.25), Math.min(rise*height,depth === .4 ? .62 : 1.1), depth === .4 ? .5 : .72);
+      mesh.rotation.set(.18 + hoverY*motion*.11,side * .46,side * .22);
     }
   }
   function resize() {
