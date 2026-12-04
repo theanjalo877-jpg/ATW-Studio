@@ -795,12 +795,12 @@ if (heroSkills && 'IntersectionObserver' in window) {
 }
 
 if ('ResizeObserver' in window) {
-  const mapTitles = document.querySelectorAll('.work-map-title');
+  const mapTitles = document.querySelectorAll('.work-map-title, .collection-cta-title');
   if (mapTitles.length) {
     const measureMapTitles = new ResizeObserver(entries => {
       for (const {target, contentRect} of entries) {
-        const link = target.closest('a');
-        link.style.setProperty('--map-title-width', `${contentRect.width}px`);
+        const label = target.closest('.collection-cta') ?? target.closest('a');
+        label.style.setProperty('--map-title-width', `${contentRect.width}px`);
       }
     });
     mapTitles.forEach(title => measureMapTitles.observe(title));
