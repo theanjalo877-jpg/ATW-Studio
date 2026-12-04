@@ -299,43 +299,41 @@ function capEngraving(T) {
   ctx.scale(size, size);
   ctx.fillStyle = '#eee';
   ctx.fillRect(0, 0, 1, 1);
-  function carve(draw, width) {
+  ctx.strokeStyle = '#999';
+  ctx.lineWidth = .0015;
+  for (let i = 0; i <= 72; i++) {
+    const x = i / 72;
     ctx.beginPath();
-    draw();
-    ctx.lineWidth = width * 1.9;
-    ctx.strokeStyle = '#aaa';
-    ctx.stroke();
-    ctx.lineWidth = width;
-    ctx.strokeStyle = '#292929';
+    ctx.moveTo(x,.39);
+    ctx.lineTo(x,.605);
     ctx.stroke();
   }
-  // Lathe UVs reserve the first eighth of the atlas for the crown.
-  for (let i = 0; i <= 96; i++) {
-    const x = i / 96;
-    carve(() => {
-      ctx.moveTo(x, i % 4 ? .057 : .025);
-      ctx.lineTo(x, .115);
-      ctx.moveTo(x, .158);
-      ctx.lineTo(x, .241);
-      ctx.moveTo(x, .619);
-      ctx.lineTo(x, .739);
-    }, .0013);
-  }
-  for (const y of [.028,.116,.151,.247,.294,.601,.616,.745]) {
-    carve(() => { ctx.moveTo(0,y); ctx.lineTo(1,y); }, .0026);
-  }
-  for (let i = -1; i <= 24; i++) {
-    const x = i / 24;
-    for (const y of [.382,.514]) {
-      carve(() => {
-        ctx.moveTo(x - .027,y);
-        ctx.lineTo(x,y - .082);
-        ctx.lineTo(x + .027,y);
-        ctx.lineTo(x,y + .082);
-        ctx.closePath();
-      }, .0018);
+  // The top eighth of the lathe atlas maps angle and radius onto the crown.
+  const crest = document.createElement('canvas');
+  crest.width = crest.height = 256;
+  const ink = crest.getContext('2d');
+  ink.font = '64px Georgia';
+  ink.textAlign = 'center';
+  ink.textBaseline = 'middle';
+  ink.fillText('ATW',128,128);
+  ink.beginPath();
+  ink.arc(128,128,84,0,Math.PI * 2);
+  ink.lineWidth = 3;
+  ink.stroke();
+  const stencil = ink.getImageData(0,0,256,256).data;
+  const crown = ctx.getImageData(0,0,size,size / 8);
+  for (let x = 0; x < size; x++) {
+    const angle = x * Math.PI * 2 / size;
+    for (let y = 0; y < crown.height; y++) {
+      const radius = y * 117 / crown.height;
+      const u = Math.round(128 + radius * Math.sin(angle));
+      const v = Math.round(128 - radius * Math.cos(angle));
+      const shade = 238 - stencil[(v * 256 + u) * 4 + 3] * .33;
+      const pixel = (y * size + x) * 4;
+      crown.data[pixel] = crown.data[pixel + 1] = crown.data[pixel + 2] = shade;
     }
   }
+  ctx.putImageData(crown,0,0);
   const depth = new T.CanvasTexture(height);
   const normal = engravingNormalMap(T, height);
   const roughnessCanvas = document.createElement('canvas');
@@ -668,16 +666,16 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   cut.computeVertexNormals();
   const capMaps = capEngraving(T);
   const stopper = new T.MeshPhysicalMaterial({
-    color:0xffffff, metalness:1, roughness:.42, clearcoat:1,
-    clearcoatRoughness:.025, envMapIntensity:4.5, aoMapIntensity:1.4,
-    normalMap:capMaps.normal, normalScale:new T.Vector2(2.8,2.8),
-    bumpMap:capMaps.depth, bumpScale:.04, roughnessMap:capMaps.rough,
-    displacementMap:capMaps.depth, displacementScale:.004, displacementBias:-.0036,
+    color:0x111317, metalness:.94, roughness:.24, clearcoat:.85,
+    clearcoatRoughness:.12, envMapIntensity:2.2,
+    normalMap:capMaps.normal, normalScale:new T.Vector2(.55,.55),
+    bumpMap:capMaps.depth, bumpScale:.01, roughnessMap:capMaps.rough,
+    displacementMap:capMaps.depth, displacementScale:.0007, displacementBias:-.00065,
   });
   stopper.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <roughnessmap_fragment>', `
       #include <roughnessmap_fragment>
-      roughnessFactor = clamp(roughnessFactor * 1.18, .03, .42);
+      roughnessFactor = .24 + .04 * smoothstep(.016,.095,roughnessFactor);
     `).replace('#include <normal_fragment_maps>', `
       #include <normal_fragment_maps>
       normal = perturbNormalArb(-vViewPosition, normal, dHdxy_fwd(), faceDirection);
@@ -687,7 +685,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   bottle.add(cap);
   const collarProfile = [[0,.88],[.224,.88],[.242,.896],[.245,.925],[.232,.957],[0,.957]];
   const collar = new T.Mesh(
-    new T.LatheGeometry(collarProfile.map(([r, y]) => new T.Vector2(r, y)), 128), chrome,
+    new T.LatheGeometry(collarProfile.map(([r, y]) => new T.Vector2(r, y)), 128),
+    new T.MeshPhysicalMaterial({color:0x9c7a4c, metalness:.95, roughness:.22, envMapIntensity:2.2}),
   );
   bottle.add(collar);
   const atomizer = new T.Mesh(superellipseLoft(T, t => {
@@ -783,18 +782,20 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     }
     geometry.computeVertexNormals();
     const material = new T.MeshPhysicalMaterial({
-      map:sealMaps.mask, emissiveMap:sealMaps.mask, emissive:0x9dc7ff,
-      color:0x334861, metalness:.35, roughness:.19, clearcoat:1,
+      map:sealMaps.mask, emissiveMap:sealMaps.mask, emissive:0x9a8a70,
+      color:0x524635, metalness:.35, roughness:.19, clearcoat:1,
       normalMap:sealMaps.normal, normalScale:new T.Vector2(3.2,3.2),
       bumpMap:sealMaps.depth, bumpScale:.014, transparent:true, depthWrite:false,
-      alphaTest:.02, opacity:.22 * strength,
+      alphaTest:.02, opacity:.14 * strength,
     });
     material.onBeforeCompile = shader => {
       shader.uniforms.uSealShine = sealShine;
       shader.fragmentShader = 'uniform float uSealShine;\n' + shader.fragmentShader.replace('#include <opaque_fragment>', `
         float sealFresnel = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 3.0);
-        outgoingLight += vec3(.39,.62,1.0) * uSealShine * (.45 + sealFresnel * .55);
-        diffuseColor.a *= min(3.8, 1.0 + 2.0 * uSealShine);
+        vec3 glint = mix(vec3(.48,.33,.17), vec3(.30,.44,.66), sealFresnel);
+        float light = clamp((uSealShine - .05) / 1.4, 0.0, 1.0);
+        outgoingLight += glint * uSealShine * (.45 + sealFresnel * .55);
+        diffuseColor.a *= mix(1.0, .65 / .14, light);
         #include <opaque_fragment>
       `);
     };
@@ -866,7 +867,6 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const t = T.MathUtils.clamp(value, 0, 1);
     return t * t * (3 - 2 * t);
   };
-  if (hovering && !reduced.matches) storm?.triggerStrike(true);
   bottle.rotation.set(basePitch, baseYaw, -.025);
   const render = () => {
     if (storm) {
@@ -924,7 +924,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const supportY = bodyBase * bottle.scale.y + shelfY - bodyBase;
     const gap = bounds.min.y - supportY;
     if (gap < 0) bottle.position.y -= gap;
-    if (dt && motionEnabled) {
+    if (dt && motionEnabled && !orbit) {
       if (gap <= .004 && !grounded && bottleVelocity.y < -.01) {
         recoil.speed += Math.min(.32, -bottleVelocity.y * .42);
         recoil.pitchSpeed += T.MathUtils.clamp(-bottleVelocity.z * .15 + hoverY * .16, -.22, .22);
@@ -1007,7 +1007,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       velocity *= .89 ** elapsed;
       if (Math.abs(velocity) < .0001) velocity = 0;
     }
-    if (orbit && !reduced.matches) orbitAngle += elapsed * (.35 + .24 * lift) / 60;
+    if (orbit && !reduced.matches) orbitAngle += elapsed * .52 / 60;
     if (story && pointerId === null && !reduced.matches) orbitAngle = Math.sin(now * .00028) * .14;
     lift = T.MathUtils.lerp(lift, orbit && hovering && !reduced.matches ? 1 : 0, weight);
     let reveal = 0, closing = 0, depth = 0;
@@ -1034,12 +1034,13 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const chapter = Math.min(chapterZoom.length - 2, Math.floor(currentProgress));
     const step = smooth(currentProgress - chapter);
     const chapterAngle = story ? T.MathUtils.lerp(chapterYaw[chapter], chapterYaw[chapter + 1], step) : 0;
+    const yawOffset = orbit ? Math.sin(orbitAngle) * .48 : orbitAngle;
     const phase = Number(slider?.value ?? 100) / 50;
     const scrubWeight = slider?.dataset.touched === 'true' ? smooth(currentProgress - 3) * (1 - smooth(currentProgress - 4)) : 0;
     if (story) storm?.setMood(chapter, step, phase, scrubWeight);
-    pitch = T.MathUtils.lerp(pitch, basePitch + hoverY * .08, weight);
+    pitch = T.MathUtils.lerp(pitch, basePitch + hoverY * (orbit ? .045 : .08), weight);
     bottle.rotation.x = pitch;
-    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + orbitAngle + chapterAngle + hoverX * .14 + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
+    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + yawOffset + chapterAngle + hoverX * (orbit ? .08 : .14) + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
     const frontVisible = Math.cos(bottle.rotation.y) > .11;
     face.visible = frontVisible;
     wordmark.visible = frontVisible;
@@ -1068,8 +1069,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       collar.position.y = .14 * expansion;
       atomizer.position.y = .40 * expansion;
 
-    } else if (orbit && Math.abs(camera.zoom - (1 + .08 * lift)) > .0001) {
-      camera.zoom = 1 + .08 * lift;
+    } else if (orbit && Math.abs(camera.zoom - (1 + .025 * lift)) > .0001) {
+      camera.zoom = 1 + .025 * lift;
       project();
     }
     placeTerrain(Math.min(seconds, 1 / 30));
@@ -1136,7 +1137,6 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }, options);
   interaction.addEventListener('pointerenter', event => {
     hovering = event.pointerType !== 'touch';
-    if (orbit && hovering && !reduced.matches) storm?.triggerStrike(true);
   }, options);
   (story ? document.documentElement : interaction).addEventListener('pointerleave', () => {
     hovering = false;
