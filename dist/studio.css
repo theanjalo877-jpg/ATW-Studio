@@ -1188,12 +1188,16 @@ section[id],footer[id]{scroll-margin-top:18px}
 
 .brand-studio-close{
  display:block;padding:0;
- position:relative;isolation:isolate;container-type:inline-size;
+ position:relative;isolation:isolate;
  margin-block-start:clamp(40px,7vw,110px);background:#0b0e0c;
+}
+.brand-studio-scene{
+ position:relative;container-type:inline-size;width:min(88%,920px);margin-inline:auto;
+ mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent);
 }
 .brand-studio-close img{
  display:block;width:100%;height:auto;
- filter:brightness(.78) saturate(.78) contrast(.94);
+ filter:brightness(.70) saturate(.74) contrast(.94);
 }
 .brand-studio-close::after{
  content:"";position:absolute;inset:0;pointer-events:none;
