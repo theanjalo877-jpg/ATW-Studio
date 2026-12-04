@@ -659,13 +659,13 @@ section[id],footer[id]{scroll-margin-top:18px}
  @media(hover:hover){.top nav a:hover{transform:scale(1.09)}}
 }
 
-.portfolio .collection-fragrance .collection-glimpse,
-.portfolio .collection-fragrance .collection-glimpse:is(:hover,:focus-within){
+.portfolio .collection-panel.collection-fragrance .collection-glimpse{
  background:transparent;
  border:none;
  border-radius:0;
  grid-template-columns:minmax(0,1fr) minmax(145px,30%) auto;
- min-height:clamp(170px,19vw,250px);
+ min-height:clamp(230px,27vw,415px);
+ padding-inline:clamp(20px,5vw,92px);
 }
 .portfolio .collection-fragrance :is(.collection-label,.collection-soon,.calderis-script,.collection-cta){
  color:#dce4ee;background:none;-webkit-text-fill-color:currentColor
@@ -678,9 +678,8 @@ section[id],footer[id]{scroll-margin-top:18px}
  width:100%;height:100%;max-height:none;object-fit:contain
 }
 @media(max-width:580px){
- .portfolio .collection-fragrance .collection-glimpse,
- .portfolio .collection-fragrance .collection-glimpse:is(:hover,:focus-within){
-  grid-template-columns:minmax(0,1fr) minmax(100px,44%);min-height:142px
+ .portfolio .collection-panel.collection-fragrance .collection-glimpse{
+  grid-template-columns:minmax(0,1fr) minmax(100px,44%);min-height:230px
  }
  .collection-fragrance .collection-placeholder{height:126px}
 }
@@ -1115,16 +1114,12 @@ section[id],footer[id]{scroll-margin-top:18px}
 .featured-experience-links a:is(:hover,:focus-visible) .featured-invite{color:#fff0c8}
 
 .portfolio .collection-fragrance{padding-inline:0}
-.portfolio .collection-fragrance .collection-glimpse{min-height:clamp(230px,27vw,415px);padding-inline:clamp(20px,5vw,92px)}
 .collection-fragrance .fragrance-preview{
  z-index:-1;mask-image:radial-gradient(ellipse 64% 64% at 50% 49%,black 53%,transparent 77%);
 }
 .collection-fragrance .collection-placeholder{background:none}
 .collection-fragrance .collection-placeholder img{mask-image:radial-gradient(ellipse 67% 70% at 50% 47%,black 52%,transparent 76%)}
 .collection-fragrance .collection-copy,.collection-fragrance .collection-invite{text-shadow:0 0 16px #0b0e0c,0 0 8px #0b0e0c}
-@media(max-width:580px){
- .portfolio .collection-fragrance .collection-glimpse{min-height:230px}
-}
 
 .work-map-title{position:relative}
 @media(prefers-reduced-motion:no-preference){
