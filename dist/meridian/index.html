@@ -219,7 +219,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
-  const gl = canvas.getContext('webgl2',{alpha:true,antialias:true});
+  const gl = canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'high-performance'});
   if (!gl) return;
   const T = window.THREE;
   const render = new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
@@ -551,7 +551,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const hole=new T.Path();
     hole.absarc(x,y,radius,0,Math.PI*2,true);shape.holes.push(hole);
   }
-  const texture=document.createElement('canvas');texture.width=texture.height=innerWidth<760?1536:2048;
+  const texture=document.createElement('canvas');
+  texture.width=texture.height=preview?(innerWidth<760?1536:2048):(innerWidth<760?2048:3072);
   const ctx=texture.getContext('2d');const c=2048;
   ctx.scale(texture.width/4096,texture.height/4096);
   ctx.fillStyle='#14191b';ctx.fillRect(0,0,4096,4096);
@@ -578,8 +579,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i)/3.18+.5,pos.getY(i)/3.18+.5);
   mesh(dial,geo,new T.MeshStandardMaterial({map,roughness:.40,metalness:.40,envMapIntensity:.58}));
   const signatureInk=document.createElement('canvas');
-  signatureInk.width=768;signatureInk.height=112;
+  const signatureDensity=preview?1:2;
+  signatureInk.width=768*signatureDensity;signatureInk.height=112*signatureDensity;
   const signatureBrush=signatureInk.getContext('2d');
+  signatureBrush.scale(signatureDensity,signatureDensity);
   const signatureMap=new T.CanvasTexture(signatureInk);
   signatureMap.anisotropy=Math.min(8,render.capabilities.getMaxAnisotropy());
   function engraveSignature(){
@@ -676,12 +679,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   ring(bezel,1.624,.010,bevel,0,0,.101);
   // A curved sapphire surface carries view-dependent edge reflections over the dial.
   const sapphire=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{sweep:{value:0},heritage:{value:0}},
+    transparent:true,depthWrite:false,uniforms:{sweep:{value:0},heritage:{value:0},dialClarity:{value:preview?1:.46}},
     vertexShader:`varying vec3 n;varying vec3 v;varying float rim;
       void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);
         n=normalize(normalMatrix*normal);v=-mv.xyz;rim=length(position.xz)/1.554;
         gl_Position=projectionMatrix*mv;}`,
-    fragmentShader:`varying vec3 n;varying vec3 v;varying float rim;uniform float sweep;uniform float heritage;
+    fragmentShader:`varying vec3 n;varying vec3 v;varying float rim;uniform float sweep;uniform float heritage;uniform float dialClarity;
       void main(){float graze=pow(1.0-max(0.0,dot(normalize(n),normalize(v))),3.2);
         vec3 reflection=reflect(-normalize(v),normalize(n));
         float ribbon=pow(max(0.0,1.0-abs(reflection.x-sweep+.28*reflection.y)),38.0);
@@ -689,7 +692,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         float prism=smoothstep(.20,.71,reflection.y+.30*reflection.x);
         vec3 edge=mix(vec3(.61,.26,.23),vec3(.30,.58,.45),prism);
         vec3 coating=mix(vec3(.54,.68,.77),edge,graze*.62);
-        float tint=.008+.30*graze+.17*ribbon;
+        float tint=.008+.30*graze+.17*ribbon*mix(dialClarity,1.0,smoothstep(.67,.97,rim));
         float rimBand=smoothstep(.72,.98,rim);
         float silkArc=pow(max(0.0,1.0-abs(reflection.x-sweep+.31*reflection.y)),12.0);
         float fringe=sin(10.0*(reflection.y+reflection.x*.22)+sweep*4.0);
@@ -800,7 +803,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }));
   const visibleArt=new Set();
   let active=-1,progress=0,x=0,y=0,px=0,py=0,frame=0,width=0,height=0;
-  let ratio=Math.min(window.devicePixelRatio||1,2),slow=0,last=0,layout=[];
+  const minimumRatio=()=>innerWidth<760?1.25:1.5;
+  const preferredRatio=()=>Math.min(2.5,Math.max(window.devicePixelRatio||1,minimumRatio()));
+  let ratio=preferredRatio(),slow=0,last=0,layout=[];
   let contextLost=false,mechanicalTime=0,sweep=0,signatureAge=0,lightTime=0;
   let hovering=false,heritage=0;
   const clamp=T.MathUtils.clamp;
@@ -832,7 +837,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   sections.forEach(section=>layoutWatcher.observe(section));
   document.fonts.ready.then(cacheLayout);
   window.addEventListener('resize',()=>{
-    ratio=Math.min(window.devicePixelRatio||1,2);cacheLayout();
+    ratio=preferredRatio();cacheLayout();
   },{passive:true});
   window.addEventListener('scroll',wake,{passive:true});
 
@@ -896,7 +901,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const interval=last?now-last:16.67;last=now;
     const delta=Math.min(interval,100);
     if(interval>28)slow++;else slow=Math.max(0,slow-1);
-    if(slow>12&&ratio>1){ratio=Math.max(1,ratio-.25);slow=0;measure();}
+    if(slow>12&&ratio>minimumRatio()){ratio=Math.max(minimumRatio(),ratio-.25);slow=0;measure();}
     progress+=(target-progress)*(1-Math.pow(.92,delta/16.67));
     px=damp(px,x,delta);py=damp(py,y,delta);
     const reveal=progress.toFixed(2);
