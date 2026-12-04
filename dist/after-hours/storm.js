@@ -150,14 +150,16 @@ function createLuxuryStorm(T, rimLight, preview, lightTarget = document.document
     publishFlash(0);
   }
 
-  function update(dt, enabled, reduced) {
+  function update(dt, enabled, reduced, allowNewStrike = true) {
     if (!reduced) vaporTime += dt * uniforms.uSpeed.value;
     uniforms.uTime.value = vaporTime;
     cooldown = Math.max(0, cooldown - dt);
     let flash = 0;
     if (enabled && !reduced && lightning > .02) {
-      nextStrike -= dt;
-      if (nextStrike <= 0) triggerStrike();
+      if (allowNewStrike) {
+        nextStrike -= dt;
+        if (nextStrike <= 0) triggerStrike();
+      }
       if (age >= 0) {
         age += Math.min(dt, .052);
         const leader = Math.max(0, 1 - Math.abs(age - .052) / .052);

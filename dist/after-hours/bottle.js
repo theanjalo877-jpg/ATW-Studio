@@ -407,7 +407,7 @@ function machinedWordmark(T) {
   const scale = .78 / advance;
   let pen = -advance / 2;
   const group = new T.Group();
-  const silver = new T.MeshStandardMaterial({color: 0xdce4ee, metalness: .98, roughness: .12,
+  const silver = new T.MeshStandardMaterial({color: 0xdce4ee, metalness: .91, roughness: .19, transparent:true,
     emissive: 0x526275, emissiveIntensity: .72});
   for (const letter of words) {
     const [width, outline] = letterOutlines[letter];
@@ -708,7 +708,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   bottle.add(dipTube);
 
   const label = document.createElement('canvas');
-  const labelSize = orbit ? 512 : 1024;
+  const labelSize = orbit ? 768 : 2048;
   label.width = label.height = labelSize;
   const ink = label.getContext('2d');
   ink.scale(labelSize / 2048, labelSize / 2048);
@@ -720,6 +720,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     ink.fillText(text, 1024, baseline);
   }
   const wordmark = machinedWordmark(T);
+  const wordmarkFinish = wordmark.children[0].material;
+  wordmark.children.forEach(letter => { letter.renderOrder = 4; });
   bottle.add(wordmark);
   lettering('MIDNIGHT', 955, 160, 'Georgia', 41);
   lettering('EXTRAIT DE PARFUM', 1210, 91, 'sans-serif', 19);
@@ -851,6 +853,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const events = new AbortController();
   const options = {signal: events.signal};
+  let terrainX = 0, terrainY = 0;
   let hoverX = 0, hoverY = 0, spin = 0, velocity = 0, dragX = 0;
   let pointerId = null, lastDrag = 0, dragVelocity = 0, dragged = false;
   let frame = 0, previous = 0, visible = false, orbitAngle = 0;
@@ -907,7 +910,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   ) : null;
   if (stoneFloor) scene.add(stoneFloor, dust);
 
-  function placeTerrain(dt = 0) {
+  function placeTerrain(dt = 0, scrolling = false) {
     if (!stoneFloor) return;
     const motionEnabled = !reduced.matches;
     bottle.rotation.z = -.025 + (motionEnabled ? recoil.roll : 0);
@@ -925,7 +928,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const gap = bounds.min.y - supportY;
     if (gap < 0) bottle.position.y -= gap;
     if (dt && motionEnabled && !orbit) {
-      if (gap <= .004 && !grounded && bottleVelocity.y < -.01) {
+      if (!scrolling && gap <= .004 && !grounded && bottleVelocity.y < -.01) {
         recoil.speed += Math.min(.32, -bottleVelocity.y * .42);
         recoil.pitchSpeed += T.MathUtils.clamp(-bottleVelocity.z * .15 + hoverY * .16, -.22, .22);
         recoil.rollSpeed += T.MathUtils.clamp(bottleVelocity.x * .15 + hoverX * .16, -.22, .22);
@@ -960,10 +963,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       const motion = reduced.matches ? 0 : parallax;
       const dock = story ? Math.max(span * .43,1.45) : Math.max(span * .33,.95);
       const baseline = depth === .4 ? Math.min(rise*.89, 1.66) : rise*floor;
-      mesh.position.set(camera.position.x + side * (depth === .4 ? dock : span*edge) - hoverX*motion,
-        centerY - baseline + (side === 1 ? .16 : 0) - hoverY*motion*.21 - currentProgress*motion*.15,depth);
+      mesh.position.set(camera.position.x + side * (depth === .4 ? dock : span*edge) - terrainX*motion,
+        centerY - baseline + (side === 1 ? .16 : 0) - terrainY*motion*.21 - currentProgress*motion*.15,depth);
       mesh.scale.set(Math.min(span*width,2.25), Math.min(rise*height,depth === .4 ? .62 : 1.1), depth === .4 ? .5 : .72);
-      mesh.rotation.set(.18 + hoverY*motion*.11,side * .46,side * .22);
+      mesh.rotation.set(.18 + terrainY*motion*.11,side * .46,side * .22);
       bounds.setFromObject(mesh);
       const rockRadius = Math.hypot(
         Math.max(mesh.position.x - bounds.min.x, bounds.max.x - mesh.position.x),
@@ -981,13 +984,27 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       mesh.position.y -= Math.max(0, bounds.max.y - bottomY - .04);
     }
   }
+  let renderWidth = 0, renderHeight = 0, editorialDepth = 0, scrollLift = 0;
+  let chapterOffsets = [], firstChapterY = 0, editorialY = 0;
+  function measureStory() {
+    if (!chapters.length) return;
+    firstChapterY = chapters[0].getBoundingClientRect().top + window.scrollY;
+    chapterOffsets = chapters.map(chapter => chapter.offsetTop - chapters[0].offsetTop);
+    editorialY = editorial.getBoundingClientRect().top + window.scrollY;
+  }
   function resize() {
     const {clientWidth: width, clientHeight: height} = mount;
     if (!width || !height) return;
+    const displayRatio = window.devicePixelRatio || 1;
+    const preferredRatio = orbit ? Math.max(1.25, Math.min(displayRatio, 1.65)) :
+      Math.min(compact.matches ? 1.65 : 2.5, Math.max(displayRatio, compact.matches ? 1.25 : 1.5));
+    const dpr = Math.min(preferredRatio, Math.sqrt(4200000 / (width * height)));
+    if (width === renderWidth && height === renderHeight && renderer.getPixelRatio() === dpr) return;
+    renderWidth = width;
+    renderHeight = height;
     aspect = width / height;
     mobile = width <= 768;
     if (storm) storm.material.uniforms.uIsMobile.value = Number(compact.matches);
-    const dpr = Math.min(window.devicePixelRatio || 1, orbit ? 1.25 : compact.matches ? 1.65 : 2.5);
     if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
     bottle.position.x = story && !mobile ? 1.55 : 0;
     project();
@@ -1009,12 +1026,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     }
     if (orbit && !reduced.matches) orbitAngle += elapsed * .52 / 60;
     if (story && pointerId === null && !reduced.matches) orbitAngle = Math.sin(now * .00028) * .14;
-    let reveal = 0, closing = 0, depth = 0;
-    if (chapters.length) {
-      const position = Math.max(0, -chapters[0].getBoundingClientRect().top);
-      const index = chapters.findLastIndex(chapter => chapter.offsetTop <= position);
-      const start = chapters[index].offsetTop;
-      const next = chapters[index + 1]?.offsetTop;
+    let reveal = 0, closing = 0, depth = 0, scrolling = false;
+    if (chapterOffsets.length) {
+      const position = Math.max(0, window.scrollY - firstChapterY);
+      const index = chapterOffsets.findLastIndex(offset => offset <= position);
+      const start = chapterOffsets[index];
+      const next = chapterOffsets[index + 1];
       const targetProgress = index + (next === undefined ? 0 : (position - start) / (next - start));
       if (manualAssembly !== null) {
         if (Math.abs(targetProgress - 3) < .12) manualArrived = true;
@@ -1025,10 +1042,13 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
         }
       }
       const scrollWeight = reduced.matches ? 1 : 1 - (1 - .08) ** elapsed;
+      scrolling = Math.abs(currentProgress - targetProgress) > .018;
       currentProgress += (targetProgress - currentProgress) * scrollWeight;
       reveal = smooth(currentProgress - 2);
       closing = smooth(currentProgress - 3);
-      depth = smooth((window.innerHeight * .78 - editorial.getBoundingClientRect().top) / window.innerHeight);
+      const targetDepth = smooth((window.innerHeight * .78 + window.scrollY - editorialY) / window.innerHeight);
+      editorialDepth = T.MathUtils.lerp(editorialDepth, targetDepth, scrollWeight);
+      depth = editorialDepth;
     }
     const chapter = Math.min(chapterZoom.length - 2, Math.floor(currentProgress));
     const step = smooth(currentProgress - chapter);
@@ -1040,10 +1060,19 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     pitch = T.MathUtils.lerp(pitch, basePitch + hoverY * (orbit ? .045 : .08), weight);
     bottle.rotation.x = pitch;
     bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + yawOffset + chapterAngle + hoverX * (orbit ? .08 : .14) + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
-    const frontVisible = Math.cos(bottle.rotation.y) > .11;
+    terrainX = T.MathUtils.lerp(terrainX, hoverX, weight);
+    terrainY = T.MathUtils.lerp(terrainY, hoverY, weight);
+    const faceAngle = Math.cos(bottle.rotation.y);
+    const faceClarity = T.MathUtils.smoothstep(faceAngle,.06,.29);
+    const frontVisible = faceClarity > 0;
+    face.material.opacity = faceClarity;
+    wordmarkFinish.opacity = faceClarity;
+    shoulderSeal.material.opacity = .14 * faceClarity;
+    heelSeal.material.opacity = .14 * .48 * faceClarity;
     face.visible = frontVisible;
     wordmark.visible = frontVisible;
-    bottle.position.y = reduced.matches ? 0 : Math.sin(now * .0008) * .03;
+    scrollLift = T.MathUtils.lerp(scrollLift, scrolling ? 1 : 0, weight);
+    bottle.position.y = reduced.matches ? 0 : Math.sin(now * .0008) * (.03 - .018 * scrollLift) + .038 * scrollLift;
 
     if (story) {
       const target = manualAssembly === null ? reveal * (1 - closing) : Number(manualAssembly);
@@ -1069,8 +1098,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       atomizer.position.y = .40 * expansion;
 
     }
-    placeTerrain(Math.min(seconds, 1 / 30));
-    storm?.update(seconds, stormEnabled && !orbit, reduced.matches || (orbit && document.body.classList.contains('motion-paused')));
+    placeTerrain(Math.min(seconds, 1 / 30), scrolling);
+    storm?.update(seconds, stormEnabled && !orbit, reduced.matches || (orbit && document.body.classList.contains('motion-paused')), !scrolling);
     shoulderSeal.visible = heelSeal.visible = frontVisible;
     bottle.updateMatrixWorld();
     sealNormal.set(0,0,1).transformDirection(bottle.matrixWorld);
@@ -1085,9 +1114,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
 
   mount.append(renderer.domElement);
+  measureStory();
   resize();
-  const observer = new ResizeObserver(resize);
+  const observer = new ResizeObserver(() => {
+    measureStory();
+    resize();
+  });
   observer.observe(mount);
+  if (story) observer.observe(story);
   const visibility = new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting && entry.intersectionRatio > 0;
     cancelAnimationFrame(frame);
