@@ -42,7 +42,7 @@ def portfolio_video_urls(page):
 
 WORK_PAGES = {
     "home": "", "web": "Apps & Systems", "studies": "Case Studies",
-    "brand": "Brands & Concepts", "skills": "Skills",
+    "brand": "Brands & Concepts", "skills": "Skills", "pulse": "PULSE Early Access",
 }
 
 

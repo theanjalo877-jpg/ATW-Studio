@@ -1,5 +1,5 @@
 {
-  const views = new Set(['home', 'web', 'studies', 'brand', 'skills']);
+  const views = new Set(['home', 'web', 'studies', 'brand', 'skills', 'pulse']);
   const requested = new URLSearchParams(location.search).get('work');
   const view = document.body.dataset.portfolioPage || (views.has(requested) ? requested : 'home');
   if (!document.body.dataset.portfolioPage) {
