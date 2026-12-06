@@ -17,7 +17,7 @@ FRAGRANCE_POSTER = "after-hours/frames/orbit/poster.webp"
 
 
 PORTFOLIO_VIDEOS = (
-    "office-intro.mp4", "qame-film.mp4",
+    "office-intro.mp4", "qame-film.mp4", "qame-portrait.mp4",
     "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4",
     *(f"assets/videos/{name}.mp4" for name in (
         "qame_ultra", "systems_ultra", "studies-atmosphere", "meridian-atmosphere", "afterhours-atmosphere",
@@ -132,14 +132,11 @@ def qame_html(revision):
     page = (assets / "index.html").read_text(encoding="utf-8")
     styles = (assets / "editorial.css").read_text(encoding="utf-8")
     script = (assets / "editorial.js").read_text(encoding="utf-8")
-    scenes = (ASSETS / "studio-scenes.js").read_text(encoding="utf-8")
-    watch = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
-    three = re.search(r"<script>(.*?)</script>", watch, flags=re.S)[1]
-    page = page.replace('<script src="../studio-scenes.js" defer></script>', "")
-    page = page.replace("</body>", f'<script type="text/plain" id="three-runtime">{three}</script><script>{scenes}</script></body>')
     return (page.replace('<link rel="stylesheet" href="editorial.css">', f"<style>{styles}</style>")
             .replace('<script src="editorial.js" defer></script>', f"<script defer>{script}</script>")
             .replace('src="../qame-film.mp4"', 'src="qame-film.mp4"')
+            .replace('src="../qame-portrait.mp4"', 'src="qame-portrait.mp4"')
+            .replace('"../qame-portrait-poster.webp"', f'"{webp_data_url("qame-portrait-poster.webp")}"')
             .replace('"../qame-film-poster.webp"', f'"{webp_data_url("qame-film-poster.webp")}"')
             .replace('href="../?work=brand#qame"', 'href="/?work=brand#qame" target="_blank" rel="noopener noreferrer"'))
 
@@ -306,7 +303,7 @@ elif is_qame:
     page = qame_html(asset_revision((
         qame_assets / "index.html", qame_assets / "editorial.css",
         qame_assets / "editorial.js", ASSETS / "qame-film-poster.webp",
-        ASSETS / "studio-scenes.js", ASSETS / "meridian" / "index.html",
+        ASSETS / "qame-portrait-poster.webp",
     )))
 else:
     page = portfolio if work_view == "home" else portfolio_html(experience_revisions()[0], work_view)

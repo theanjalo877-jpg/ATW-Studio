@@ -33,6 +33,15 @@
   document.addEventListener('visibilitychange',schedule);
   document.addEventListener('studio-motion',schedule);
 
+  for (const film of document.querySelectorAll('.qame-film-video,.qame-portrait-video')) {
+    film.addEventListener('ended', () => {
+      window.setTimeout(() => {
+        film.currentTime = 0;
+        film.play().catch(() => {});
+      }, 6000);
+    });
+  }
+
   for (const film of document.querySelectorAll('[data-film="loop"]')) {
     const layer = film.closest('.cinema-layer');
     let visible = false;

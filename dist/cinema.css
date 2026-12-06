@@ -332,26 +332,55 @@
   .study-aircraft-stage img { transform:none; }
 }
 
-.qame-cup-stage {
-  position:relative; min-width:0;
-  background:radial-gradient(ellipse 71% 60% at 51% 52%,#332116 0%,transparent 75%);
+/* The widescreen film sits behind the editorial copy and portrait transition. */
+.portfolio #qame .qame-editorial,
+.qame-opening-layout { position:relative; isolation:isolate; }
+.qame-opening-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
+.qame-opening-layout :is(.opening,.ritual) { grid-column:1; padding-inline-end:0; }
+.qame-opening-layout h1 { font-size:clamp(4rem,14vw,15rem); }
+.qame-portrait-stage {
+  position:relative; min-width:0; display:grid; place-items:center;
 }
-.qame-cup-scene {
-  position:absolute; inset:0; opacity:0;
-  mask-image:radial-gradient(ellipse 73% 72%,#000 47%,transparent 96%);
-  transition:opacity .85s ease;
+.qame-portrait-stage .qame-portrait-video {
+  display:block; width:auto; max-width:100%; height:clamp(420px,67vh,760px); object-fit:contain;
+  mask-image:radial-gradient(ellipse 53% 55%,#000 48%,transparent 100%);
 }
-.qame-cup-scene.is-rendered { opacity:1; }
-.qame-cup-scene canvas { display:block; width:100%; height:100%; border:0; }
-
+.qame-opening-layout .qame-portrait-stage { grid-column:2; grid-row:1 / span 2; padding:2rem 0; }
 @media(min-width:761px) {
   .portfolio #qame .qame-editorial { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:stretch; }
   .portfolio #qame .qame-story { padding-inline-end:clamp(12px,2vw,35px); }
-  .portfolio #qame .qame-portrait-film { grid-column:1 / -1; }
 }
 @media(max-width:760px) {
-  .portfolio #qame .qame-cup-stage { height:clamp(155px,55vw,290px); }
+  .qame-opening-layout { grid-template-columns:minmax(0,1fr); }
+  .qame-opening-layout :is(.opening,.ritual) { padding-inline-end:clamp(20px,8vw,128px); }
+  .qame-opening-layout h1 { font-size:clamp(3.75rem,18vw,7rem); }
+  .qame-opening-layout .qame-portrait-stage { grid-column:1; grid-row:2; padding:0 0 1rem; }
+  .qame-portrait-stage .qame-portrait-video { max-height:clamp(240px,68vw,460px); }
 }
-@media(prefers-reduced-motion:reduce) {
-  .qame-cup-scene { transition:none; }
+.portfolio #qame .qame-portrait-film.qame-film-frame,
+.qame-opening-layout .qame-film-frame {
+  position:absolute; inset:0; width:100%; height:100%; z-index:-2;
+  display:grid; place-items:center; overflow:hidden; pointer-events:none;
+}
+.portfolio #qame .qame-portrait-film > .qame-film-video,
+.qame-opening-layout .qame-film-video {
+  width:100%; height:100%; object-fit:contain; opacity:.8;
+  mask-image:linear-gradient(180deg,transparent,#000 9%,#000 89%,transparent),
+    linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);
+  mask-composite:intersect;
+}
+.portfolio #qame .qame-portrait-film.qame-film-frame::after,
+.qame-opening-layout .qame-film-frame::after {
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:linear-gradient(90deg,#110e0cdb 0%,#110e0c9e 37%,#110e0c24 75%);
+}
+.portfolio #qame .qame-story,
+.qame-opening-layout .chapter { position:relative; z-index:1; text-shadow:0 2px 22px #110e0c; }
+@media(max-width:760px) {
+  .portfolio #qame .qame-portrait-film > .qame-film-video,
+  .qame-opening-layout .qame-film-video { mask-image:none; }
+  .portfolio #qame .qame-portrait-film.qame-film-frame::after,
+  .qame-opening-layout .qame-film-frame::after {
+    background:linear-gradient(180deg,#110e0c 0%,#110e0c62 37%,#110e0c62 62%,#110e0c 100%);
+  }
 }
