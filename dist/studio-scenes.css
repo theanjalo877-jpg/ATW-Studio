@@ -1,0 +1,120 @@
+html:has(body.portfolio) { background: #110E0C; }
+body.portfolio {
+  --obsidian: #110E0C;
+  --surface: #1b1511;
+  --pearl: #EFE6D5;
+  --champagne: #C89D6C;
+  --maison-line: rgba(200,157,108,.22);
+  --maison-active: rgba(200,157,108,.65);
+  --engraving: linear-gradient(135deg,#f1d4af,#C89D6C 47%,#946943 76%,#e9c69e);
+}
+.portfolio .studio-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  border: 0;
+  opacity: 0;
+  transition: opacity .6s ease;
+  mask-image: radial-gradient(ellipse 72% 72%,black 31%,transparent 100%);
+}
+.portfolio .studio-scene.is-rendered { opacity: 1; }
+.studio-scene canvas { display: block; width: 100%; height: 100%; }
+.portfolio .hero .stage { border: 0; border-radius: 0; }
+.portfolio .hero .office-shot {
+  transform: translateX(calc(-50% + var(--desk-x, 0px))) translateY(var(--desk-y, 0px)) scale(var(--desk-zoom, 1));
+  transform-origin: 54% 54%;
+  mask-image: radial-gradient(ellipse 74% 72%,black 40%,transparent 100%);
+}
+.portfolio .studio-visual-heading {
+  width: 100%; max-width: none; min-height: clamp(320px,54svh,620px);
+  display: grid; align-items: end; position: relative; isolation: isolate;
+  padding: 3rem max(6vw, 24px);
+}
+.studio-visual-copy { position: relative; z-index: 1; }
+.portfolio .data-backdrop .studio-scene {
+  background: radial-gradient(ellipse at 67% 44%,#2c241a,transparent 68%);
+}
+.portfolio .study-banner .studio-scene { z-index: 1; }
+.portfolio .study-banner .study-intro { z-index: 2; position: relative; }
+.study-banner:has(.studio-scene.is-rendered) .reading-room { opacity: .22; transition: opacity .6s ease; }
+.portfolio .qame-feature:has(.studio-scene) {
+  position: relative; isolation: isolate; width: 100%; max-width: none;
+  border: 0; border-radius: 0; background: #110E0C;
+}
+.portfolio .qame-feature:has(.studio-scene) .qame-editorial {
+  display: grid; grid-template-columns: 1fr; min-height: clamp(500px,59vw,850px);
+  align-items: end; padding: clamp(28px,7vw,100px);
+}
+.portfolio .qame-feature:has(.studio-scene) .qame-story { position: relative; z-index: 1; text-shadow: 0 2px 14px #110e0c; }
+.portfolio .qame-feature:has(.studio-scene) .qame-film {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; max-width: none;
+  background: radial-gradient(ellipse at 67% 42%,#342218,transparent 67%);
+}
+.portfolio .qame-feature:has(.studio-scene) .qame-film video {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  border: 0; border-radius: 0; background: transparent; transition: opacity .6s ease;
+  mask-image: radial-gradient(ellipse 72% 72%,black 39%,transparent 100%);
+}
+.qame-film video.has-media-error { opacity: 0; }
+.qame-film::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(27deg,#110e0c 2%,#110e0cd9 23%,transparent 68%);
+}
+.portfolio :is(.qame-story,.atelier-copy,.fab-copy) {
+  transition: translate .6s var(--maison-ease), text-shadow .6s ease;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .portfolio :is(.qame-feature,.atelier-feature,.fab-feature):is(:hover,:focus-within)
+    :is(.qame-story,.atelier-copy,.fab-copy) { translate: 0 -5px; text-shadow: 0 0 22px #c89d6c40; }
+}
+@media (max-width: 640px) {
+  .portfolio .qame-feature:has(.studio-scene) .qame-film video { object-position: center 18%; }
+  .portfolio .qame-feature:has(.studio-scene) .qame-editorial { min-height: 570px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .portfolio .studio-scene,.portfolio .qame-film video { transition: none; }
+}
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .6s; }
+@media (prefers-reduced-motion:reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0s; }
+}
+.portfolio .hero .stage { background: #110E0C; }
+.portfolio .data-chapter { position: relative; isolation: isolate; }
+.portfolio .data-backdrop { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.portfolio .data-backdrop .studio-scene {
+  position: sticky; top: 0; height: min(62svh,650px);
+}
+.portfolio #qame .qame-editorial::after {
+  background: linear-gradient(90deg,#110e0ce8,#110e0c80 37%,transparent 75%);
+}
+@media (max-width:640px) {
+  .portfolio #qame .qame-editorial::after {
+    background: linear-gradient(180deg,transparent 30%,#110e0c 95%);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .portfolio :is(.office-shot,.data-backdrop,.reading-room,.qame-film) { animation: studio-arrival .6s ease both; }
+  @keyframes studio-arrival { from { opacity: 0; } }
+}
+
+.portfolio .qame-experience-link {
+  display: inline-flex; align-items: baseline; gap: .55em;
+  margin-top: 1rem; padding-block: .5rem; color: #e7bd92;
+  font: 600 1.45rem/1.2 var(--maison-serif); transition: color .3s, text-shadow .3s;
+}
+.portfolio .qame-experience-link:is(:hover,:focus-visible) {
+  color: #efe6d5; text-shadow: 0 0 18px #c89d6cbb;
+}
+
+/* The existing watch and fragrance previews retain their original finishes. */
+.portfolio :is(.collection-meridian,.collection-fragrance) {
+  --obsidian: #0b0e0c;
+  --pearl: #f4f1ea;
+  --champagne: #c8a96e;
+  --surface: #111613;
+  --maison-line: rgba(200,169,110,.22);
+  --maison-active: rgba(200,169,110,.65);
+  --engraving: linear-gradient(135deg,#f5e6b8 0%,#c8a96e 45%,#8f6f3e 75%,#ead39c 100%);
+}

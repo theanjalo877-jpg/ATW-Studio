@@ -11,7 +11,9 @@
 <script src="after-hours/bottle.js" defer></script>
 <script src="portfolio-pages.js" defer></script>
 <script src="studio.js" defer></script>
+<script src="studio-scenes.js" defer></script>
 <link rel="stylesheet" href="maison.css">
+<link rel="stylesheet" href="studio-scenes.css">
 </head>
 <body class="portfolio" data-portfolio-page="">
 <a class="skip" href="#main-content">Skip to content</a>
@@ -29,6 +31,7 @@
     <img class="office-day" src="office-day.webp" alt="">
     <video class="stage-video" src="office-intro.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
     <div class="office-name" aria-hidden="true"><span>Anjalo</span><span>Theophine</span><span>Wilson</span></div>
+    <div class="studio-scene sanctuary-scene" data-scene="home" aria-hidden="true"></div>
     <div class="office-lamp-glow" aria-hidden="true"></div>
     <div class="office-mark" aria-hidden="true"><strong>ATW<span>.</span></strong><span>STUDIO</span></div>
    </div>
@@ -109,7 +112,9 @@
   </section>
 <!-- /portfolio -->
 <!-- portfolio:web -->
- <header class="section work-page-heading"><h1>Apps &amp; Systems</h1><p>Interactive applications for operations, analytics and finance.</p></header>
+ <div class="data-chapter">
+ <div class="data-backdrop" aria-hidden="true"><div class="studio-scene" data-scene="web"></div></div>
+ <header class="section work-page-heading studio-visual-heading"><div class="studio-visual-copy"><h1>Apps &amp; Systems</h1><p>Interactive applications for operations, analytics and finance.</p></div></header>
  <section class="section work" id="work" aria-label="Web projects">
   <div class="project-grid">
    <article class="project project-clearview" id="clearview"><div class="project-visual cash" aria-hidden="true"><div class="mini"><span>Cash forecast</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Business intelligence</p><h3>ClearView Business Intelligence</h3><p>Upload a business file to see what needs attention, from cash shortfalls and late invoices to stock and staffing issues.</p><a class="pill" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch Live Environment →</a></div></article>
@@ -163,11 +168,13 @@
    <div class="build-copy"><p class="eyebrow">In development</p><h3 id="build-heading">More projects are coming</h3><p>Found a demo you like? Tell me what you’d change, or bring a workflow you want to improve.</p><a class="pill" href="#contact" data-contact="project">Discuss your project</a></div>
   </aside>
  </section>
+ </div>
 
 <!-- /portfolio -->
 <!-- portfolio:studies -->
  <section class="studies" id="case-studies" aria-labelledby="studies-heading">
   <div class="study-banner">
+   <div class="studio-scene" data-scene="studies" aria-hidden="true"></div>
    <div class="reading-room" aria-hidden="true">
     <img src="study-library.webp" alt="" loading="lazy">
     <span class="reading-room-light"></span>
@@ -226,11 +233,11 @@
     <p class="eyebrow qame-credit">An independent coffee brand concept by <span class="qame-maker">ATW. Studio.</span></p>
     <p class="qame-origin"><span>The name draws on <em>qamar</em>, Arabic for moon.</span> <span>I chose it for the quiet mood it suggests,</span> <span>then shaped it with a French-influenced accent to give the name its own rhythm.</span></p>
     <p class="qame-anticipation"><span>More about the brand is</span> <strong>coming soon.</strong></p>
+    <a class="qame-experience-link" href="qame/">Enter the QAMÉ experience <span aria-hidden="true">↗</span></a>
    </div>
    <figure class="qame-film qame-portrait-film">
-    <div class="qame-moonlight" aria-hidden="true"><i></i><i></i><i></i></div>
-    <video src="qame-film.mp4" poster="qame-film-poster.webp" width="1920" height="1080" muted playsinline loop preload="none" aria-label="QAMÉ coffee brand concept film"></video>
-    <figcaption><button type="button" class="qame-sound" aria-label="Unmute QAMÉ film">Unmute</button></figcaption>
+    <div class="studio-scene" data-scene="brand" aria-hidden="true"></div>
+    <video src="qame-film.mp4" poster="qame-film-poster.webp" width="1920" height="1080" muted playsinline loop preload="auto" aria-label="QAMÉ coffee brand concept film"></video>
    </figure>
   </div>
  </section>

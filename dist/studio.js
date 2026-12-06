@@ -229,37 +229,6 @@ document.querySelectorAll('.project, .build-bay').forEach(project => projectObse
   });
 }
 
-for (const feature of document.querySelectorAll('.qame-film')) {
-  const film = feature.querySelector('video');
-  const sound = feature.querySelector('.qame-sound');
-  let inView = false;
-
-  function syncFilm() {
-    if (inView && !reduced.matches && !document.hidden && !document.body.classList.contains('motion-paused')) {
-      film.play().catch(() => {});
-    } else {
-      film.pause();
-    }
-  }
-  function syncSound() {
-    sound.textContent = film.muted ? 'Unmute' : 'Mute';
-    sound.setAttribute('aria-label', sound.textContent + ' QAMÉ film');
-  }
-  sound.addEventListener('click', () => {
-    film.muted = !film.muted;
-    syncFilm();
-  });
-  film.addEventListener('volumechange', syncSound);
-  new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
-    syncFilm();
-  }).observe(film);
-  reduced.addEventListener('change', syncFilm);
-  document.addEventListener('visibilitychange', syncFilm);
-  document.addEventListener('studio-motion', syncFilm);
-  syncSound();
-}
-
 {
   const qame = document.querySelector('#qame');
   if (qame && 'IntersectionObserver' in window) {

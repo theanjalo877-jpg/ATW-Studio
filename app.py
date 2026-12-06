@@ -59,7 +59,12 @@ def portfolio_html(revision, view="home"):
     styles = (ASSETS / "studio.css").read_text(encoding="utf-8")
     page = page.replace('<link rel="stylesheet" href="maison.css">', f"<style>{(ASSETS / 'maison.css').read_text(encoding='utf-8')}</style>")
     page = inline_maison_script(page, "maison.js")
+    scene_styles = (ASSETS / "studio-scenes.css").read_text(encoding="utf-8")
+    page = page.replace('<link rel="stylesheet" href="studio-scenes.css">', f"<style>{scene_styles}</style>")
+    page = page.replace('href="qame/"', 'href="/?experience=qame" target="_blank" rel="noopener noreferrer"')
     script = (ASSETS / "studio.js").read_text(encoding="utf-8")
+    scenes = (ASSETS / "studio-scenes.js").read_text(encoding="utf-8")
+    page = page.replace('<script src="studio-scenes.js" defer></script>', "")
     page = page.replace('<script src="studio.js" defer></script>', "")
     for name in ("storm.js", "rocks.js", "bottle.js"):
         page = page.replace(f'<script src="after-hours/{name}" defer></script>', "")
@@ -73,12 +78,15 @@ def portfolio_html(revision, view="home"):
     page = page.replace('"meridian/frames/orbit/000.webp"', '"' + watch_frame_url("orbit/000.webp") + '"')
     page = page.replace('href="after-hours/"', 'href="/?experience=after-hours" target="_blank" rel="noopener noreferrer"')
     page = page.replace(f'"{FRAGRANCE_POSTER}"', f'"{webp_data_url(FRAGRANCE_POSTER)}"')
-    if view != "brand":
-        return page.replace("</body>", f"<script>{routes}</script><script>{script}</script></body>")
     watch_page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
     three, model, *_ = re.findall(r"<script>(.*?)</script>", watch_page, flags=re.S)
+    runtime_script = f'<script type="text/plain" id="three-runtime">{three}</script>'
+    scripts = f"<script>{routes}</script><script>{script}</script><script>{scenes}</script>"
+    if view != "brand":
+        runtime_script = runtime_script if view in {"home", "web", "studies"} else ""
+        return page.replace("</body>", f"{runtime_script}{scripts}</body>")
     preview_script = f"""
-<script type="text/plain" id="three-runtime">{three}</script>
+{runtime_script}
 <script type="text/plain" id="watch-renderer">{model}</script>
 <script>
 const watchPreview = document.querySelector('.collection-watch');
@@ -96,7 +104,20 @@ if (watchPreview) watchLoader.observe(watchPreview);
     storm = (fragrance / "storm.js").read_text(encoding="utf-8")
     rocks = (fragrance / "rocks.js").read_text(encoding="utf-8")
     bottle = (fragrance / "bottle.js").read_text(encoding="utf-8")
-    return page.replace("</body>", f"<script>{storm}</script><script>{rocks}</script><script>{bottle}</script>{preview_script}<script>{routes}</script><script>{script}</script></body>")
+    return page.replace("</body>", f"<script>{storm}</script><script>{rocks}</script><script>{bottle}</script>{preview_script}{scripts}</body>")
+
+
+@st.cache_data(max_entries=2, show_spinner=False)
+def qame_html(revision):
+    assets = ASSETS / "qame"
+    page = (assets / "index.html").read_text(encoding="utf-8")
+    styles = (assets / "editorial.css").read_text(encoding="utf-8")
+    script = (assets / "editorial.js").read_text(encoding="utf-8")
+    return (page.replace('<link rel="stylesheet" href="editorial.css">', f"<style>{styles}</style>")
+            .replace('<script src="editorial.js" defer></script>', f"<script defer>{script}</script>")
+            .replace('src="../qame-film.mp4"', 'src="qame-film.mp4"')
+            .replace('"../qame-film-poster.webp"', f'"{webp_data_url("qame-film-poster.webp")}"')
+            .replace('href="../?work=brand#qame"', 'href="/?work=brand#qame" target="_blank" rel="noopener noreferrer"'))
 
 
 def inline_maison_script(page, url):
@@ -170,7 +191,7 @@ def experience_revisions():
     poster = ASSETS / FRAGRANCE_POSTER
     return (
         asset_revision((*maison, ASSETS / "index.html", ASSETS / "studio.css",
-                        ASSETS / "studio.js", ASSETS / "portfolio-pages.js", *ASSETS.glob("*.webp"), watch_index,
+                        ASSETS / "studio.js", ASSETS / "studio-scenes.js", ASSETS / "studio-scenes.css", ASSETS / "portfolio-pages.js", *ASSETS.glob("*.webp"), watch_index,
                         meridian / "frames/orbit/000.webp", poster, fragrance / "bottle.js", fragrance / "storm.js", fragrance / "rocks.js")),
         asset_revision((*maison, watch_index, *meridian.glob("calderis-*.jpg"),
                         *meridian.glob("frames/*/poster.webp"), meridian / "sand.js",
@@ -208,20 +229,24 @@ if work_view not in WORK_PAGES:
     work_view = "home"
 is_watch = experience in {"meridian", "emirati"}
 is_fragrance = experience == "after-hours"
+is_qame = experience == "qame"
 page_title = f"{WORK_PAGES[work_view]} · ATW Studio" if work_view != "home" else "ATW Studio · Anjalo Theophine Wilson"
 if is_watch:
     page_title = "Meridian · L. Calderis · ATW Studio"
 elif is_fragrance:
     page_title = "After Hours · Midnight Extrait de Parfum"
+elif is_qame:
+    page_title = "QAMÉ · The Evening Cup"
 st.set_page_config(
     page_title=page_title,
     layout="wide",
 )
+shell_background = "#0b0e0c" if is_watch or is_fragrance else "#110E0C"
 st.html("""
 <style>
 html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],
 [data-testid="stMainBlockContainer"],.st-key-portfolio_viewport{
-    background:#0b0e0c;
+    background:PORTFOLIO_BACKGROUND;
 }
 [data-testid="stMainBlockContainer"]{max-width:none;padding:0}
 #MainMenu,[data-testid="stHeader"],[data-testid="stToolbar"],[data-testid="stFooter"]{display:none}
@@ -239,10 +264,10 @@ body:has(.st-key-portfolio_viewport iframe),
     height:100vh!important;
     height:100dvh!important;
     border:0;
-    background:#0b0e0c;
+    background:PORTFOLIO_BACKGROUND;
 }
 </style>
-""")
+""".replace("PORTFOLIO_BACKGROUND", shell_background))
 if experience == "emirati":
     st.query_params["experience"] = "meridian"
 portfolio, meridian, fragrance = warm_experiences(*experience_revisions())
@@ -250,8 +275,15 @@ if is_watch:
     page = meridian
 elif is_fragrance:
     page = fragrance
+elif is_qame:
+    qame_assets = ASSETS / "qame"
+    page = qame_html(asset_revision((
+        qame_assets / "index.html", qame_assets / "editorial.css",
+        qame_assets / "editorial.js", ASSETS / "qame-film-poster.webp",
+    )))
 else:
     page = portfolio if work_view == "home" else portfolio_html(experience_revisions()[0], work_view)
+if not (is_watch or is_fragrance):
     for name, url in portfolio_video_urls(page):
         # Resolve media through the app proxy when hosted under a subpath.
         path = url.removeprefix("/") if url.startswith("/media/") else url
