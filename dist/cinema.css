@@ -167,7 +167,8 @@
 }
 .portfolio .cinema-showcase :is(.showcase-flacon-still,.showcase-watch-still) { display:none; }
 .portfolio [data-cinema-tint="after-hours"] .cinema-showcase > img:not(.showcase-flacon-still) { opacity:0; }
-.portfolio [data-cinema-tint="after-hours"] .cinema-showcase .showcase-flacon-still { display:block; }
+.portfolio [data-cinema-tint="after-hours"] .cinema-showcase .showcase-flacon-still { display:block; filter:brightness(1.18); }
+.portfolio [data-cinema-tint="after-hours"] .cinema-showcase { background:transparent; }
 
 .portfolio [data-cinema-tint="meridian"] .cinema-showcase > img:not(.showcase-watch-still) { opacity:0; }
 .portfolio [data-cinema-tint="meridian"] .cinema-showcase .showcase-watch-still { display:block; }
@@ -213,8 +214,7 @@
 .study-banner:has(.atmosphere-studies.is-cinema-ready) .study-banner-art { opacity:0; }
 .portfolio .study-banner-editorial .study-intro { z-index:2; }
 .cinema-showcase .atmosphere { display:none; }
-[data-cinema-tint="meridian"] .cinema-showcase .atmosphere-meridian,
-[data-cinema-tint="after-hours"] .cinema-showcase .atmosphere-afterhours { display:block; }
+[data-cinema-tint="meridian"] .cinema-showcase .atmosphere-meridian { display:block; }
 .portfolio .collection-panel.cinema-collection .collection-glimpse { background:transparent; }
 .portfolio .collection-panel > .atmosphere { inset:0 13%; }
 .stage .shot-art .atmosphere { inset:0; }

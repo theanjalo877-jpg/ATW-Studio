@@ -729,8 +729,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const shoulderSeal = addSeal(.27,0,.733,1);
   const heelSeal = addSeal(.145,.295,-1.32,.48);
 
-  const key = new T.DirectionalLight(0xe2ebff, 1.1);
-  const rim = new T.DirectionalLight(0x9ec0eb, .8);
+  const key = new T.DirectionalLight(0xe2ebff, inspectionPreview ? 1.75 : 1.1);
+  const rim = new T.DirectionalLight(0x9ec0eb, inspectionPreview ? 2.1 : .8);
   key.position.set(-3, 2, 3);
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
@@ -745,9 +745,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
   const editorial = story?.querySelector('.fragrance-editorial');
   const stormToggle = mount.closest('.fragrance-page')?.querySelector('[data-storm]');
-  const storm = story || orbit ? createLuxuryStorm(T, rim, orbit, orbit ? interaction : document.documentElement) : null;
+  const hasLandscape = Boolean(story || (orbit && !inspectionPreview));
+  const storm = hasLandscape ? createLuxuryStorm(T, rim, orbit, orbit ? interaction : document.documentElement) : null;
   let stormEnabled = Boolean(storm);
-  const terrain = story || orbit ? basaltLandscape(T, orbit) : null;
+  const terrain = hasLandscape ? basaltLandscape(T, orbit) : null;
   const rocks = terrain?.rocks ?? [];
   for (const {mesh} of rocks) {
     mesh.receiveShadow = true;
