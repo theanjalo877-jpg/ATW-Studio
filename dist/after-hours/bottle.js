@@ -281,7 +281,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const T = window.THREE;
   const story = mount.closest('[data-fragrance-story]');
   const inspectionPreview = mount.hasAttribute('data-inspection');
-  const previewGlass = orbit || inspectionPreview;
+  const floatingPreview = orbit || inspectionPreview;
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0, 0);
@@ -305,8 +305,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }));
   glass.renderOrder = 2;
   glass.material.onBeforeCompile = shader => {
-    shader.uniforms.pitchBlack = {value: new T.Color(previewGlass ? 0x101927 : 0x020305)};
-    shader.uniforms.sapphire = {value: new T.Color(previewGlass ? 0x214872 : 0x071729)};
+    shader.uniforms.pitchBlack = {value: new T.Color(0x020305)};
+    shader.uniforms.sapphire = {value: new T.Color(0x071729)};
     shader.vertexShader = 'varying float glassHeight;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       glassHeight = (position.y + ${-bodyBase}) / ${bodyHeight};
@@ -314,7 +314,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     shader.fragmentShader = 'varying float glassHeight; uniform vec3 pitchBlack, sapphire;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
-      float blue = 1.0 - smoothstep(.06, ${previewGlass ? .72 : .35}, glassHeight);
+      float blue = 1.0 - smoothstep(.06, .35, glassHeight);
       diffuseColor.rgb = mix(pitchBlack, sapphire, blue);
     `).replace('#include <opaque_fragment>', `
       float edge = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 5.0);
@@ -323,10 +323,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       outgoingLight = outgoingLight - specular + specular * mix(.21, .62, edge);
       outgoingLight += vec3(.025, .032, .044) * edge;
       outgoingLight += vec3(.0065, .018, .044) * blueGlow * (.24 + edge * 1.35);
-      ${previewGlass ? `
-        outgoingLight += mix(vec3(.014,.022,.042),vec3(.026,.065,.145),blue) * (.74 + edge * .22);
-        diffuseColor.a = 1.0;
-      ` : `diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);`}
+      diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);
       #include <opaque_fragment>
     `);
   };
@@ -356,7 +353,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   };
   punt.renderOrder = 1;
   bottle.add(punt);
-  const uplight = new T.PointLight(0x346b9d, 1.35, 3.0, 2);
+  const uplight = new T.PointLight(floatingPreview ? 0x614b4a : 0x346b9d, 1.35, 3.0, 2);
   uplight.position.set(-.14, -1.95, .48);
   bottle.add(uplight);
 
@@ -729,8 +726,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const shoulderSeal = addSeal(.27,0,.733,1);
   const heelSeal = addSeal(.145,.295,-1.32,.48);
 
-  const key = new T.DirectionalLight(0xe2ebff, inspectionPreview ? 1.75 : 1.1);
-  const rim = new T.DirectionalLight(0x9ec0eb, inspectionPreview ? 2.1 : .8);
+  const key = new T.DirectionalLight(0xe2ebff, 1.1);
+  const rim = new T.DirectionalLight(0x9ec0eb, .8);
   key.position.set(-3, 2, 3);
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
@@ -745,7 +742,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const chapters = story ? [...story.querySelectorAll('[data-chapter]')] : [];
   const editorial = story?.querySelector('.fragrance-editorial');
   const stormToggle = mount.closest('.fragrance-page')?.querySelector('[data-storm]');
-  const hasLandscape = Boolean(story || (orbit && !inspectionPreview));
+  const hasLandscape = Boolean(story);
   const storm = hasLandscape ? createLuxuryStorm(T, rim, orbit, orbit ? interaction : document.documentElement) : null;
   let stormEnabled = Boolean(storm);
   const terrain = hasLandscape ? basaltLandscape(T, orbit) : null;
@@ -1130,8 +1127,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const chapter = Math.min(chapterZoom.length - 2, Math.floor(currentProgress));
     const step = smooth(currentProgress - chapter);
     const chapterAngle = story ? T.MathUtils.lerp(chapterYaw[chapter], chapterYaw[chapter + 1], step) : 0;
-    const yawOffset = inspectionPreview ? hoverX * Math.PI :
-      orbit ? Math.sin(orbitAngle) * .48 : orbitAngle + hoverOrbit * (1 - smooth(currentProgress));
+    const yawOffset = floatingPreview
+      ? hoverX * .58 + Math.sin(orbitAngle) * .10
+      : orbitAngle + hoverOrbit * (1 - smooth(currentProgress));
     const phase = Number(slider?.value ?? 100) / 50;
     const scrubWeight = slider?.dataset.touched === 'true' ? smooth(currentProgress - 3) * (1 - smooth(currentProgress - 4)) : 0;
     if (story) storm?.setMood(chapter, step, phase, scrubWeight);
@@ -1260,14 +1258,15 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     chapters[3].scrollIntoView({behavior: reduced.matches ? 'instant' : 'smooth', block: 'start'});
   }, options);
 
-  if (previewGlass) {
+  if (floatingPreview) {
     interaction.addEventListener('pointermove', event => {
       if (event.pointerType === 'touch' || reduced.matches) return;
-      const {left, width} = interaction.getBoundingClientRect();
+      const {left, top, width, height} = interaction.getBoundingClientRect();
       hoverX = T.MathUtils.clamp(2 * (event.clientX-left) / Math.max(1,width) - 1, -1, 1);
+      hoverY = T.MathUtils.clamp(2 * (event.clientY-top) / Math.max(1,height) - 1, -1, 1);
     }, options);
-    interaction.addEventListener('pointerleave', () => { hoverX = 0; }, options);
-    interaction.addEventListener('pointercancel', () => { hoverX = 0; }, options);
+    interaction.addEventListener('pointerleave', () => { hoverX = hoverY = 0; }, options);
+    interaction.addEventListener('pointercancel', () => { hoverX = hoverY = 0; }, options);
   }
 
   if (story) {
