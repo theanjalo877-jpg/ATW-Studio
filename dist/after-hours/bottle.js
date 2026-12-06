@@ -364,13 +364,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const causticTime = {value: 0};
   const causticEnergy = {value: 0};
   const fluidMotion = {value: new T.Vector3()};
-  const liquidHighlight = {value: 0};
   filmMaterial.onBeforeCompile = shader => {
     shader.uniforms.causticTime = causticTime;
     shader.uniforms.causticEnergy = causticEnergy;
     shader.uniforms.fluidMotion = fluidMotion;
-    shader.uniforms.liquidHighlight = liquidHighlight;
-    shader.fragmentShader = "uniform float causticTime, causticEnergy, liquidHighlight; uniform vec3 fluidMotion;\n" + shader.fragmentShader;
+    shader.fragmentShader = "uniform float causticTime, causticEnergy; uniform vec3 fluidMotion;\n" + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       // Keep the main face clear; the liquid reads through the grazing
       // reflections instead of a filled colour or a second transmission pass.
@@ -389,8 +387,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
           + sin(vViewPosition.y * 32. + causticTime) + fluidMotion.x * 11. + fluidMotion.y * 9. + fluidMotion.z * 5.), 9.);
         outgoingLight += transmission * vec3(.037,.077,.13) * (.65 + grazing);
         outgoingLight += vec3(.65,.29,.085) * filament * (.12 + causticEnergy) * (.35 + grazing);
-        outgoingLight += vec3(.30,.18,.079) * liquidHighlight * (.35 + grazing);
-        diffuseColor.a = clamp(diffuseColor.a + .05 + .15 * filament + .15 * liquidHighlight, 0., .57);
+        diffuseColor.a = clamp(diffuseColor.a + .05 + .15 * filament, 0., .57);
       ` : ''}
       #include <opaque_fragment>
     `);
@@ -895,11 +892,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
 
   const inspection = story ? {
-    cap: ['Crystal cap','Smoked optical crystal · 1.58 IOR · brushed chrome liner',stopper],
-    atomizer: ['Atomizer','Mirror chrome actuator · radial-brushed champagne collar',collar.material],
-    liquid: ['Liquid extract','32% extrait · mineral-blue depth and amber caustics',null],
-    punt: ['Glass punt','Thick optical crystal · recessed base with refractive edge',punt.material],
-    stone: ['Basalt stone','Opaque volcanic basalt · porous grain and wet mineral ridges',null],
+    cap: ['Crystal cap','Smoked optical crystal · 1.58 IOR · brushed chrome liner'],
+    atomizer: ['Atomizer','Mirror chrome actuator · radial-brushed champagne collar'],
+    liquid: ['Liquid extract','32% extrait · mineral-blue depth and amber caustics'],
+    punt: ['Glass punt','Thick optical crystal · recessed base with refractive edge'],
+    stone: ['Basalt stone','Opaque volcanic basalt · porous grain and wet mineral ridges'],
   } : null;
   const inspectionButtons = story ? [...story.querySelectorAll('[data-inspect]')] : [];
   const inspectionCaption = story?.querySelector('[data-inspection-caption]');
@@ -908,37 +905,21 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const inspectionPointer = new T.Vector2();
   const inspectionTargets = story ? new Map([
     [cap,'cap'],[atomizer,'atomizer'],[collar,'atomizer'],[punt,'punt'],
-    [liquid.children[0],'liquid'],[liquid.children[1],'liquid'],
     ...rocks.map(({mesh}) => [mesh,'stone']),
   ]) : null;
   const inspectionObjects = inspectionTargets ? [...inspectionTargets.keys()] : [];
-  const stoneAccent = story ? new T.PointLight(0xc89d6c,0,4,2) : null;
-  if (stoneAccent) scene.add(stoneAccent);
-  let selectedPart, activePart, hitPart;
+  let selectedPart, activePart;
   let needsPick = false;
   function showInspection(id) {
     if (id === activePart) return;
-    const previous = inspection?.[activePart]?.[2];
-    if (previous) {
-      previous.emissive.setHex(previous.userData.inspectionColor);
-      previous.emissiveIntensity = previous.userData.inspectionEmission;
-    }
     activePart = id;
     const part = inspection[id];
-    liquidHighlight.value = Number(id === 'liquid');
-    stoneAccent.intensity = id === 'stone' ? 1.2 : 0;
     inspectionCaption.hidden = !part;
     if (!part) return;
-    const [name,spec,material] = part;
+    const [name,spec] = part;
     const [title,detail] = inspectionCaption.children;
     title.textContent = name;
     detail.textContent = spec;
-    if (material) {
-      material.userData.inspectionEmission = material.emissiveIntensity;
-      material.userData.inspectionColor = material.emissive.getHex();
-      if (material.emissive.getHex() === 0) material.emissive.set(0x91623a);
-      material.emissiveIntensity = material.userData.inspectionEmission + .22;
-    }
   }
   function inspectPointer() {
     if (needsPick && !selectedPart && pointerId === null) {
@@ -947,15 +928,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       const hit = inspectionRay.intersectObjects(inspectionObjects,true)[0];
       let object = hit?.object;
       while (object && !inspectionTargets.has(object)) object = object.parent;
-      hitPart = inspectionTargets.get(object);
-      if (hitPart === 'stone') stoneAccent.position.copy(hit.point).add(new T.Vector3(0,.75,.28));
-      showInspection(hitPart);
+      showInspection(inspectionTargets.get(object));
     }
   }
   inspectionButtons.forEach(button => button.addEventListener('click', () => {
     selectedPart = selectedPart === button.dataset.inspect ? undefined : button.dataset.inspect;
     inspectionButtons.forEach(item => item.setAttribute('aria-pressed',String(item.dataset.inspect === selectedPart)));
-    if (selectedPart === 'stone') stoneAccent.position.copy(ledge).add(new T.Vector3(0,.7,0));
     showInspection(selectedPart);
     inspectionSpec.textContent = inspection[selectedPart]?.[1] || '';
   },options));
@@ -1189,7 +1167,6 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       camera.position.y = .32 + aimY;
       camera.lookAt(aimX, aimY, 0);
       cap.position.y = .86 * expansion ** 1.36;
-      liquid.position.set(.88 * expansion, .12 * expansion, 0);
       collar.position.y = .14 * expansion;
       atomizer.position.y = .40 * expansion;
 
