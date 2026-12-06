@@ -1279,3 +1279,37 @@ section[id],footer[id]{scroll-margin-top:18px}
   42%{transform:scale(1.025)}
  }
 }
+
+#qame.qame-feature{
+ position:relative;width:100%;margin:clamp(24px,5vw,72px) auto;
+ border:0;border-radius:0;isolation:isolate;background:#110e0c;
+}
+#qame .qame-editorial{
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr);
+ align-items:center;min-height:clamp(560px,69vw,900px);padding:clamp(40px,9vw,130px) clamp(22px,8vw,124px) 94px;
+}
+#qame .qame-portrait-film{
+ position:absolute;inset:0;isolation:auto;width:100%;height:100%;
+}
+#qame .qame-film video{
+ width:100%;height:100%;aspect-ratio:auto;object-fit:cover;object-position:50% 46%;
+ border:0;border-radius:0;
+}
+#qame .qame-moonlight{display:none}
+#qame .qame-editorial::after{
+ content:"";position:absolute;z-index:1;inset:0;pointer-events:none;
+ background:linear-gradient(90deg,#110e0ce8 0%,#110e0cb0 36%,#110e0c18 75%),
+  linear-gradient(180deg,#0b0e0c 0%,transparent 16%,transparent 76%,#0b0e0c 100%);
+}
+#qame .qame-story{position:relative;z-index:2;text-shadow:0 2px 14px #110e0c}
+#qame .qame-film figcaption{
+ position:absolute;z-index:3;inset:auto clamp(22px,8vw,124px) 25px;
+ margin:0;justify-content:flex-end;pointer-events:none;
+}
+#qame .qame-film button{pointer-events:auto;background:#110e0cdd}
+@media(max-width:620px){
+ #qame .qame-editorial{min-height:650px;align-items:end}
+ #qame .qame-editorial::after{
+  background:linear-gradient(180deg,#0b0e0c 0%,#110e0c20 16%,#110e0c44 33%,#110e0ce8 78%,#0b0e0c 100%);
+ }
+}
