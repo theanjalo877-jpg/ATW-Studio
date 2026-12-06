@@ -41,7 +41,11 @@
     const story = chapter?.closest('.fragrance-story');
     let centered = false;
     function blendChapter() {
-      story?.classList.toggle('is-cinema-chapter', centered && host.classList.contains('is-cinema-ready'));
+      if (!story) return;
+      const active = centered && host.classList.contains('is-cinema-ready');
+      if (story.classList.contains('is-cinema-chapter') === active) return;
+      story.classList.toggle('is-cinema-chapter',active);
+      story.dispatchEvent(new Event('cinema-chapter'));
     }
     if (chapter) {
       new IntersectionObserver(([event]) => {

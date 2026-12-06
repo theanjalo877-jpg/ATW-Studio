@@ -1104,7 +1104,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   const projectedStrike = new T.Vector3();
   function update(now) {
-    if (!visible) return;
+    if (!visible || story?.classList.contains('is-cinema-chapter')) return;
     const interval = previous ? now - previous : 1000 / 60;
     if (story && opticalBudget > 1 && interval < 3000) {
       slowFrames = interval > 32 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
@@ -1269,6 +1269,15 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     else storm?.clearFlash();
   }, {threshold: [0, .00001]});
   visibility.observe(orbit ? interaction : mount);
+  story?.addEventListener('cinema-chapter', () => {
+    cancelAnimationFrame(frame);
+    previous = 0;
+    if (story.classList.contains('is-cinema-chapter')) {
+      storm?.clearFlash();
+    } else if (visible) {
+      frame = requestAnimationFrame(update);
+    }
+  }, options);
   slider?.addEventListener('input', () => {
     slider.dataset.touched = 'true';
     updateLiquid();
