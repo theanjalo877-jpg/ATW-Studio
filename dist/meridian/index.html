@@ -225,6 +225,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   if (!gl) return;
   const T = window.THREE;
   const render = new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
+  render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
   render.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(36,1,.1,115);
@@ -257,7 +258,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   const brushing=new T.CanvasTexture(grainCanvas);
   brushing.wrapS=brushing.wrapT=T.RepeatWrapping;brushing.repeat.set(1,2);
-  brushing.anisotropy=Math.min(4,render.capabilities.getMaxAnisotropy());
+  brushing.anisotropy=render.capabilities.getMaxAnisotropy();
   const metal=(color,roughness=.36,brushed=false)=>new T.MeshStandardMaterial({
     color,metalness:.90,flatShading:false,roughness,roughnessMap:brushed?brushing:null,envMapIntensity:1.24,
   });
@@ -337,7 +338,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const plate=document.createElement('canvas');plate.width=plate.height=size;
     const ink=plate.getContext('2d');
     const mask=new T.CanvasTexture(plate);
-    mask.anisotropy=Math.min(8,render.capabilities.getMaxAnisotropy());
+    mask.anisotropy=render.capabilities.getMaxAnisotropy();
     const uniforms={etch:{value:mask},beam:{value:-.3},glow:{value:0}};
     const finish=new T.ShaderMaterial({
       transparent:true,depthWrite:false,uniforms,
@@ -597,19 +598,19 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     ctx.fillStyle='#f3e1b4';ctx.font='500 222px StudioDisplay, Georgia';ctx.fillText('A T W',c,960);
     ctx.fillStyle='#c1aa79';ctx.font='63px Georgia';ctx.fillText('T O U R B I L L O N',c,3620);
   }
-  const map=new T.CanvasTexture(texture);map.colorSpace=T.SRGBColorSpace;map.anisotropy=Math.min(8,render.capabilities.getMaxAnisotropy());
+  const map=new T.CanvasTexture(texture);map.colorSpace=T.SRGBColorSpace;map.anisotropy=render.capabilities.getMaxAnisotropy();
   document.fonts.load('500 104px StudioDisplay').catch(()=>{}).then(()=>{engrave();map.needsUpdate=true;});
   const geo=new T.ShapeGeometry(shape,radialSegments);
   const pos=geo.attributes.position,uv=geo.attributes.uv;
   for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i)/3.18+.5,pos.getY(i)/3.18+.5);
   mesh(dial,geo,new T.MeshStandardMaterial({map,roughness:.40,metalness:.40,envMapIntensity:.58}));
   const signatureInk=document.createElement('canvas');
-  const signatureDensity=preview?1:2;
+  const signatureDensity=2;
   signatureInk.width=768*signatureDensity;signatureInk.height=112*signatureDensity;
   const signatureBrush=signatureInk.getContext('2d');
   signatureBrush.scale(signatureDensity,signatureDensity);
   const signatureMap=new T.CanvasTexture(signatureInk);
-  signatureMap.anisotropy=Math.min(8,render.capabilities.getMaxAnisotropy());
+  signatureMap.anisotropy=render.capabilities.getMaxAnisotropy();
   function engraveSignature(){
     signatureBrush.clearRect(0,0,768,112);
     signatureBrush.font='400 106px "Pinyon Script", "Apple Chancery", Georgia, serif';
@@ -685,7 +686,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   mesh(balance,new T.TubeGeometry(new T.CatmullRomCurve3(spring),128,.009,6,false),steel);
   const hands=group(0,0,.42,[.9,0,2.85]);
   const movement=[];
-  for(const [angle,length,width] of [[-.92,.88,.11],[.87,1.19,.085]]){
+  for(const [length,width] of [[.88,.11],[1.19,.085]]){
     const pointer=new T.Shape();
     pointer.moveTo(-width*.45,-.12);pointer.lineTo(width*.45,-.12);
     pointer.lineTo(width*.54,length*.71);pointer.lineTo(0,length);
@@ -693,7 +694,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const hand=mesh(hands,machinedExtrusion(pointer,{
       depth:.009,bevelSize:.012,bevelThickness:.010,
     }),bronze,0,0,movement.length*.029);
-    movement.push({hand,angle});
+    movement.push(hand);
   }
   cylinder(hands,.046,.027,bevel,0,0,.094);
   const bezel=group(0,0,.36,[1.13,.04,3.35]);
@@ -702,42 +703,53 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   lip.rotation.x=Math.PI/2;
   ring(bezel,1.74,.017,bevel,0,0,.045);ring(bezel,1.567,.017,bronze,0,0,.087);
   ring(bezel,1.624,.010,bevel,0,0,.101);
-  // A curved sapphire surface carries view-dependent edge reflections over the dial.
-  const sapphire=new T.ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{sweep:{value:0},heritage:{value:0},dialClarity:{value:preview?1:.46}},
-    vertexShader:`varying vec3 n;varying vec3 v;varying float rim;
-      void main(){vec4 mv=modelViewMatrix*vec4(position,1.0);
-        n=normalize(normalMatrix*normal);v=-mv.xyz;rim=length(position.xz)/1.554;
-        gl_Position=projectionMatrix*mv;}`,
-    fragmentShader:`varying vec3 n;varying vec3 v;varying float rim;uniform float sweep;uniform float heritage;uniform float dialClarity;
-      void main(){float graze=pow(1.0-max(0.0,dot(normalize(n),normalize(v))),3.2);
-        vec3 reflection=reflect(-normalize(v),normalize(n));
-        float ribbon=pow(max(0.0,1.0-abs(reflection.x-sweep+.28*reflection.y)),38.0);
-        ribbon*=smoothstep(-.3,.65,reflection.y);
-        float prism=smoothstep(.20,.71,reflection.y+.30*reflection.x);
-        vec3 edge=mix(vec3(.61,.26,.23),vec3(.30,.58,.45),prism);
-        vec3 coating=mix(vec3(.54,.68,.77),edge,graze*.62);
-        float tint=.008+.30*graze+.17*ribbon*mix(dialClarity,1.0,smoothstep(.67,.97,rim));
-        float rimBand=smoothstep(.72,.98,rim);
-        float silkArc=pow(max(0.0,1.0-abs(reflection.x-sweep+.31*reflection.y)),12.0);
-        float fringe=sin(10.0*(reflection.y+reflection.x*.22)+sweep*4.0);
-        vec3 silk=mix(vec3(.74,.55,.24),vec3(.079,.27,.208),smoothstep(-.55,.55,fringe));
-        silk=mix(silk,vec3(.969,.961,.941),pow(1.0-abs(fringe),4.0)*.78);
-        float accent=rimBand*silkArc*heritage;
-        vec3 surface=mix(coating,vec3(.98,.92,.77),ribbon);
-        gl_FragColor=vec4(mix(surface,silk,accent*.62),tint+accent*.10);}`,
-  });
+  // Keep the dial unobstructed by limiting the sapphire reflection to the rim.
   const dome=new T.SphereGeometry(5.8,radialSegments,32,0,Math.PI*2,0,Math.asin(1.554/5.8));
   const crystal=new T.MeshPhysicalMaterial({
-    color:0xeef2ff,ior:1.77,transmission:.92,thickness:.12,roughness:.07,
-    iridescence:.20,iridescenceIOR:1.38,iridescenceThicknessRange:[160,260],
-    transparent:true,depthWrite:false,opacity:.35,
+    color:0xeef2ff,ior:1.77,transmission:0,transparent:true,opacity:.12,
+    roughness:.01,metalness:.05,clearcoat:1,clearcoatRoughness:.01,depthWrite:false,
   });
+  crystal.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float crystalRadius;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      crystalRadius=length(position.xz)/1.554;
+    `);
+    shader.fragmentShader='varying float crystalRadius;\n'+shader.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 N=normalize(normal);
+      vec3 V=normalize(vViewPosition);
+      float fresnel=pow(1.0-max(dot(N,V),0.0),6.0);
+      float rim=smoothstep(.83,.99,crystalRadius);
+      diffuseColor.a*=fresnel*rim;
+      #include <opaque_fragment>
+    `);
+  };
   const glass=mesh(bezel,dome,crystal,0,0,-5.60);
   glass.rotation.x=Math.PI/2;
-  const cap=mesh(bezel,dome,sapphire,0,0,-5.598);
-  cap.rotation.x=Math.PI/2;
-  cap.renderOrder=3;
+  glass.renderOrder=3;
+
+  function updateMechanicalMovement(){
+    const now=new Date();
+    const seconds=now.getSeconds()+now.getMilliseconds()/1000;
+    const minutes=now.getMinutes()+seconds/60;
+    const hours=now.getHours()%12+minutes/60;
+    const ticks=seconds*8;
+    const fraction=ticks%1;
+    // Each escapement step eases into its next tick, then holds briefly.
+    const step=1-Math.pow(1-Math.min(1,fraction/.72),3);
+    const sweepSeconds=(Math.floor(ticks)+step)/8;
+    const turn=Math.PI*2;
+    movement[0].rotation.z=-hours*turn/12;
+    movement[1].rotation.z=-minutes*turn/60;
+    registerSeconds.rotation.z=-sweepSeconds*turn/60;
+
+    // One cage revolution per minute and four balance cycles per second.
+    cage.rotation.z=seconds*turn/60;
+    balance.rotation.z=.63*Math.sin(seconds*turn*4);
+    const elapsed=+now/1000;
+    for(const {cog,teeth,direction} of gearTrain){
+      cog.rotation.z=direction*(elapsed*9/teeth)%turn;
+    }
+  }
 
   // Batch indices, screws, gear teeth and strap links by material and movement layer.
   for (const g of [...layers.map(layer=>layer.g),balance]) {
@@ -778,8 +790,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       lightSignature(signatureAge,elapsed/1000,Math.sin(angle));
       model.rotation.set(.16,-.31+angle,0);
       keyLight.position.set(-4+Math.sin(angle)*3.8,6,6);
-      sapphire.uniforms.sweep.value=-.13+.45*Math.sin(angle);
-      sapphire.uniforms.heritage.value=.21;
+      updateMechanicalMovement();
       render.render(scene,camera);
       preview.dataset.ready='true';
     }
@@ -791,7 +802,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       const {clientWidth:w,clientHeight:h}=preview;
       if(!w||!h||contextLost)return;
-      const nextRatio=Math.min(2,Math.max(1.5,window.devicePixelRatio||1),3840/w,2160/h);
+      const nextRatio=Math.min(window.devicePixelRatio || 1, 2.5);
       if(w===width&&h===height&&ratio===nextRatio)return;
       width=w;height=h;ratio=nextRatio;
       camera.aspect=w/h;
@@ -846,11 +857,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }));
   const visibleArt=new Set();
   let active=-1,progress=0,x=0,y=0,px=0,py=0,frame=0,width=0,height=0;
-  const minimumRatio=()=>innerWidth<760?1.25:1.5;
-  const preferredRatio=()=>Math.min(2,Math.max(window.devicePixelRatio||1,minimumRatio()));
-  let ratio=preferredRatio(),last=0,layout=[];
-  let contextLost=false,mechanicalTime=0,sweep=0,signatureAge=0,lightTime=0;
-  let hovering=false,heritage=0;
+  let last=0,layout=[];
+  let contextLost=false,signatureAge=0,lightTime=0;
   const clamp=T.MathUtils.clamp;
   const smooth=p=>p*p*(3-2*p);
   const ease=(from,to,value)=>smooth(clamp((value-from)/(to-from),0,1));
@@ -864,7 +872,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const {art}=viewport[active];
     width=art.clientWidth;height=art.clientHeight;
     if(!width||!height)return;
-    render.setPixelRatio(Math.min(ratio,3840/width,2160/height));
+    render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
     render.setSize(width,height,false);
     camera.aspect=width/height;camera.updateProjectionMatrix();
   }
@@ -879,9 +887,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const layoutWatcher=new ResizeObserver(cacheLayout);
   sections.forEach(section=>layoutWatcher.observe(section));
   document.fonts.ready.then(cacheLayout);
-  window.addEventListener('resize',()=>{
-    ratio=preferredRatio();cacheLayout();
-  },{passive:true});
+  window.addEventListener('resize',cacheLayout,{passive:true});
   window.addEventListener('scroll',wake,{passive:true});
 
   function moveLight(event){
@@ -892,10 +898,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     wake();
   }
   function resetLight(){
-    hovering=false;x=y=0;wake();
+    x=y=0;wake();
   }
   for(const {art} of viewport){
-    art.addEventListener('pointerenter',()=>{hovering=true;wake();},{passive:true});
+    art.addEventListener('pointerenter',wake,{passive:true});
     art.addEventListener('pointermove',moveLight,{passive:true});
     art.addEventListener('pointerleave',resetLight,{passive:true});
     art.addEventListener('pointercancel',resetLight,{passive:true});
@@ -961,28 +967,13 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         }else caption.textContent=label;
       }
     }
-    mechanicalTime+=delta/1000;
     signatureAge+=delta/1000;
     lightTime+=delta/1000;
     lightSignature(signatureAge,lightTime,px+progress*.55);
-    const t=mechanicalTime;
     for(const {g,base,spread} of layers)g.position.copy(base).addScaledVector(spread,expansion);
-    // Four complete balance oscillations per second, or eight half swings per second.
-    balance.rotation.z=.63*Math.sin(t*Math.PI*8);
-    cage.rotation.z=t*Math.PI/30;
-    for(const {cog,teeth,direction} of gearTrain)cog.rotation.z=direction*t*9/teeth;
-    const beat=t%1,tickEase=1-Math.pow(1-Math.min(1,beat/.24),3);
-    registerSeconds.rotation.z=-(Math.floor(t)+tickEase)*Math.PI*2/60;
-    movement[0].hand.rotation.z=movement[0].angle-t*Math.PI*2/43200;
-    movement[1].hand.rotation.z=movement[1].angle-t*Math.PI*2/3600;
+    updateMechanicalMovement();
     bridges.visible=openBridge.visible=expansion>.045;
     contactMaterial.opacity=.38-.17*expansion;
-    const sweepTarget=-.56+.99*progress+px*.54;
-    sweep=damp(sweep,sweepTarget,delta);
-    sapphire.uniforms.sweep.value=sweep;
-    const heritageTarget=Math.min(.85,Math.max(hovering?.62:0,Math.abs(target-progress)*9,Math.abs(px)*.72+Math.abs(py)*.35));
-    heritage=damp(heritage,heritageTarget,delta);
-    sapphire.uniforms.heritage.value=heritage;
     keyLight.position.set(-4+8*progress+px*6,6-py*4.2,6);
     model.rotation.set((chapter===0?.19:-.1)+py*.13,chapter===0?-.31+progress*Math.PI*2+px*.17:
       chapter===2?-.93+progress*.59+px*.15:-.28+progress*.46+px*.14,chapter===2?-.13:0);
