@@ -838,12 +838,15 @@ if (!reduced.matches && document.querySelector('.fab-copy')) {
   }
 }
 
-const heroSkills = document.querySelector('.hero-skills');
-if (heroSkills && 'IntersectionObserver' in window) {
-  new IntersectionObserver(([entry]) => {
-    if (entry.intersectionRatio >= .45) heroSkills.classList.add('is-visible');
-    else if (!entry.isIntersecting) heroSkills.classList.remove('is-visible');
-  }, {threshold:[0,.45]}).observe(heroSkills);
+const revealGroups = document.querySelectorAll('.hero-copy, .showcase-copy');
+if (revealGroups.length && 'IntersectionObserver' in window) {
+  const revealObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.intersectionRatio >= .15) entry.target.classList.add('is-visible');
+      else if (!entry.isIntersecting) entry.target.classList.remove('is-visible');
+    }
+  }, {threshold:[0,.15]});
+  revealGroups.forEach(group => revealObserver.observe(group));
 }
 
 if ('ResizeObserver' in window) {

@@ -997,24 +997,30 @@ section[id],footer[id]{scroll-margin-top:18px}
 }
 .hero-skills li{display:flex;align-items:baseline;gap:.45rem}
 .hero-skills li::before{content:"•";color:#d7a863}
-.hero-skills li:nth-child(2){--reveal-delay:.2s}
-.hero-skills li:nth-child(3){--reveal-delay:.4s}
-.hero-skills li:nth-child(4){--reveal-delay:.6s}
-.hero-skills li:nth-child(5){--reveal-delay:.8s}
+:is(.hero-skills,.showcase-projects) > li:nth-child(1){--reveal-delay:.16s}
+:is(.hero-skills,.showcase-projects) > li:nth-child(2){--reveal-delay:.32s}
+:is(.hero-skills,.showcase-projects) > li:nth-child(3){--reveal-delay:.48s}
+:is(.hero-skills,.showcase-projects) > li:nth-child(4){--reveal-delay:.64s}
+:is(.hero-skills,.showcase-projects) > li:nth-child(5){--reveal-delay:.8s}
 .qame-editorial{padding-block:clamp(24px,4.8vw,70px)}
 .qame-feature + .collection-fragrance, .collection-fragrance + .atelier-feature{margin-block-start:clamp(22px,3vw,44px)}
 @media(max-width:580px){.hero-skills{grid-template-columns:1fr;gap:.23rem}}
 @media(prefers-reduced-motion:no-preference){
- body:not(.motion-paused) .hero-skills.is-visible li{
-  animation:hero-skill-reveal 1.05s var(--reveal-delay,0s) cubic-bezier(.22,1,.36,1) both
+ body:not(.motion-paused) :is(.hero-copy,.showcase-copy).is-visible
+   :is(.hero-tagline,h2,li:not(:focus-within)){
+  animation:portfolio-copy-reveal 1.05s var(--reveal-delay,0s) cubic-bezier(.22,1,.36,1) both
  }
- body:not(.motion-paused) .hero-skills.is-visible span{
-  background:linear-gradient(105deg,#e8e1cf 35%,#ffe4a0 48%,#fff7d9 51%,#d8ab65 55%,#e8e1cf 65%);
-  background-size:260% 100%;background-clip:text;color:transparent;
-  animation:hero-skill-shine 2.8s var(--reveal-delay,0s) ease both
+ body:not(.motion-paused) :is(.hero-copy,.showcase-copy).is-visible
+   :is(.hero-tagline,h2,.hero-skills span,.showcase-projects li:not(:focus-within) strong){
+  background-image:linear-gradient(105deg,currentColor 35%,#ffe4a0 48%,#fff7d9 51%,#d8ab65 55%,currentColor 65%);
+  background-size:260% 100%;background-clip:text;-webkit-text-fill-color:transparent;
+  animation:portfolio-copy-shine 2.8s var(--reveal-delay,0s) ease both
  }
- @keyframes hero-skill-reveal{from{opacity:0;transform:translateY(7px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
- @keyframes hero-skill-shine{from{background-position:100% 0}to{background-position:0 0}}
+ body:not(.motion-paused) :is(.hero-copy,.showcase-copy).is-visible :is(.hero-tagline,h2){
+  animation:portfolio-copy-reveal 1.05s cubic-bezier(.22,1,.36,1) both,portfolio-copy-shine 2.8s ease both
+ }
+ @keyframes portfolio-copy-reveal{from{opacity:0;transform:translateY(7px);filter:blur(5px)}to{opacity:1;transform:none;filter:none}}
+ @keyframes portfolio-copy-shine{from{background-position:100% 0}to{background-position:0 0}}
 }
 
 .portfolio .collection-fragrance .fragrance-flash-title{
