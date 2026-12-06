@@ -348,6 +348,13 @@ const studyMotionObserver = new IntersectionObserver(entries => {
   for (const {target, isIntersecting} of entries) target.classList.toggle('study-in-view', isIntersecting);
 }, {threshold:.15});
 document.querySelectorAll('.study-banner, .study-card:has(.study-flight)').forEach(card => studyMotionObserver.observe(card));
+const studyPage = document.querySelector('#case-studies');
+if (studyPage) {
+  const flightObserver = new IntersectionObserver(([entry]) => {
+    studyPage.classList.toggle('study-page-in-view', entry.isIntersecting);
+  });
+  flightObserver.observe(studyPage);
+}
 
 if (document.querySelector('.closing-film')) {
   const closing = document.querySelector('.closing-film');

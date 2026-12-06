@@ -269,3 +269,39 @@
 .portfolio #qame .qame-portrait-film > .qame-film-video {
   height:auto; aspect-ratio:16 / 9; object-position:center;
 }
+
+/* Let the library retain the original title reveal, dust and lamp movement. */
+.portfolio #case-studies { position:relative; isolation:isolate; }
+.portfolio #case-studies .study-library-banner { grid-template-rows:auto; }
+.portfolio #case-studies .study-library-banner .study-intro { grid-row:auto; }
+.study-page-flight { position:absolute; inset:0; z-index:3; pointer-events:none; }
+.study-flight-window { position:sticky; top:0; height:100svh; overflow:hidden; }
+.study-sunbeam {
+  position:absolute; inset:-45% -60%;
+  background:
+    radial-gradient(ellipse 14% 40% at 53% 40%,#ffd49c26,transparent 94%),
+    linear-gradient(113deg,transparent 42%,#e5a4640c 47%,#f9cc8c1f 49%,#f6c8890c 52%,transparent 59%);
+  opacity:0; mix-blend-mode:screen;
+}
+.study-crossing {
+  position:absolute; left:-15%; top:25%; width:clamp(52px,8vw,116px); aspect-ratio:3.1;
+  opacity:0;
+  background:linear-gradient(180deg,#bca081,#342c27 38%,#131319);
+  clip-path:polygon(0 55%,9% 55%,17% 39%,24% 39%,21% 55%,37% 54%,58% 11%,65% 10%,56% 53%,83% 50%,94% 48%,100% 55%,94% 65%,59% 66%,48% 91%,41% 91%,46% 66%,11% 66%);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .study-page-in-view .study-sunbeam { animation:study-page-sunlight 20s linear infinite; }
+  .study-page-in-view .study-crossing { animation:study-page-crossing 24s linear infinite; }
+  .motion-paused :is(.study-sunbeam,.study-crossing) { animation-play-state:paused; }
+  @keyframes study-page-sunlight {
+    0% { opacity:0; transform:translateX(-27%); }
+    25% { opacity:.88; }
+    60% { opacity:.75; }
+    84%,100% { opacity:0; transform:translateX(29%); }
+  }
+  @keyframes study-page-crossing {
+    0% { opacity:0; transform:translate3d(0,50px,0) rotate(-10deg) scale(.65); }
+    9%,54% { opacity:.55; }
+    69%,100% { opacity:0; transform:translate3d(125vw,-115px,0) rotate(-7deg) scale(1.08); }
+  }
+}
