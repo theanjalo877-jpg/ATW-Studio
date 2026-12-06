@@ -24,7 +24,7 @@ function loadPortfolioThree() {
 function superellipseContour(sides) {
   return Array.from({length: sides}, (_, i) => {
     const angle = 2 * Math.PI * i / sides;
-    const power = value => Math.sign(value) * Math.abs(value) ** (2 / 3.6);
+    const power = value => Math.sign(value) * Math.abs(value) ** (2 / 2.65);
     return [power(Math.cos(angle)), power(Math.sin(angle))];
   });
 }
@@ -79,7 +79,7 @@ const bodyHeight = 2.55;
 
 function crystalProfile(y) {
   const foot = Math.sqrt(1 - Math.min(1, Math.max(0, (bodyBase + .14 - y) / .14)) ** 2);
-  const shoulder = Math.min(1, Math.max(0, (y - .81) / .12));
+  const shoulder = Math.min(1, Math.max(0, (y - .64) / .29));
   const roll = shoulder ** 3 * (10 + shoulder * (-15 + 6 * shoulder));
   return [.50 - .075 * (1 - foot) - .258 * roll, y, .36 - .063 * (1 - foot) - .118 * roll];
 }
@@ -263,7 +263,7 @@ function machinedWordmark(T) {
       for (let i = 0; i < points.count; i++) {
         const x = points.getX(i), y = points.getY(i);
         const [w, , d] = crystalProfile(y);
-        const glassFace = d * (1 - (Math.abs(x) / w) ** 3.6) ** (1 / 3.6);
+        const glassFace = d * (1 - (Math.abs(x) / w) ** 2.65) ** (1 / 2.65);
         points.setZ(i, points.getZ(i) + glassFace - .001);
       }
       geometry.computeVertexNormals();
@@ -277,6 +277,7 @@ function machinedWordmark(T) {
 function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit = false} = {}) {
   const T = window.THREE;
   const story = mount.closest('[data-fragrance-story]');
+  const inspectionPreview = mount.hasAttribute('data-inspection');
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0, 0);
@@ -1121,7 +1122,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const seconds = Math.min(.05,interval / 1000);
     const elapsed = T.MathUtils.clamp(seconds * 60, .05, 15);
     previous = now;
-    const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .06;
+    const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .055;
     const weight = reduced.matches ? 1 : 1 - (1 - rate) ** elapsed;
     if (!reduced.matches && pointerId === null) {
       spin += velocity * elapsed;
@@ -1157,7 +1158,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const chapter = Math.min(chapterZoom.length - 2, Math.floor(currentProgress));
     const step = smooth(currentProgress - chapter);
     const chapterAngle = story ? T.MathUtils.lerp(chapterYaw[chapter], chapterYaw[chapter + 1], step) : 0;
-    const yawOffset = orbit ? Math.sin(orbitAngle) * .48 : orbitAngle;
+    const yawOffset = inspectionPreview ? hoverX * Math.PI : orbit ? Math.sin(orbitAngle) * .48 : orbitAngle;
     const phase = Number(slider?.value ?? 100) / 50;
     const scrubWeight = slider?.dataset.touched === 'true' ? smooth(currentProgress - 3) * (1 - smooth(currentProgress - 4)) : 0;
     if (story) storm?.setMood(chapter, step, phase, scrubWeight);
@@ -1295,6 +1296,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     explode.setAttribute('aria-pressed', String(manualAssembly));
     chapters[3].scrollIntoView({behavior: reduced.matches ? 'instant' : 'smooth', block: 'start'});
   }, options);
+
+  if (inspectionPreview) {
+    interaction.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch' || reduced.matches) return;
+      const {left, width} = interaction.getBoundingClientRect();
+      hoverX = T.MathUtils.clamp(2 * (event.clientX-left) / Math.max(1,width) - 1, -1, 1);
+    }, options);
+  }
 
   if (story) {
     window.addEventListener('pointermove', event => {

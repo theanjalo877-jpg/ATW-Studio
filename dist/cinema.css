@@ -107,3 +107,22 @@
   .portfolio .studio-visual-heading { grid-template-columns:minmax(0,1fr); }
   .studio-visual-heading .cinema-systems-hero { grid-column:1; grid-row:2; }
 }
+
+.cinema-showcase [data-inspection] {
+  inset:0; width:100%; height:100%; z-index:3;
+}
+.cinema-showcase [data-inspection] canvas {
+  mask-image:var(--cinema-feather);
+  -webkit-mask-image:var(--cinema-feather);
+}
+.cinema-showcase:has([data-inspection]:is([data-ready],.is-rendered):not([hidden])) > :is(video,img) {
+  opacity:0;
+}
+
+.cinema-showcase [data-inspection][hidden] { display:none; }
+
+#qame .qame-film > video:not(.cinema-film) { transition:opacity .6s cubic-bezier(.22,1,.36,1); }
+#qame .qame-film:has(.cinema-film.is-current) > video:not(.cinema-film) { opacity:0; }
+@media(prefers-reduced-motion:reduce) {
+  #qame .qame-film > video:not(.cinema-film) { transition:none; }
+}

@@ -34,7 +34,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(36, 1, .1, 80);
     camera.position.z = 10;
-    const update = {home: sanctuary, brand: espresso, web: dataGlass, studies: aviationGlobe, showcase: showcaseModels}[theme](T, scene);
+    const update = {home: sanctuary, brand: espresso, web: dataGlass, studies: aviationGlobe, showcase: showcaseCup}[theme](T, scene);
     layer.append(renderer.domElement);
     renderer.domElement.addEventListener('webglcontextlost', event => {
       event.preventDefault();
@@ -80,7 +80,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     const dt = Math.min((now - (last || now - 16)) / 1000, .05);
     last = now;
     const moving = canMove();
-    const ease = 1 - Math.exp(-dt * 8);
+    const ease = theme === 'showcase' ? 1 - (1 - .055) ** (dt * 60) : 1 - Math.exp(-dt * 8);
     progress += (target - progress) * ease;
     x += ((moving ? pointerX : 0) - x) * ease;
     y += ((moving ? pointerY : 0) - y) * ease;
@@ -112,7 +112,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
       last = 0;
     }
     startWhenNeeded();
-  }).observe(stage);
+  }).observe(theme === 'showcase' ? layer : stage);
   film?.addEventListener('error', () => {
     film.classList.add('has-media-error');
     startWhenNeeded();
@@ -253,7 +253,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     };
   }
 
-  function showcaseModels(T, scene) {
+  function showcaseCup(T, scene) {
     const display = new T.Group();
     scene.add(display, new T.HemisphereLight('#f6d1a1', '#241d25', 2.2));
     for (const [color, intensity, position] of [
@@ -268,102 +268,22 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     const copper = material('#bb7950', .56);
     const gold = material(brass, .52);
     const cream = material('#efe6d5', .14);
-    const dark = material('#252f38', .53);
-    const teal = material('#318475', .48);
-    const models = new Map();
-    function model(name) {
-      const group = new T.Group();
-      group.visible = false;
-      display.add(group);
-      models.set(name, group);
-      return group;
-    }
     function mesh(group, geometry, finish, x = 0, y = 0, z = 0) {
       const object = new T.Mesh(geometry, finish);
       object.position.set(x, y, z);
       group.add(object);
       return object;
     }
-    const cup = model('qame');
+    const cup = new T.Group();
+    display.add(cup);
     const profile = [[0,-.67],[.45,-.67],[.57,-.56],[.78,.31],[.77,.37],[.69,.35],[.56,-.43],[0,-.43]];
     mesh(cup, new T.LatheGeometry(profile.map(point => new T.Vector2(...point)), 72), cream);
     mesh(cup, new T.CylinderGeometry(.65,.64,.025,64), copper,0,.19);
     mesh(cup, new T.TorusGeometry(.33,.064,12,36), cream,.83,-.03);
     mesh(cup, new T.CylinderGeometry(1.15,1.04,.08,64), gold,0,-.71);
 
-    const watch = model('meridian');
-    mesh(watch, new T.CylinderGeometry(.73,.73,.22,64), gold).rotation.x = Math.PI / 2;
-    mesh(watch, new T.CylinderGeometry(.62,.62,.05,64), dark,0,0,.12).rotation.x = Math.PI / 2;
-    mesh(watch, new T.TorusGeometry(.68,.045,12,64), cream,0,0,.14);
-    for (let i = 0; i < 12; i++) {
-      const angle = i * Math.PI / 6;
-      mesh(watch, new T.BoxGeometry(.026,.09,.022), cream,Math.sin(angle)*.54,Math.cos(angle)*.54,.16).rotation.z = -angle;
-    }
-    mesh(watch, new T.BoxGeometry(.035,.43,.024), gold,-.1,.08,.19).rotation.z = .75;
-    mesh(watch, new T.BoxGeometry(.035,.32,.024), gold,.11,.04,.20).rotation.z = -1.25;
-    for (const side of [-1,1]) for (let i = 0; i < 4; i++) {
-      mesh(watch, new T.BoxGeometry(.55-i*.045,.16,.13), dark,0,side*(.78+i*.19),-.05-i*.075);
-    }
-
-    const fragrance = model('after-hours');
-    const bottle = new T.Shape();
-    bottle.moveTo(-.55,-.94); bottle.lineTo(.55,-.94);
-    bottle.quadraticCurveTo(.65,-.94,.65,-.83); bottle.lineTo(.65,.44);
-    bottle.quadraticCurveTo(.65,.60,.42,.67); bottle.lineTo(-.42,.67);
-    bottle.quadraticCurveTo(-.65,.60,-.65,.44); bottle.lineTo(-.65,-.83);
-    bottle.quadraticCurveTo(-.65,-.94,-.55,-.94);
-    const glass = new T.ExtrudeGeometry(bottle,{depth:.56,bevelSize:.055,bevelThickness:.045,bevelSegments:4});
-    glass.translate(0,0,-.28);
-    mesh(fragrance,glass,material('#152435',.72));
-    mesh(fragrance,new T.CylinderGeometry(.28,.28,.1,36),gold,0,.72);
-    mesh(fragrance,new T.CylinderGeometry(.31,.27,.45,48),dark,0,1);
-
-    const pulse = model('pulse');
-    mesh(pulse,new T.TorusGeometry(.94,.04,12,64),copper);
-    mesh(pulse,new T.TorusGeometry(1.11,.014,10,64),teal,0,0,-.10);
-    const wave = [[-.75,0],[-.33,0],[-.22,.17],[-.12,-.16],[.026,.53],[.18,-.35],[.29,.17],[.40,0],[.75,0]];
-    for (let i = 1; i < wave.length; i++) {
-      const [ax,ay]=wave[i-1], [bx,by]=wave[i];
-      const length = Math.hypot(bx-ax,by-ay);
-      mesh(pulse,new T.BoxGeometry(length+.025,.035,.075),gold,(ax+bx)/2,(ay+by)/2,.08).rotation.z=Math.atan2(by-ay,bx-ax);
-    }
-    const clearview = model('clearview');
-    [.47,.94,.75,1.36,1.78].forEach((height,i) => {
-      mesh(clearview,new T.BoxGeometry(.28,height,.48),i%2?gold:teal,(i-2)*.44,height/2-.91,0);
-    });
-    const careem = model('careem');
-    for (let i=0; i<5; i++) {
-      const angle=i*2*Math.PI/5;
-      const x=Math.cos(angle)*.96, y=Math.sin(angle)*.96;
-      mesh(careem,new T.SphereGeometry(.15,24,16),i%2?gold:teal,x,y);
-      mesh(careem,new T.BoxGeometry(.91,.023,.023),copper,x/2,y/2).rotation.z=angle;
-    }
-    mesh(careem,new T.IcosahedronGeometry(.23,1), cream);
-
-    let active = cup;
-    let changeAt = 0;
-    let lastTime = 0;
-    active.visible = true;
-    const select = target => {
-      const key = target?.closest('[data-project]')?.dataset.project;
-      if (!models.has(key) || active === models.get(key)) return;
-      active.visible = false;
-      active = models.get(key);
-      active.visible = true;
-      changeAt = lastTime;
-      schedule();
-    };
-    const selectAnchor = () => select(document.getElementById(location.hash.slice(1)));
-    stage.addEventListener('focusin',event => select(event.target));
-    stage.addEventListener('pointerover',event => select(event.target));
-    addEventListener('hashchange',selectAnchor);
-    selectAnchor();
-    return (time, scroll, px, py) => {
-      lastTime = time;
-      const reveal = canMove() ? clamp((time-changeAt)*3) : 1;
-      active.scale.setScalar(.79 + .21 * (1-(1-reveal)**3));
-      display.rotation.set(.23+py*.18,Math.sin(time*.52)*.48+px*.4,scroll*.15-.08);
-      display.position.y = Math.sin(time*1.16)*.08;
+    return (_time, _scroll, x, y) => {
+      display.rotation.set(.32 + y * .16, x * Math.PI, 0);
     };
   }
 

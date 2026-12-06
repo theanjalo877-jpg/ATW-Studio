@@ -101,7 +101,7 @@ def portfolio_html(revision, view="home"):
     three, model, *_ = re.findall(r"<script>(.*?)</script>", watch_page, flags=re.S)
     runtime_script = f'<script type="text/plain" id="three-runtime">{three}</script>'
     scripts = f"<script>{routes}</script><script>{script}</script><script>{scenes}</script>"
-    if view != "brand":
+    if view not in {"brand", "home"}:
         runtime_script = runtime_script if view in {"home", "web", "studies"} else ""
         return page.replace("</body>", f"{runtime_script}{scripts}</body>")
     preview_script = f"""

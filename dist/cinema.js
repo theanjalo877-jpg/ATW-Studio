@@ -33,6 +33,25 @@
   document.addEventListener('visibilitychange',schedule);
   document.addEventListener('studio-motion',schedule);
 
+  for (const film of document.querySelectorAll('[data-film="loop"]')) {
+    const layer = film.closest('.cinema-layer');
+    let visible = false;
+    function syncLoop() {
+      if (visible && inMotion()) film.play().catch(() => {});
+      else film.pause();
+    }
+    film.addEventListener('loadeddata', () => layer.classList.add('is-cinema-ready'));
+    film.addEventListener('error', () => layer.classList.remove('is-cinema-ready'));
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) load(film);
+      syncLoop();
+    }).observe(layer);
+    reduced.addEventListener('change',syncLoop);
+    document.addEventListener('visibilitychange',syncLoop);
+    document.addEventListener('studio-motion',syncLoop);
+  }
+
   for (const film of document.querySelectorAll('[data-film="scroll"]')) {
     const section = film.closest('.cinema-layer');
     const host = section.closest('.studio-visual-heading') || section;
@@ -79,13 +98,30 @@
 
   for (const region of document.querySelectorAll('[data-film-preview]')) {
     const films = [...region.querySelectorAll('[data-film="hover"]')];
+    const art = region.querySelector('.cinema-showcase');
+    const inspections = [...region.querySelectorAll('[data-inspection]')];
+    let insideArt = false;
     if (!films.length) continue;
     let active;
     let hovering;
     let focused;
     let visible = false;
 
+    function updateInspection() {
+      const key = focused || hovering;
+      for (const mount of inspections) {
+        mount.hidden = !(insideArt && inMotion() && mount.dataset.inspection === key);
+        if (!mount.hidden && key === 'after-hours' && !mount.dataset.mounted) {
+          mount.dataset.mounted = 'true';
+          loadPortfolioThree().then(() => mountFragrancePreview(mount, art, {orbit: true})).catch(() => {
+            delete mount.dataset.mounted;
+          });
+        }
+      }
+    }
+
     function updatePreview() {
+      updateInspection();
       const key = focused || hovering;
       const next = visible && key && inMotion()
         ? films.find(film => (film.dataset.filmKey || 'default') === key)
@@ -132,6 +168,11 @@
       if (key) hovering = key;
       updatePreview();
     });
+    art?.addEventListener('pointerenter',event => {
+      insideArt = event.pointerType !== 'touch';
+      updateInspection();
+    });
+    art?.addEventListener('pointerleave',() => { insideArt = false; updateInspection(); });
     region.addEventListener('pointerleave',() => { hovering = undefined; updatePreview(); });
     region.addEventListener('focusin',event => { focused = keyFor(event.target); updatePreview(); });
     region.addEventListener('focusout',event => {

@@ -266,7 +266,21 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const bronze=metal(0xd1a766,.37,true), goldEdge=metal(0xe7be7c,.14);
   const graphite=metal(0x121719,.59), strap=metal(0x525d64,.28,true), steel=metal(0x8b9294,.33,true);
   const goldIndex=[bronze,goldEdge];
-  const ruby=metal(0x91354c,.27);
+  const ruby=new T.MeshPhysicalMaterial({color:0x9b111e,roughness:.19,metalness:.08,
+    transmission:.32,thickness:.08,ior:1.76,attenuationColor:new T.Color(0x9b111e),attenuationDistance:.15});
+  const bluedSteel=metal(0x263c60,.26,true);
+  const stripeTile=document.createElement('canvas');
+  stripeTile.width=32;stripeTile.height=8;
+  const stripeContext=stripeTile.getContext('2d');
+  const stripeGradient=stripeContext.createLinearGradient(0,0,32,0);
+  for(const [point,color] of [[0,'#949494'],[.32,'#c5c5c5'],[.86,'#777777'],[1,'#949494']]){
+    stripeGradient.addColorStop(point,color);
+  }
+  stripeContext.fillStyle=stripeGradient;stripeContext.fillRect(0,0,32,8);
+  const geneva=metal(0xb2b9bf,.44);
+  geneva.roughnessMap=new T.CanvasTexture(stripeTile);
+  geneva.roughnessMap.wrapS=T.RepeatWrapping;geneva.roughnessMap.repeat.x=8;
+  geneva.roughnessMap.anisotropy=brushing.anisotropy;
   const layers=[];
   function group(x=0,y=0,z=0,spread=[0,0,0]){
     const g=new T.Group();g.position.set(x,y,z);model.add(g);
@@ -510,6 +524,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     gearTrain.push({cog,teeth,direction:i%2?-1:1});
     cylinder(cog,.072,.11,ruby,0,0,.01);
   }
+  const barrel=group(.58,.49,.17,[2.42,.42,1.20]);
+  ring(barrel,.295,.018,bluedSteel);
+  ring(barrel,.305,.009,goldEdge,0,0,.026);
+  const coil=Array.from({length:113},(_,i)=>{
+    const fraction=i/112, angle=fraction*Math.PI*12, radius=.035+.243*fraction;
+    return new T.Vector3(radius*Math.cos(angle),radius*Math.sin(angle),.034);
+  });
+  mesh(barrel,new T.TubeGeometry(new T.CatmullRomCurve3(coil),112,.008,6,false),bluedSteel);
+  cylinder(barrel,.041,.052,ruby,0,0,.027);
   const contactTile=document.createElement('canvas');contactTile.width=contactTile.height=64;
   const contactBrush=contactTile.getContext('2d');
   const shade=contactBrush.createRadialGradient(32,32,5,32,32,32);
@@ -526,7 +549,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   const bridges=group(0,0,.19,[.66,.08,1.35]);
   for(const [x,y,a] of [[-.58,.45,.4],[.65,.27,-.55]]){
-    const m=box(bridges,.72,.18,.105,bevel,x,y);m.rotation.z=a;
+    const m=box(bridges,.72,.18,.105,geneva,x,y);m.rotation.z=a;
     for(const d of [-.27,.27]) {
       const sx=x+d*Math.cos(a),sy=y+d*Math.sin(a);
       cylinder(bridges,.053,.025,steel,sx,sy,.068);
@@ -541,7 +564,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   arch.bezierCurveTo(.71,-.11,.24,-.27,-.16,.16);
   arch.bezierCurveTo(-.38,.38,-.63,.39,-.84,.17);
   arch.quadraticCurveTo(-1.08,.07,-.99,.24);
-  mesh(openBridge,machinedExtrusion(arch,{depth:.038,bevelSize:.022,bevelThickness:.014}),bevel);
+  mesh(openBridge,machinedExtrusion(arch,{depth:.038,bevelSize:.022,bevelThickness:.014}),geneva);
   for(const [x,y] of [[-.91,.22],[-.18,.30],[.93,.39]]){
     cylinder(openBridge,.061,.038,steel,x,y,.065);
     box(openBridge,.072,.011,.009,titanium,x,y,.086).rotation.z=x*2;
@@ -705,7 +728,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         vec3 surface=mix(coating,vec3(.98,.92,.77),ribbon);
         gl_FragColor=vec4(mix(surface,silk,accent*.62),tint+accent*.10);}`,
   });
-  const cap=mesh(bezel,new T.SphereGeometry(5.8,radialSegments,32,0,Math.PI*2,0,Math.asin(1.554/5.8)),sapphire,0,0,-5.60);
+  const dome=new T.SphereGeometry(5.8,radialSegments,32,0,Math.PI*2,0,Math.asin(1.554/5.8));
+  const crystal=new T.MeshPhysicalMaterial({
+    color:0xeef2ff,ior:1.77,transmission:.92,thickness:.12,roughness:.07,
+    iridescence:.20,iridescenceIOR:1.38,iridescenceThicknessRange:[160,260],
+    transparent:true,depthWrite:false,opacity:.35,
+  });
+  const glass=mesh(bezel,dome,crystal,0,0,-5.60);
+  glass.rotation.x=Math.PI/2;
+  const cap=mesh(bezel,dome,sapphire,0,0,-5.598);
   cap.rotation.x=Math.PI/2;
   cap.renderOrder=3;
 
@@ -731,7 +762,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
 
   if(preview){
-    const card=preview.parentElement.querySelector('.collection-glimpse');
+    const card=preview.parentElement.querySelector('.collection-glimpse') || preview.parentElement;
+    const inspection=preview.hasAttribute('data-inspection');
+    let inspectionAngle=0, targetAngle=0;
     let visible=false, frame=0, last=0, elapsed=0, contextLost=false;
     let width=0,height=0,ratio=0,speed=1,signatureAge=0;
     const period=28000;
@@ -742,7 +775,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     preview.append(canvas);
     function draw(){
       if(contextLost)return;
-      const angle=elapsed*Math.PI*2/period;
+      const angle=inspection ? inspectionAngle : elapsed*Math.PI*2/period;
       lightSignature(signatureAge,elapsed/1000,Math.sin(angle));
       model.rotation.set(.16,-.31+angle,0);
       keyLight.position.set(-4+Math.sin(angle)*3.8,6,6);
@@ -753,8 +786,10 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     function fit(){
       const poster=card.querySelector(".collection-placeholder");
-      const rect=poster.getBoundingClientRect(), parent=preview.parentElement.getBoundingClientRect();
-      Object.assign(preview.style,{left:(rect.left-parent.left)+"px",top:(rect.top-parent.top)+"px",width:rect.width+"px",height:rect.height+"px",right:"auto",bottom:"auto"});
+      if(poster){
+        const rect=poster.getBoundingClientRect(), parent=preview.parentElement.getBoundingClientRect();
+        Object.assign(preview.style,{left:(rect.left-parent.left)+"px",top:(rect.top-parent.top)+"px",width:rect.width+"px",height:rect.height+"px",right:"auto",bottom:"auto"});
+      }
       const {clientWidth:w,clientHeight:h}=preview;
       if(!w||!h||contextLost)return;
       const nextRatio=Math.min(window.devicePixelRatio||1,2);
@@ -769,10 +804,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     let hovering=false;
     card.addEventListener('pointerenter',event=>{hovering=canHover.matches&&event.pointerType!=='touch';});
     card.addEventListener('pointerleave',()=>{hovering=false;});
+    if(inspection) card.addEventListener('pointermove',event=>{
+      if(event.pointerType==='touch')return;
+      const {left,width}=card.getBoundingClientRect();
+      targetAngle=((event.clientX-left)/Math.max(1,width)-.5)*Math.PI*2;
+    });
     function play(now){
       const delta=last?Math.min(now-last,100):0;
       speed+=((hovering?.58:1)-speed)*(1-Math.exp(-delta/420));
       elapsed=(elapsed+delta*speed)%period;
+      inspectionAngle+=(targetAngle-inspectionAngle)*(1-Math.pow(1-.055,delta/16.67));
       signatureAge+=delta/1000;
       last=now;
       draw();
@@ -785,7 +826,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         frame=requestAnimationFrame(play);
       }
     }
-    new ResizeObserver(fit).observe(card);
+    new ResizeObserver(fit).observe(inspection ? preview : card);
     new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();}).observe(preview);
     reduce.addEventListener('change',sync);
     document.addEventListener('studio-motion',sync);
@@ -807,14 +848,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const visibleArt=new Set();
   let active=-1,progress=0,x=0,y=0,px=0,py=0,frame=0,width=0,height=0;
   const minimumRatio=()=>innerWidth<760?1.25:1.5;
-  const preferredRatio=()=>Math.min(2.5,Math.max(window.devicePixelRatio||1,minimumRatio()));
+  const preferredRatio=()=>Math.min(2,Math.max(window.devicePixelRatio||1,minimumRatio()));
   let ratio=preferredRatio(),slow=0,last=0,layout=[];
   let contextLost=false,mechanicalTime=0,sweep=0,signatureAge=0,lightTime=0;
   let hovering=false,heritage=0;
   const clamp=T.MathUtils.clamp;
   const smooth=p=>p*p*(3-2*p);
   const ease=(from,to,value)=>smooth(clamp((value-from)/(to-from),0,1));
-  const damp=(a,b,delta)=>a+(b-a)*(1-Math.pow(.84,delta/16.67));
+  const damp=(a,b,delta)=>a+(b-a)*(1-Math.pow(1-.055,delta/16.67));
 
   function wake(){
     if(visibleArt.size&&!frame&&!document.hidden&&!reduce.matches&&!contextLost)frame=requestAnimationFrame(step);
