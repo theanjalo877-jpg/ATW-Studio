@@ -16,8 +16,17 @@
     email.setAttribute('href', '#contact');
     email.dataset.contact = 'email';
   }
-  const portrait = document.querySelector('.closing-guide-slot > .contact-guide');
-  if (portrait) contact.prepend(portrait.cloneNode(true));
+  const portrait = document.createElement('span');
+  portrait.className = 'contact-guide';
+  portrait.setAttribute('aria-hidden', 'true');
+  const assetBase = document.currentScript.src || document.baseURI;
+  for (const source of ["contact-look.webp", "contact-email.webp", "contact-whatsapp.webp"]) {
+    const pose = document.createElement('img');
+    pose.src = new URL(source, assetBase).href;
+    pose.alt = '';
+    portrait.append(pose);
+  }
+  contact.prepend(portrait);
   document.body.append(contact);
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');

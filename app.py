@@ -50,6 +50,8 @@ def mount_cinema(page):
         page = re.sub(r'<div class="cinema-layer home-wallpaper".*?</div>\s*', "", page, flags=re.S)
     styles = (ASSETS / "cinema.css").read_text(encoding="utf-8")
     script = (ASSETS / "cinema.js").read_text(encoding="utf-8")
+    for pose in ("contact-look.webp", "contact-email.webp", "contact-whatsapp.webp"):
+        script = script.replace(f'"{pose}"', f'"{webp_data_url(pose)}"')
     page = re.sub(r'<link rel="stylesheet" href="(?:\.\./)?cinema.css">', lambda _: f"<style>{styles}</style>", page)
     page = re.sub(r'<script src="(?:\.\./)?cinema.js" defer></script>', "", page)
     page = page.replace("</body>", f"<script>{script}</script></body>", 1)

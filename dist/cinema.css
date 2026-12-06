@@ -61,6 +61,17 @@ body:has(> .quick-contact) { padding-bottom:calc(128px + env(safe-area-inset-bot
   position:fixed; z-index:20; display:flex; gap:6px; align-items:end;
   inset:auto max(18px,env(safe-area-inset-right, 0px)) calc(64px + env(safe-area-inset-bottom, 0px)) auto;
 }
+.contact-guide{position:absolute;right:calc(100% - 5px);bottom:0;width:54px;height:68px;pointer-events:none;filter:drop-shadow(0 3px 5px #0c171796)}
+.contact-guide img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:right bottom;opacity:0}
+.contact-guide img:first-child{opacity:1}
+@media(prefers-reduced-motion:no-preference){
+ .contact-guide img{animation:contact-email 7s infinite both;transform-origin:50% 94%}
+ .contact-guide img:first-child{animation-name:contact-look}
+ .contact-guide img:nth-child(3){animation-name:contact-whatsapp}
+}
+@keyframes contact-look{0%,18%,84%,100%{opacity:1;transform:rotate(-1deg)}23%,79%{opacity:0;transform:rotate(2deg)}}
+@keyframes contact-email{0%,18%,51%,100%{opacity:0;transform:rotate(0)}23%,46%{opacity:1;transform:rotate(2deg)}}
+@keyframes contact-whatsapp{0%,46%,84%,100%{opacity:0;transform:rotate(0)}51%,79%{opacity:1;transform:rotate(2deg)}}
 .quick-contact > .contact-guide {
   position:relative; inset:auto; flex:0 0 46px; width:46px; height:60px;
 }
