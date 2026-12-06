@@ -12,6 +12,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
   let progress = 0;
   let pointerX = 0;
   let pointerY = 0;
+  let pointerOverGlobe = false;
   let x = 0;
   let y = 0;
   let last = 0;
@@ -33,7 +34,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(36, 1, .1, 80);
     camera.position.z = 10;
-    const update = {home: sanctuary, brand: espresso, web: dataGlass, studies: wing, showcase: showcaseModels}[theme](T, scene);
+    const update = {home: sanctuary, brand: espresso, web: dataGlass, studies: aviationGlobe, showcase: showcaseModels}[theme](T, scene);
     layer.append(renderer.domElement);
     renderer.domElement.addEventListener('webglcontextlost', event => {
       event.preventDefault();
@@ -69,7 +70,9 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
       ? clamp(-rect.top / Math.max(1, rect.height))
       : theme === 'web'
         ? clamp(-rect.top / Math.max(1, rect.height - innerHeight))
-        : clamp((innerHeight - rect.top) / (innerHeight + rect.height));
+        : theme === 'studies'
+          ? clamp(-rect.top / Math.max(1, rect.height * .8))
+          : clamp((innerHeight - rect.top) / (innerHeight + rect.height));
     const dt = Math.min((now - (last || now - 16)) / 1000, .05);
     last = now;
     const moving = canMove();
@@ -80,6 +83,10 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
 
     if (theme === 'home') {
       stage.style.setProperty('--desk-zoom', moving ? 1 + .29 * progress : 1);
+    }
+    if (theme === 'studies') {
+      const fade = target * target * (3 - 2 * target);
+      layer.style.setProperty('--network-opacity', (1 - fade).toFixed(3));
     }
     if (draw) {
       draw(moving ? now / 1000 : 0, moving ? progress : 0, moving ? x : 0, moving ? y : 0);
@@ -110,10 +117,18 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
   stage.addEventListener('pointermove', event => {
     if (theme === 'home' || event.pointerType === 'touch') return;
     const rect = layer.getBoundingClientRect();
+    if (theme === 'studies') {
+      pointerOverGlobe = event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!pointerOverGlobe) {
+        pointerX = pointerY = 0;
+        return;
+      }
+    }
     pointerX = clamp((event.clientX - rect.left) / rect.width) * 2 - 1;
     pointerY = clamp((event.clientY - rect.top) / rect.height) * 2 - 1;
   }, {passive: true});
-  stage.addEventListener('pointerleave', () => { pointerX = pointerY = 0; });
+  stage.addEventListener('pointerleave', () => { pointerX = pointerY = 0; pointerOverGlobe = false; });
   document.addEventListener('visibilitychange', schedule);
   document.addEventListener('studio-motion', schedule);
   reduced.addEventListener('change', schedule);
@@ -347,47 +362,139 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     };
   }
 
-  function wing(T, scene) {
-    const group = new T.Group();
-    group.position.set(.9,.3,0);
-    scene.add(group);
-    const geometry = new T.PlaneGeometry(7.5, 2.35, 60, 24);
-    const points = geometry.attributes.position;
-    for (let i = 0; i < points.count; i++) {
-      const x = points.getX(i);
-      const y = points.getY(i);
-      const span = (x + 3.75) / 7.5;
-      const chord = (y + 1.175) / 2.35;
-      points.setXYZ(i, x, y * (1 - .63 * span) + span ** 1.6 * 1.55, Math.sin(chord * Math.PI) * (.6 - span * .42) + .2 * span ** 2);
+  function aviationGlobe(T, scene) {
+    const radius = 2;
+    const globe = new T.Group();
+    scene.add(globe);
+    const shell = new T.Mesh(new T.SphereGeometry(radius * .995, 40, 24),
+      new T.MeshBasicMaterial({color:'#110E0C',transparent:true,opacity:.24,depthWrite:false}));
+    shell.renderOrder = -1;
+    globe.add(shell);
+
+    function location(lat, lon, distance = radius) {
+      const phi = T.MathUtils.degToRad(lat);
+      const theta = T.MathUtils.degToRad(lon);
+      return new T.Vector3(
+        distance * Math.cos(phi) * Math.sin(theta),
+        distance * Math.sin(phi),
+        distance * Math.cos(phi) * Math.cos(theta),
+      );
     }
-    geometry.computeVertexNormals();
-    const uniforms = {uSweep: {value: 0}, uBrass: {value: new T.Color(brass)}};
-    const surface = new T.ShaderMaterial({
-      uniforms, side: T.DoubleSide,
-      vertexShader: `
-        varying vec2 vUv; varying vec3 vN;
-        void main(){vUv=uv;vN=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
-      `,
-      fragmentShader: `
-        varying vec2 vUv; varying vec3 vN;
-        uniform float uSweep; uniform vec3 uBrass;
-        void main(){
-          float brush=fract(sin(floor(vUv.y*950.)*57.91)*43758.);
-          float contour=pow(abs(dot(normalize(vN),normalize(vec3(.13,.9,.4)))),3.);
-          float beam=exp(-abs(vUv.x+.31*vUv.y-uSweep)*34.);
-          float edge=pow(abs(2.*vUv.y-1.),26.);
-          vec3 titanium=vec3(.19,.19,.2)*(.38+contour)*(.77+.23*brush);
-          gl_FragColor=vec4(titanium+uBrass*(beam*(.55+.45*contour)+edge*.22),1.);
-        }`,
+
+    function lines(paths, color, opacity) {
+      const segments = [];
+      for (const path of paths) {
+        for (let i = 1; i < path.length; i++) {
+          segments.push(...path[i - 1].toArray(), ...path[i].toArray());
+        }
+      }
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position',new T.Float32BufferAttribute(segments,3));
+      globe.add(new T.LineSegments(geometry,new T.LineBasicMaterial({
+        color, opacity, transparent:true, depthWrite:false,
+      })));
+    }
+
+    const parallels = [-60,-40,-20,0,20,40,60].map(lat =>
+      Array.from({length:73},(_,i) => location(lat,i * 5)));
+    const meridians = Array.from({length:12},(_,i) =>
+      Array.from({length:37},(_,j) => location(j * 5 - 90,i * 30)));
+    lines([...parallels,...meridians],brass,.25);
+
+    const hubs = [
+      {name:'Abu Dhabi', code:'AUH', lat:24.43, lon:54.65},
+      {name:'London', code:'LHR', lat:51.47, lon:-.45},
+      {name:'Tokyo', code:'HND', lat:35.55, lon:139.78},
+      {name:'New York', code:'JFK', lat:40.64, lon:-73.78},
+    ].map(hub => ({...hub,point:location(hub.lat,hub.lon,radius * 1.008)}));
+    const routes = [[0,1],[0,2],[0,3],[1,3]].map(([from,to]) => {
+      const a = hubs[from].point;
+      const b = hubs[to].point;
+      const lift = radius * (1.17 + a.angleTo(b) * .24);
+      return new T.CubicBezierCurve3(a,
+        a.clone().lerp(b,.29).setLength(lift),
+        a.clone().lerp(b,.71).setLength(lift),b);
     });
-    group.add(new T.Mesh(geometry, surface));
-    const turbine = new T.Mesh(new T.TorusGeometry(.57,.10,12,64), surface);
-    turbine.position.set(-1.6,-.46,.49);
-    turbine.rotation.y = -.42;
-    group.add(turbine);
-    return (_time, scroll, px, py) => {
-      uniforms.uSweep.value = -.12 + scroll * 1.6;
-      group.rotation.set(-.25 + py * .12, -.12 + px * .16, -.15 + scroll * .24);
+    lines(routes.map(curve => curve.getPoints(72)),brass,.73);
+
+    function dots(positions, size, color) {
+      const geometry = new T.BufferGeometry();
+      geometry.setAttribute('position',positions);
+      const material = new T.ShaderMaterial({
+        transparent:true, depthWrite:false,
+        uniforms:{size:{value:size * Math.min(devicePixelRatio || 1,1.5)}, tint:{value:new T.Color(color)}},
+        vertexShader:'uniform float size; void main(){gl_PointSize=size;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+        fragmentShader:`
+          uniform vec3 tint;
+          void main(){
+            float d=length(gl_PointCoord-.5);
+            float alpha=(1.-smoothstep(.11,.5,d))*.69+exp(-d*d*100.)*.31;
+            gl_FragColor=vec4(tint,alpha);
+            #include <colorspace_fragment>
+          }`,
+      });
+      const points = new T.Points(geometry,material);
+      points.frustumCulled = false;
+      globe.add(points);
+      return points;
+    }
+    dots(new T.Float32BufferAttribute(hubs.flatMap(hub=>hub.point.toArray()),3),8,'#edbb87');
+    const pulsePositions = new T.BufferAttribute(new Float32Array(routes.length * 6),3);
+    dots(pulsePositions,5,'#fff0c8');
+    const marker = dots(new T.BufferAttribute(new Float32Array(3),3),16,'#ffe4ad');
+    marker.visible = false;
+    const readout = layer.querySelector('.aviation-coordinate');
+    const [code,detail] = readout.children;
+    const world = new T.Vector3();
+    const projected = new T.Vector3();
+    const pulse = new T.Vector3();
+    let selected, startedAt;
+
+    return (time,_scroll,px,py,camera) => {
+      startedAt ??= time;
+      time = Math.max(0,time - startedAt);
+      camera.position.z = camera.aspect < 1 ? 9.4 / camera.aspect : 9.4;
+      camera.updateMatrixWorld();
+      globe.rotation.set(.11 + py * .21, -.83 + time * .105 + px * .39, -.19);
+      globe.updateMatrixWorld();
+      routes.forEach((curve,index) => {
+        for (let trail=0; trail<2; trail++) {
+          curve.getPointAt((time * (.18 + index * .012) + index * .23 + trail * .5) % 1,pulse);
+          pulsePositions.setXYZ(index * 2 + trail,pulse.x,pulse.y,pulse.z);
+        }
+      });
+      pulsePositions.needsUpdate = true;
+
+      let nearest;
+      let distance = .25;
+      if (pointerOverGlobe && canMove()) {
+        for (const hub of hubs) {
+          world.copy(hub.point).applyMatrix4(globe.matrixWorld);
+          if (world.z * camera.position.z < radius ** 2) continue;
+          projected.copy(world).project(camera);
+          const offset = Math.hypot((pointerX - projected.x) * camera.aspect,pointerY + projected.y);
+          if (offset < distance) {
+            nearest = hub;
+            distance = offset;
+          }
+        }
+      }
+      if (nearest !== selected) {
+        selected = nearest;
+        marker.visible = Boolean(selected);
+        readout.hidden = !selected;
+        if (selected) {
+          marker.position.copy(selected.point);
+          code.textContent = selected.code + ' · ' + selected.name;
+          detail.textContent = selected.lat.toFixed(2) + '° N / ' +
+            Math.abs(selected.lon).toFixed(2) + (selected.lon < 0 ? '° W' : '° E');
+        }
+      }
+      if (selected) {
+        projected.copy(selected.point).applyMatrix4(globe.matrixWorld).project(camera);
+        readout.style.left = (50 + projected.x * 50) + '%';
+        readout.style.top = (50 - projected.y * 50) + '%';
+      }
     };
   }
 });

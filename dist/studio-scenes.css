@@ -35,9 +35,28 @@ body.portfolio {
 .portfolio .data-backdrop .studio-scene {
   background: radial-gradient(ellipse at 67% 44%,#2c241a,transparent 68%);
 }
-.portfolio .study-banner .studio-scene { z-index: 1; }
+.portfolio .study-banner .aviation-network {
+  z-index: 1; inset: 4% 4% 10% auto; width: min(48%, 680px); mask-image: none; transition-duration: .25s;
+}
+.portfolio .study-banner .aviation-network.is-rendered { opacity: var(--network-opacity,1); }
+.aviation-coordinate {
+  position:absolute; z-index:1; transform:translate(-50%,-100%); margin-top:-9px;
+  padding:.23rem .48rem; white-space:nowrap; background:#110e0ce0;
+  border-inline-start:1px solid #c89d6c; color:#f5dfc7; font:500 .62rem/1.5 var(--maison-sans);
+}
+.aviation-coordinate::after {
+  content:""; position:absolute; top:100%; left:50%; height:9px; border-left:1px solid #c89d6c;
+}
+.aviation-coordinate span { display:block; color:#c89d6c; letter-spacing:.05em; }
+.portfolio .study-banner .study-intro p { max-width:min(53ch, 43vw); }
+@media(max-width:740px) {
+  .portfolio .study-banner { min-height:clamp(445px,79vw,590px); grid-template-rows:minmax(240px,1fr) auto; }
+  .portfolio .study-banner .aviation-network { inset:0 4% auto 19%; width:auto; height:240px; }
+  .portfolio .study-banner .study-intro { grid-row:2; }
+  .portfolio .study-banner .study-intro p { max-width:51ch; }
+}
 .portfolio .study-banner .study-intro { z-index: 2; position: relative; }
-.study-banner:has(.studio-scene.is-rendered) .reading-room { opacity: .22; transition: opacity .6s ease; }
+.study-banner:has(.studio-scene.is-rendered) .reading-room { opacity: .69; transition: opacity .6s ease; }
 .portfolio .qame-feature:has(.studio-scene) {
   position: relative; isolation: isolate; width: 100%; max-width: none;
   border: 0; border-radius: 0; background: #110E0C;
