@@ -55,6 +55,13 @@ if (stage) {
   const desk = stage.querySelector('.office-shot');
   const hotspots = desk.querySelector('.desk-hotspots');
   const points = [...hotspots.querySelectorAll('a')];
+  const touchLayout = matchMedia('(hover: none), (max-width: 700px)');
+  function placeHotspots() {
+    const parent = touchLayout.matches ? stage : desk;
+    if (hotspots.parentElement !== parent) parent.append(hotspots);
+  }
+  placeHotspots();
+  touchLayout.addEventListener('change', placeHotspots);
   let pinnedPhase;
   mode.hidden = false;
   function setPhase(phase) {

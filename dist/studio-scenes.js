@@ -324,8 +324,8 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     let changeAt = 0;
     let lastTime = 0;
     active.visible = true;
-    const select = event => {
-      const key = event.target.closest('[data-project]')?.dataset.project;
+    const select = target => {
+      const key = target?.closest('[data-project]')?.dataset.project;
       if (!models.has(key) || active === models.get(key)) return;
       active.visible = false;
       active = models.get(key);
@@ -333,8 +333,11 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
       changeAt = lastTime;
       schedule();
     };
-    stage.addEventListener('focusin',select);
-    stage.addEventListener('pointerover',select);
+    const selectAnchor = () => select(document.getElementById(location.hash.slice(1)));
+    stage.addEventListener('focusin',event => select(event.target));
+    stage.addEventListener('pointerover',event => select(event.target));
+    addEventListener('hashchange',selectAnchor);
+    selectAnchor();
     return (time, scroll, px, py) => {
       lastTime = time;
       const reveal = canMove() ? clamp((time-changeAt)*3) : 1;

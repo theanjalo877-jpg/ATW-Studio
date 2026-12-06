@@ -189,8 +189,8 @@ body.portfolio {
   .showcase-projects a span { grid-row:2; }
   .showcase-projects a b { grid-row:1; grid-column:2; }
 }
-@media(hover:none) {
-  .desk-hotspots:not([hidden]) { inset:auto 5% -2.6rem; display:flex; justify-content:center; gap:.4rem; flex-wrap:wrap; }
+@media(hover:none), (max-width:700px) {
+  .stage > .desk-hotspots:not([hidden]) { inset:42% 4% auto; display:flex; justify-content:center; gap:.4rem; flex-wrap:wrap; }
   .desk-point { position:relative; inset:auto; transform:none; display:inline-flex; padding:.25rem .45rem; width:auto; min-height:44px; height:auto; }
   .desk-point::before,.desk-point span::after { display:none; }
   .desk-point span { position:static; transform:none!important; opacity:1; white-space:normal; }
