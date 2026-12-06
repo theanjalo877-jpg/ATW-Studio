@@ -852,14 +852,16 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
 {
   const links = [...document.querySelectorAll('.showcase-projects > li > a')];
   if (links.length && 'IntersectionObserver' in window && 'ResizeObserver' in window) {
-    const cycle = 5600;
-    const sweepDuration = 2450;
+    const cycle = 8500;
+    const sweepDuration = 4800;
+    const landingDuration = 420;
     const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, {granularity:'grapheme'}) : null;
     let frame = 0;
     const rows = links.map((link, index) => {
       const rest = link.querySelector(':scope > b');
       const arrow = rest.cloneNode(true);
       arrow.className = 'showcase-sweep-arrow';
+      arrow.textContent = '→';
       arrow.hidden = true;
       link.append(arrow);
       const letters = [...link.querySelectorAll(':scope > strong, :scope > span')].flatMap(label => {
@@ -919,14 +921,13 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
       for (const row of rows) {
         if (!row.visible) continue;
         const time = (now + cycle - row.index * 420) % cycle;
-        const landingDuration = row.strokes.length > 1 ? 280 : 0;
         if (time >= sweepDuration + landingDuration || !row.strokes.length) {
           settle(row);
           continue;
         }
         const travel = Math.min(1,time / sweepDuration) * row.distance;
         const stroke = row.strokes.find(line => travel <= line.stop) || row.strokes.at(-1);
-        const landing = landingDuration ? Math.max(0,time-sweepDuration)/landingDuration : 0;
+        const landing = Math.max(0,time-sweepDuration)/landingDuration;
         const progress = 1 - (1 - landing) ** 2;
         const strokeX = stroke.first + travel - stroke.start;
         const strokeY = row.strokes.length === 1 ? row.y : stroke.baseline - 9;
@@ -934,7 +935,7 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
         const y = strokeY + (row.y - strokeY) * progress;
         row.arrow.hidden = false;
         row.link.classList.add('sweeping');
-        row.arrow.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
+        row.arrow.style.transform = `translate(${x}px, ${y}px) translateY(-50%) rotate(${-45 * progress}deg)`;
         const lit = new Set(stroke.points.filter(point => landing === 0 && x >= point.x && x - point.x < 26).map(point => point.letter));
         for (const letter of row.lit) if (!lit.has(letter)) letter.classList.remove('is-lit');
         for (const letter of lit) if (!row.lit.has(letter)) letter.classList.add('is-lit');
