@@ -231,50 +231,33 @@ document.querySelectorAll('.project, .build-bay').forEach(project => projectObse
 
 for (const feature of document.querySelectorAll('.qame-film')) {
   const film = feature.querySelector('video');
-  const play = feature.querySelector('.qame-play');
   const sound = feature.querySelector('.qame-sound');
-  const name = 'QAMÉ film';
-  let inView = false, playIntent = !reduced.matches;
+  let inView = false;
 
   function syncFilm() {
-    if (inView && playIntent && !document.hidden && !film.ended) film.play().catch(() => {});
-    else film.pause();
+    if (inView && !reduced.matches && !document.hidden && !document.body.classList.contains('motion-paused')) {
+      film.play().catch(() => {});
+    } else {
+      film.pause();
+    }
   }
-  function syncButtons() {
-    const action = film.ended ? 'Replay' : film.paused ? 'Play' : 'Pause';
-    play.textContent = action + ' film';
-    play.setAttribute('aria-label', action + ' ' + name);
+  function syncSound() {
     sound.textContent = film.muted ? 'Unmute' : 'Mute';
-    sound.setAttribute('aria-label', sound.textContent + ' ' + name);
+    sound.setAttribute('aria-label', sound.textContent + ' QAMÉ film');
   }
-  play.addEventListener('click', () => {
-    playIntent = film.paused;
-    if (film.ended) film.currentTime = 0;
-    syncFilm();
-  });
   sound.addEventListener('click', () => {
     film.muted = !film.muted;
-    if (!film.muted) {
-      for (const other of document.querySelectorAll('.qame-film video')) {
-        if (other !== film) other.muted = true;
-      }
-      if (film.paused) {
-        playIntent = true;
-        syncFilm();
-      }
-    }
+    syncFilm();
   });
-  for (const event of ['play','pause','ended','volumechange']) film.addEventListener(event, syncButtons);
+  film.addEventListener('volumechange', syncSound);
   new IntersectionObserver(([entry]) => {
     inView = entry.isIntersecting;
     syncFilm();
-  }, {threshold:.3}).observe(film);
-  reduced.addEventListener('change', () => {
-    if (reduced.matches) playIntent = false;
-    syncFilm();
-  });
+  }).observe(film);
+  reduced.addEventListener('change', syncFilm);
   document.addEventListener('visibilitychange', syncFilm);
-  syncButtons();
+  document.addEventListener('studio-motion', syncFilm);
+  syncSound();
 }
 
 {
