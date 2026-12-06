@@ -401,6 +401,15 @@
   .portfolio #qame .qame-portrait-film.qame-film-frame::after { background:#110e0c83; }
 }
 
+/* Start the water backdrop after the studio opening. */
+.portfolio main > .hero {
+  padding-inline:0;
+  background:#110e0c;
+}
+.portfolio .hero #intro .hero-bottom {
+  background:linear-gradient(transparent,#110e0cdb 60%,#110e0c);
+}
+
 .portfolio main:has(> .home-wallpaper) { position:relative; isolation:isolate; overflow:clip; }
 .portfolio main > .home-wallpaper {
   position:sticky; inset:auto; top:0; height:100svh; margin-bottom:-100svh; z-index:-1; mix-blend-mode:normal;
@@ -413,7 +422,7 @@
   background:linear-gradient(180deg,#110e0c40,#110e0c38 69%,#110e0c),
     linear-gradient(90deg,#110e0c50,transparent 50%,#110e0c50);
 }
-.portfolio main:has(> .home-wallpaper.is-cinema-ready) > :is(.hero,.studio-showcase,.skills-showcase,.work-index) {
+.portfolio main:has(> .home-wallpaper.is-cinema-ready) > :is(.studio-showcase,.skills-showcase,.work-index) {
   background-color:#110e0c70;
 }
 @media(max-width:760px) {
