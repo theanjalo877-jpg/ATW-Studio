@@ -1,7 +1,7 @@
 document.querySelectorAll('[data-scene]').forEach(layer => {
 
   const theme = layer.dataset.scene;
-  const stage = layer.closest('.stage, .qame-feature, .data-chapter, .study-banner, .studio-showcase');
+  const stage = layer.closest('.stage, .qame-feature, .data-chapter, .study-banner, .studio-showcase, .qame-cup-stage');
   const film = theme === 'brand' ? stage.querySelector('video:not([data-film])') : null;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const brass = '#C89D6C';
@@ -34,7 +34,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(36, 1, .1, 80);
     camera.position.z = 10;
-    const update = {home: sanctuary, brand: espresso, web: dataGlass, studies: aviationGlobe, showcase: showcaseCup}[theme](T, scene);
+    const update = {home: sanctuary, brand: espresso, web: dataGlass, studies: aviationGlobe, showcase: showcaseCup, 'qame-cup': showcaseCup}[theme](T, scene);
     layer.append(renderer.domElement);
     renderer.domElement.addEventListener('webglcontextlost', event => {
       event.preventDefault();
@@ -282,8 +282,17 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     mesh(cup, new T.TorusGeometry(.33,.064,12,36), cream,.83,-.03);
     mesh(cup, new T.CylinderGeometry(1.15,1.04,.08,64), gold,0,-.71);
 
-    return (_time, _scroll, x, y) => {
-      display.rotation.set(.32 + y * .16, x * Math.PI, 0);
+    let startedAt;
+    return (time, _scroll, x, y, camera) => {
+      if (theme === 'qame-cup') {
+        startedAt ??= time;
+        const elapsed = Math.max(0,time - startedAt);
+        camera.position.z = 5.2 * Math.max(1,.89 / camera.aspect);
+        display.rotation.set(.46 + y * .09,.32 + Math.sin(elapsed * .42) * .34 + x * .24,0);
+        display.position.y = .12 + Math.sin(elapsed * .8) * .05;
+      } else {
+        display.rotation.set(.32 + y * .16, x * Math.PI, 0);
+      }
     };
   }
 

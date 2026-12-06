@@ -132,6 +132,11 @@ def qame_html(revision):
     page = (assets / "index.html").read_text(encoding="utf-8")
     styles = (assets / "editorial.css").read_text(encoding="utf-8")
     script = (assets / "editorial.js").read_text(encoding="utf-8")
+    scenes = (ASSETS / "studio-scenes.js").read_text(encoding="utf-8")
+    watch = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
+    three = re.search(r"<script>(.*?)</script>", watch, flags=re.S)[1]
+    page = page.replace('<script src="../studio-scenes.js" defer></script>', "")
+    page = page.replace("</body>", f'<script type="text/plain" id="three-runtime">{three}</script><script>{scenes}</script></body>')
     return (page.replace('<link rel="stylesheet" href="editorial.css">', f"<style>{styles}</style>")
             .replace('<script src="editorial.js" defer></script>', f"<script defer>{script}</script>")
             .replace('src="../qame-film.mp4"', 'src="qame-film.mp4"')
@@ -301,6 +306,7 @@ elif is_qame:
     page = qame_html(asset_revision((
         qame_assets / "index.html", qame_assets / "editorial.css",
         qame_assets / "editorial.js", ASSETS / "qame-film-poster.webp",
+        ASSETS / "studio-scenes.js", ASSETS / "meridian" / "index.html",
     )))
 else:
     page = portfolio if work_view == "home" else portfolio_html(experience_revisions()[0], work_view)

@@ -49,3 +49,17 @@ footer { color: var(--brass); }
 @media (prefers-reduced-motion:reduce) {
   html { scroll-behavior: auto; }
 }
+
+.qame-opening-layout {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+  position:relative; isolation:isolate;
+}
+.qame-opening-layout :is(.opening,.ritual) { grid-column:1; padding-inline-end:0; }
+.qame-opening-layout h1 { font-size:clamp(4rem,14vw,15rem); }
+.qame-opening-layout .qame-cup-stage { grid-column:2; grid-row:1 / span 2; }
+@media(max-width:760px) {
+  .qame-opening-layout { grid-template-columns:minmax(0,1fr); }
+  .qame-opening-layout :is(.opening,.ritual) { padding-inline-end:clamp(20px,8vw,128px); }
+  .qame-opening-layout h1 { font-size:clamp(3.75rem,18vw,7rem); }
+  .qame-opening-layout .qame-cup-stage { grid-column:1; grid-row:2; height:clamp(155px,55vw,290px); }
+}
