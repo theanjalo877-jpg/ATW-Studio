@@ -39,7 +39,6 @@
 }
 .cinema-collection .collection-copy,.cinema-collection .collection-invite { position:relative; z-index:3; }
 .cinema-collection:has(> .cinema-film.is-current) :is(.collection-placeholder,.collection-watch,.fragrance-preview) { visibility:hidden; }
-#qame .qame-film .cinema-film { z-index:2; pointer-events:none; }
 .cinema-chapter { position:relative; isolation:isolate; }
 .cinema-chapter .cinema-layer { inset:0 0 0 39%; }
 .cinema-chapter :is(.sequence-copy,.copy) { position:relative; z-index:2; }
@@ -50,7 +49,6 @@
 @media(prefers-reduced-motion:reduce) {
   .cinema-film { transition:none; }
 }
-#qame[data-film-preview] .qame-film { isolation:isolate; z-index:0; }
 .fragrance-preview .collection-canvas { border:0; outline:0; }
 .fragrance-story .fragrance-viewer { transition:opacity .6s cubic-bezier(.22,1,.36,1); }
 @media(prefers-reduced-motion:reduce) {
@@ -100,8 +98,6 @@
 }
 .portfolio .study-banner-editorial .study-intro p { max-width:44ch; }
 .cinema-showcase > img,
-#qame .qame-portrait-film > video,
-.story .visual > video,
 .fragrance-display > img,
 .fragrance-preview .collection-canvas {
   mask-image:var(--cinema-feather);
@@ -134,11 +130,6 @@
 
 .cinema-showcase [data-inspection][hidden] { display:none; }
 
-#qame .qame-film > video:not(.cinema-film) { transition:opacity .6s cubic-bezier(.22,1,.36,1); }
-#qame .qame-film:has(.cinema-film.is-current) > video:not(.cinema-film) { opacity:0; }
-@media(prefers-reduced-motion:reduce) {
-  #qame .qame-film > video:not(.cinema-film) { transition:none; }
-}
 
 .portfolio :is(.collection-panel.cinema-collection,.collection-panel.cinema-collection .collection-glimpse) {
   background:#110e0c; border:0; border-radius:0;
@@ -163,7 +154,6 @@
 }
 .portfolio .collection-fragrance .collection-glimpse { isolation:auto; }
 .portfolio .collection-fragrance .fragrance-preview { z-index:0; }
-#qame .qame-film video { object-fit:cover; background:transparent; }
 @media(max-width:580px) {
   .portfolio .collection-fragrance .collection-placeholder { height:145px; }
 }
@@ -244,4 +234,30 @@
   [data-cinema-tint] .cinema-showcase .atmosphere { display:none; }
   .study-banner:has(.atmosphere-studies.is-cinema-ready) .study-banner-art { opacity:1; }
   .study-banner-art { transition:none; }
+}
+
+/* Keep the QAMÉ film at full opacity through the center and feather only the perimeter. */
+#qame .qame-portrait-film > video,
+.story .visual > video {
+  --qame-edge:radial-gradient(ellipse 50% 50% at center,#000 55%,#000d 70%,#0005 87%,transparent 100%);
+  mask-image:var(--qame-edge);
+  -webkit-mask-image:var(--qame-edge);
+}
+.portfolio #qame .qame-editorial {
+  grid-template-columns:minmax(0,2fr) minmax(0,3fr);
+  gap:clamp(16px,3vw,44px);
+  min-height:0;
+  padding:clamp(34px,6vw,96px) clamp(18px,5vw,78px);
+}
+.portfolio #qame .qame-editorial::after { content:none; }
+.portfolio #qame .qame-portrait-film {
+  position:relative; inset:auto; width:100%; height:auto; margin:0;
+}
+.portfolio #qame .qame-portrait-film > video {
+  display:block; width:100%; height:auto; aspect-ratio:16 / 9;
+  object-fit:cover; background:transparent; border:0; border-radius:0;
+}
+@media(max-width:760px) {
+  .portfolio #qame .qame-editorial { grid-template-columns:minmax(0,1fr); }
+  .portfolio #qame .qame-portrait-film { grid-row:1; }
 }

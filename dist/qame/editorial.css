@@ -18,24 +18,18 @@ a:hover { color: var(--brass); }
 .story { position: relative; isolation: isolate; }
 .visual {
   position: sticky; top: 0; height: 100svh; margin-bottom: -100svh; z-index: -1;
-  background: radial-gradient(ellipse at 66% 49%,#302015,transparent 70%); pointer-events: none;
+  display: grid; align-items: center; justify-items: end; pointer-events: none;
 }
 .visual video {
-  width: 100%; height: 100%; object-fit: contain;
-  mask-image: radial-gradient(ellipse 76% 73%,black 55%,transparent 100%);
+  display: block; width: 65%; height: auto; aspect-ratio: 16 / 9; object-fit: cover;
+  transition: filter .9s ease;
 }
-.visual::before, .visual::after { content: ""; position: absolute; inset: 0; }
-.visual::before {
-  background: radial-gradient(ellipse at 67% 36%,#c89d6c68,transparent 66%);
-  opacity: 0; mix-blend-mode: screen; transition: opacity .9s ease;
-}
-body.lamp-lit .visual::before { opacity: 1; }
-.visual::after { background: linear-gradient(90deg,#110e0cec,#110e0c79 39%,transparent 78%); }
+body.lamp-lit .visual video { filter: brightness(1.14) saturate(1.06); }
 .chapter {
   min-height: 104svh; display: grid; align-items: center;
   padding: clamp(32px,7vw,105px);
 }
-.copy { max-width: 37rem; text-shadow: 0 2px 24px #110e0c; }
+.copy { max-width: min(31vw, 37rem); text-shadow: 0 2px 24px #110e0c; }
 .copy > p:not(.eyebrow) { max-width: 36ch; }
 .eyebrow { color: var(--brass); margin: 0 0 .7rem; letter-spacing: .2em; text-transform: uppercase; font-size: .70rem; }
 h1,h2,h3,.lead { font: 500 1rem/.95 var(--serif); margin: 0; }
@@ -56,13 +50,14 @@ footer { color: var(--brass); }
   .visual,.menu:not([hidden]) { animation: arrive .6s ease both; }
   @keyframes arrive { from { opacity: 0; } }
 }
-@media (max-width: 620px) {
-  .chapter { align-items: end; min-height: 100svh; padding-bottom: 12svh; }
-  .visual video { object-position: center 31%; }
-  .visual::after { background: linear-gradient(180deg,transparent 27%,#110e0cb3 57%,var(--espresso) 100%); }
+@media (max-width: 760px) {
+  .visual { align-items: start; padding-top: 4svh; }
+  .visual video { width: 100%; max-height: 38svh; }
+  .chapter { align-items: end; min-height: 100svh; padding-block: 44svh 10svh; }
+  .copy { max-width: 37rem; }
   .nav,footer { font-size: .68rem; letter-spacing: 0; }
 }
 @media (prefers-reduced-motion:reduce) {
   html { scroll-behavior: auto; }
-  .visual::before { transition: none; }
+  .visual video { transition: none; }
 }
