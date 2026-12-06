@@ -350,10 +350,29 @@ const studyMotionObserver = new IntersectionObserver(entries => {
 document.querySelectorAll('.study-banner, .study-card:has(.study-flight)').forEach(card => studyMotionObserver.observe(card));
 const studyPage = document.querySelector('#case-studies');
 if (studyPage) {
-  const flightObserver = new IntersectionObserver(([entry]) => {
-    studyPage.classList.toggle('study-page-in-view', entry.isIntersecting);
-  });
-  flightObserver.observe(studyPage);
+  const aircraft = studyPage.querySelector('.study-aircraft-stage');
+  let frame = 0;
+  let active = false;
+  function updateAircraft() {
+    frame = 0;
+    const {top,height} = aircraft.getBoundingClientRect();
+    const progress = Math.max(0, Math.min(1, (innerHeight - top) / (innerHeight + height * .38)));
+    const eased = progress * progress * (3 - 2 * progress);
+    aircraft.style.setProperty('--aircraft-zoom',(1 + eased * .20).toFixed(3));
+  }
+  function scheduleAircraft() {
+    if (active && canAnimate() && !frame) frame = requestAnimationFrame(updateAircraft);
+  }
+  new IntersectionObserver(([entry]) => {
+    studyPage.classList.toggle('study-page-in-view',entry.isIntersecting);
+  }).observe(studyPage);
+  new IntersectionObserver(([entry]) => {
+    active = entry.isIntersecting;
+    scheduleAircraft();
+  },{rootMargin:'120px 0px'}).observe(aircraft);
+  addEventListener('scroll',scheduleAircraft,{passive:true});
+  addEventListener('resize',scheduleAircraft);
+  reduced.addEventListener('change',scheduleAircraft);
 }
 
 if (document.querySelector('.closing-film')) {

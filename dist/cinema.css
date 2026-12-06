@@ -283,25 +283,51 @@
     linear-gradient(113deg,transparent 42%,#e5a4640c 47%,#f9cc8c1f 49%,#f6c8890c 52%,transparent 59%);
   opacity:0; mix-blend-mode:screen;
 }
-.study-crossing {
-  position:absolute; left:-15%; top:25%; width:clamp(52px,8vw,116px); aspect-ratio:3.1;
-  opacity:0;
-  background:linear-gradient(180deg,#bca081,#342c27 38%,#131319);
-  clip-path:polygon(0 55%,9% 55%,17% 39%,24% 39%,21% 55%,37% 54%,58% 11%,65% 10%,56% 53%,83% 50%,94% 48%,100% 55%,94% 65%,59% 66%,48% 91%,41% 91%,46% 66%,11% 66%);
-}
 @media(prefers-reduced-motion:no-preference) {
   .study-page-in-view .study-sunbeam { animation:study-page-sunlight 20s linear infinite; }
-  .study-page-in-view .study-crossing { animation:study-page-crossing 24s linear infinite; }
-  .motion-paused :is(.study-sunbeam,.study-crossing) { animation-play-state:paused; }
+  .motion-paused .study-sunbeam { animation-play-state:paused; }
   @keyframes study-page-sunlight {
     0% { opacity:0; transform:translateX(-27%); }
     25% { opacity:.88; }
     60% { opacity:.75; }
     84%,100% { opacity:0; transform:translateX(29%); }
   }
-  @keyframes study-page-crossing {
-    0% { opacity:0; transform:translate3d(0,50px,0) rotate(-10deg) scale(.65); }
-    9%,54% { opacity:.55; }
-    69%,100% { opacity:0; transform:translate3d(125vw,-115px,0) rotate(-7deg) scale(1.08); }
+}
+
+.portfolio #case-studies .study-grid {
+  grid-template-columns:minmax(0,1fr);
+  gap:clamp(16px,2.8vw,32px);
+}
+.portfolio #case-studies .study-card {
+  grid-column:auto; grid-row:auto; min-width:0; width:100%; max-width:none; aspect-ratio:auto;
+  transition:border-color .35s ease, background-color .35s ease, translate .35s ease;
+}
+.portfolio #case-studies .study-card:is(:hover,:focus-within) {
+  border-color:#c89d6c; background-color:#fdf0dc; transform:none;
+}
+@media(min-width:761px) {
+  .portfolio #case-studies .study-card {
+    display:grid; grid-template-columns:minmax(180px,.66fr) minmax(0,1fr);
+    column-gap:clamp(18px,3vw,40px);
   }
+  .portfolio #case-studies .study-card > :not(.study-art) { grid-column:2; }
+  .portfolio #case-studies .study-card > .study-art {
+    grid-column:1; grid-row:1 / span 4; align-self:stretch; height:auto;
+    min-height:145px; aspect-ratio:auto; margin:0;
+  }
+}
+.study-aircraft-stage {
+  width:100%; margin:clamp(28px,7vw,88px) 0 clamp(24px,4vw,52px); overflow:hidden;
+  aspect-ratio:16 / 9; display:grid; place-items:center;
+  mask-image:radial-gradient(ellipse 72% 72%,#000 34%,transparent 94%);
+}
+.study-aircraft-stage img {
+  display:block; width:100%; height:100%; min-height:0; object-fit:cover;
+  transform:scale(var(--aircraft-zoom,1)); transform-origin:52% 52%;
+}
+@media(prefers-reduced-motion:no-preference) {
+  .portfolio #case-studies .study-card:is(:hover,:focus-within) { translate:0 -3px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .study-aircraft-stage img { transform:none; }
 }
