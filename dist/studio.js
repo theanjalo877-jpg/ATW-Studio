@@ -348,6 +348,25 @@ const studyMotionObserver = new IntersectionObserver(entries => {
   for (const {target, isIntersecting} of entries) target.classList.toggle('study-in-view', isIntersecting);
 }, {threshold:.15});
 document.querySelectorAll('.study-banner, .study-card:has(.study-flight)').forEach(card => studyMotionObserver.observe(card));
+for (const book of document.querySelectorAll('.study-book')) {
+  let preview = false;
+  const spine = book.closest('.study-card');
+  spine.addEventListener('pointerenter', event => {
+    if (event.pointerType !== 'mouse' || book.open) return;
+    preview = true;
+    book.open = true;
+  });
+  spine.addEventListener('pointerleave', () => {
+    if (preview && !book.contains(document.activeElement)) book.open = false;
+    preview = false;
+  });
+  book.querySelector('summary').addEventListener('click', event => {
+    if (!preview || event.detail === 0) return;
+    event.preventDefault();
+    preview = false;
+  });
+}
+
 const studyPage = document.querySelector('#case-studies');
 if (studyPage) {
   const aircraft = studyPage.querySelector('.study-aircraft-stage');

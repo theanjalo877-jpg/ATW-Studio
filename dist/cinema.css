@@ -295,26 +295,64 @@
 }
 
 .portfolio #case-studies .study-grid {
-  grid-template-columns:minmax(0,1fr);
-  gap:clamp(16px,2.8vw,32px);
+  grid-template-columns:minmax(0,1fr); gap:8px;
+  padding:0 clamp(4px,2.2vw,30px);
 }
-.portfolio #case-studies .study-card {
-  grid-column:auto; grid-row:auto; min-width:0; width:100%; max-width:none; aspect-ratio:auto;
-  transition:border-color .35s ease, background-color .35s ease, translate .35s ease;
-}
+.portfolio #case-studies .study-card,
 .portfolio #case-studies .study-card:is(:hover,:focus-within) {
-  border-color:#c89d6c; background-color:#fdf0dc; transform:none;
+  display:block; grid-column:1; grid-row:auto; width:100%; max-width:none; min-width:0;
+  aspect-ratio:auto; padding:0; overflow:visible;
+  background:transparent; border:0; box-shadow:none; transform:none; translate:none;
 }
+.study-book {
+  --book-cover:#272019;
+  position:relative; margin:0; color:#efe6d5;
+  border:1px solid #806447; border-inline-start:8px solid #8a6240;
+  border-radius:4px 9px 9px 4px;
+  background:linear-gradient(90deg,#ffffff06,transparent 22%),var(--book-cover);
+  box-shadow:inset 2px 0 #d9ad7550,inset 0 -3px #0a0706,0 4px 0 #090705;
+}
+.study-card:nth-child(even) .study-book { --book-cover:#30231d; }
+.study-book summary {
+  cursor:pointer; list-style:none; position:relative;
+  padding:clamp(16px,2vw,27px) clamp(55px,6vw,90px) clamp(16px,2vw,27px) clamp(15px,3vw,42px);
+}
+.study-book summary::-webkit-details-marker { display:none; }
+.portfolio #case-studies .study-book summary .eyebrow { color:#e5bc89; }
+.portfolio #case-studies .study-book h3 { color:#efe6d5; margin:0; }
+.study-book-toggle {
+  position:absolute; inset-inline-end:clamp(17px,3vw,38px); top:50%;
+  width:16px; height:16px; translate:0 -50%;
+}
+.study-book-toggle::before,.study-book-toggle::after {
+  content:""; position:absolute; background:#d6a875; border-radius:1px;
+}
+.study-book-toggle::before { inset:7px 0; }
+.study-book-toggle::after { inset:0 7px; }
+.study-book[open] .study-book-toggle::after { opacity:0; }
+.study-book[open],.study-book:focus-within { border-color:#bc905e; }
+.study-book summary:focus-visible { outline:2px solid #e7ba86; outline-offset:-5px; border-radius:3px; }
+.study-book-pages {
+  display:grid; grid-template-columns:minmax(0,1fr);
+  gap:clamp(14px,2.7vw,36px); align-items:center;
+  padding:clamp(15px,3vw,36px); border-top:1px solid #a9805540;
+  background:#1e1714; border-radius:0 0 8px 0;
+}
+.portfolio #case-studies .study-book-pages .study-art {
+  height:auto; min-height:0; aspect-ratio:16 / 9; margin:0;
+}
+.portfolio #case-studies .study-book-copy p { color:#ded0bf; margin:0 0 1rem; }
+.portfolio #case-studies .study-book-copy a { color:#f5d4aa; display:inline-block; }
 @media(min-width:761px) {
-  .portfolio #case-studies .study-card {
-    display:grid; grid-template-columns:minmax(180px,.66fr) minmax(0,1fr);
-    column-gap:clamp(18px,3vw,40px);
-  }
-  .portfolio #case-studies .study-card > :not(.study-art) { grid-column:2; }
-  .portfolio #case-studies .study-card > .study-art {
-    grid-column:1; grid-row:1 / span 4; align-self:stretch; height:auto;
-    min-height:145px; aspect-ratio:auto; margin:0;
-  }
+  .study-book-pages { grid-template-columns:minmax(0,.75fr) minmax(0,1fr); }
+}
+@media(hover:hover) and (min-width:761px) and (prefers-reduced-motion:no-preference) {
+  .study-book { transition:transform .35s ease,border-color .35s ease; }
+  .study-book[open] { transform:translateX(clamp(7px,1.3vw,19px)); }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .study-book[open] .study-book-pages { animation:study-pages-reveal .32s ease both; }
+  @keyframes study-pages-reveal { from { opacity:.35; } }
 }
 .study-aircraft-stage {
   width:100%; margin:clamp(28px,7vw,88px) 0 clamp(24px,4vw,52px); overflow:hidden;
@@ -324,9 +362,6 @@
 .study-aircraft-stage img {
   display:block; width:100%; height:100%; min-height:0; object-fit:cover;
   transform:scale(var(--aircraft-zoom,1)); transform-origin:52% 52%;
-}
-@media(prefers-reduced-motion:no-preference) {
-  .portfolio #case-studies .study-card:is(:hover,:focus-within) { translate:0 -3px; }
 }
 @media(prefers-reduced-motion:reduce) {
   .study-aircraft-stage img { transform:none; }
