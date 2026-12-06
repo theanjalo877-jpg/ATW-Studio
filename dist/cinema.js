@@ -33,13 +33,35 @@
   document.addEventListener('visibilitychange',schedule);
   document.addEventListener('studio-motion',schedule);
 
-  for (const film of document.querySelectorAll('.qame-film-video,.qame-portrait-video')) {
-    film.addEventListener('ended', () => {
-      window.setTimeout(() => {
-        film.currentTime = 0;
-        film.play().catch(() => {});
-      }, 6000);
+  for (const frame of document.querySelectorAll('[data-qame-sequence]')) {
+    const [film, portrait] = frame.querySelectorAll('video');
+    async function showNext(current, next) {
+      next.currentTime = 0;
+      try {
+        await next.play();
+        current.hidden = true;
+        next.hidden = false;
+      } catch {
+        if (next === portrait) replay(film);
+      }
+    }
+    film.addEventListener('ended', () => showNext(film, portrait));
+    portrait.addEventListener('ended', () => window.setTimeout(() => showNext(portrait, film), 6000));
+    portrait.addEventListener('error', () => {
+      if (film.ended && !film.hidden) replay(film);
     });
+  }
+
+  function replay(video) {
+    window.setTimeout(() => {
+      if (!video.ended) return;
+      video.currentTime = 0;
+      video.play().catch(() => {});
+    }, 6000);
+  }
+
+  for (const film of document.querySelectorAll('.qame-film-video:not([data-qame-sequence] *),.qame-portrait-video')) {
+    film.addEventListener('ended', () => replay(film));
   }
 
   for (const film of document.querySelectorAll('[data-film="loop"]')) {

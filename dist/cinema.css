@@ -335,8 +335,6 @@
 /* The widescreen film sits behind the editorial copy and portrait transition. */
 .portfolio #qame .qame-editorial,
 .qame-opening-layout { position:relative; isolation:isolate; }
-.qame-opening-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
-.qame-opening-layout :is(.opening,.ritual) { grid-column:1; padding-inline-end:0; }
 .qame-opening-layout h1 { font-size:clamp(4rem,14vw,15rem); }
 .qame-portrait-stage {
   position:relative; min-width:0; display:grid; place-items:center;
@@ -345,16 +343,12 @@
   display:block; width:auto; max-width:100%; height:clamp(420px,67vh,760px); object-fit:contain;
   mask-image:radial-gradient(ellipse 53% 55%,#000 48%,transparent 100%);
 }
-.qame-opening-layout .qame-portrait-stage { grid-column:2; grid-row:1 / span 2; padding:2rem 0; }
 @media(min-width:761px) {
   .portfolio #qame .qame-editorial { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:stretch; }
   .portfolio #qame .qame-story { padding-inline-end:clamp(12px,2vw,35px); }
 }
 @media(max-width:760px) {
-  .qame-opening-layout { grid-template-columns:minmax(0,1fr); }
-  .qame-opening-layout :is(.opening,.ritual) { padding-inline-end:clamp(20px,8vw,128px); }
   .qame-opening-layout h1 { font-size:clamp(3.75rem,18vw,7rem); }
-  .qame-opening-layout .qame-portrait-stage { grid-column:1; grid-row:2; padding:0 0 1rem; }
   .qame-portrait-stage .qame-portrait-video { max-height:clamp(240px,68vw,460px); }
 }
 .portfolio #qame .qame-portrait-film.qame-film-frame,
@@ -383,4 +377,16 @@
   .qame-opening-layout .qame-film-frame::after {
     background:linear-gradient(180deg,#110e0c 0%,#110e0c62 37%,#110e0c62 62%,#110e0c 100%);
   }
+}
+
+
+.qame-copy-panel { position:relative; isolation:isolate; min-width:0; }
+.qame-opening-layout [data-qame-sequence] video { grid-area:1 / 1; }
+.qame-opening-layout [data-qame-sequence] video[hidden] { display:none; }
+.qame-sequence-portrait {
+  display:block; width:auto; max-width:100%; height:min(100%,76svh);
+  object-fit:contain; mask-image:radial-gradient(ellipse 59% 58%,#000 64%,transparent 100%);
+}
+@media(min-width:761px) {
+  .qame-sequence-portrait { justify-self:end; margin-inline-end:10%; }
 }
