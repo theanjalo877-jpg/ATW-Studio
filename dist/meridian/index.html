@@ -418,18 +418,45 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const body=group(0,0,-.22,[0,0,-1.4]);
   planeRing(body,1.78,1.55,.52,titanium);
   ring(body,1.77,.026,bevel,0,0,.12);
-  for(const y of [-.55,0,.55]){
-    const collarRadius=y===0?.144:.094;
-    const collar=cylinder(body,collarRadius,.29,titanium,1.73,y,.25);
-    collar.rotation.set(0,0,Math.PI/2);
-    const ferrule=cylinder(body,collarRadius*1.08,.044,bevel,1.813,y,.25);
-    ferrule.rotation.set(0,0,Math.PI/2);
-    const control=group(1.88,y,.03,[.75,y*.38,-.52]);
-    cylinder(control,y===0?.20:.13,.24,bevel).rotation.set(0,0,Math.PI/2);
-    for(let i=0;i<20;i++){
-      const a=i*Math.PI/10;
-      box(control,.094,.021,.026,titanium,.105,Math.cos(a)*.18,Math.sin(a)*.18).rotation.x=a;
+  function controlCap(radius,fluted){
+    const profile=[
+      [0,-.068],[radius-.024,-.068],[radius-.006,-.055],
+      [radius,-.048],[radius,.087],[radius-.006,.105],
+      [radius-.025,.12],[0,.12],
+    ];
+    const geometry=new T.LatheGeometry(profile.map(([r,x])=>new T.Vector2(r,x)),radialSegments);
+    if(fluted){
+      const {position,normal}=geometry.attributes;
+      // Cut shallow axial flutes into the grip while keeping the chamfers round.
+      for(let segment=0;segment<=radialSegments;segment++){
+        const angle=(segment%radialSegments)/radialSegments*Math.PI*2;
+        const cut=.009*(1-Math.cos(angle*16))*.5;
+        for(const row of [3,4]){
+          const i=segment*profile.length+row;
+          position.setXYZ(i,(radius-cut)*Math.sin(angle),profile[row][1],(radius-cut)*Math.cos(angle));
+        }
+      }
+      geometry.computeVertexNormals();
+      const first=new T.Vector3(),last=new T.Vector3();
+      for(let row=0;row<profile.length;row++){
+        const seam=radialSegments*profile.length+row;
+        first.fromBufferAttribute(normal,row).add(last.fromBufferAttribute(normal,seam)).normalize();
+        normal.setXYZ(row,first.x,first.y,first.z);
+        normal.setXYZ(seam,first.x,first.y,first.z);
+      }
     }
+    return geometry;
+  }
+  const crownCap=controlCap(.20,true),pusherCap=controlCap(.13,false);
+  for(const y of [-.55,0,.55]){
+    const crown=y===0;
+    const socket=cylinder(body,crown?.144:.094,.10,titanium,1.61,y,.25);
+    socket.rotation.set(0,0,-Math.PI/2);
+    const control=group(1.88,y,.03,[.75,y*.38,-.52]);
+    // The stem seats inside the socket and spans the curved case wall to the cap.
+    const stem=cylinder(control,crown?.116:.075,.19,titanium,-.155,0,0);
+    stem.rotation.set(0,0,-Math.PI/2);
+    mesh(control,crown?crownCap:pusherCap,bevel).rotation.z=-Math.PI/2;
   }
   const linkProfile=new T.Shape();
   for(const [x,y,start] of [[.44,.18,0],[-.44,.18,Math.PI/2],[-.44,-.18,Math.PI],[.44,-.18,Math.PI*1.5]]){
