@@ -20,7 +20,7 @@ PORTFOLIO_VIDEOS = (
     "office-intro.mp4", "qame-film.mp4",
     "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4",
     *(f"assets/videos/{name}.mp4" for name in (
-        "qame_ultra", "systems_ultra",
+        "qame_ultra", "systems_ultra", "studies-atmosphere", "meridian-atmosphere", "afterhours-atmosphere",
     )),
 )
 

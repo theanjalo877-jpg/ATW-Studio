@@ -147,9 +147,7 @@
 .portfolio .cinema-collection .collection-glimpse:focus-visible .collection-cta-title {
   outline:2px solid #e8be6d; outline-offset:.3em;
 }
-.portfolio .cinema-collection .collection-placeholder img,
-.portfolio .atelier-scene,
-.portfolio .fab-cover video {
+.portfolio .cinema-collection .collection-placeholder img {
   mask-image:var(--cinema-feather);
   -webkit-mask-image:var(--cinema-feather);
 }
@@ -166,10 +164,6 @@
 .portfolio .collection-fragrance .collection-glimpse { isolation:auto; }
 .portfolio .collection-fragrance .fragrance-preview { z-index:0; }
 #qame .qame-film video { object-fit:cover; background:transparent; }
-.portfolio :is(.atelier-feature,.fab-feature,.fab-cover) {
-  border:0; border-radius:0; background:#110e0c;
-}
-.portfolio .fab-cover figcaption { position:static; background:transparent; padding-top:0; }
 @media(max-width:580px) {
   .portfolio .collection-fragrance .collection-placeholder { height:145px; }
 }
@@ -207,4 +201,47 @@
   mask-image:none;
   -webkit-mask-image:none;
   mix-blend-mode:normal;
+}
+
+/* Atmosphere sits behind the transparent product renders. */
+.atmosphere {
+  mix-blend-mode:screen;
+  pointer-events:none;
+  opacity:.62;
+}
+.atmosphere .cinema-film {
+  mask-image:var(--cinema-feather);
+  -webkit-mask-image:var(--cinema-feather);
+}
+.study-banner .atmosphere-studies {
+  inset:0 0 0 36%;
+  width:64%;
+  height:100%;
+  z-index:1;
+  opacity:1;
+  mix-blend-mode:normal;
+}
+.study-banner-art { transition:opacity .6s ease; }
+.study-banner:has(.atmosphere-studies.is-cinema-ready) .study-banner-art { opacity:0; }
+.portfolio .study-banner-editorial .study-intro { z-index:2; }
+.cinema-showcase .atmosphere { display:none; }
+[data-cinema-tint="meridian"] .cinema-showcase .atmosphere-meridian,
+[data-cinema-tint="after-hours"] .cinema-showcase .atmosphere-afterhours { display:block; }
+.portfolio .collection-panel.cinema-collection .collection-glimpse { background:transparent; }
+.portfolio .collection-panel > .atmosphere { inset:0 13%; }
+.stage .shot-art .atmosphere { inset:0; }
+.fragrance-display .atmosphere-afterhours { inset:0 0 0 35%; }
+@media(max-width:700px) {
+  .study-banner .atmosphere-studies {
+    inset:0 0 auto;
+    width:100%;
+    height:clamp(235px,70vw,360px);
+  }
+  .fragrance-display .atmosphere-afterhours { inset:9% 0 26%; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .atmosphere,
+  [data-cinema-tint] .cinema-showcase .atmosphere { display:none; }
+  .study-banner:has(.atmosphere-studies.is-cinema-ready) .study-banner-art { opacity:1; }
+  .study-banner-art { transition:none; }
 }

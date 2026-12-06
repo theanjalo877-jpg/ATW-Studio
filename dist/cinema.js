@@ -37,7 +37,7 @@
     const layer = film.closest('.cinema-layer');
     let visible = false;
     function syncLoop() {
-      if (visible && inMotion()) film.play().catch(() => {});
+      if (visible && inMotion() && !film.ended) film.play().catch(() => {});
       else film.pause();
     }
     film.addEventListener('loadeddata', () => layer.classList.add('is-cinema-ready'));
