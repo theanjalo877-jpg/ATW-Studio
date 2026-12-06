@@ -51,6 +51,57 @@ if (stage) {
     word.replaceChildren(...letters);
     return letters;
   });
+  const mode = stage.querySelector('#desk-mode');
+  const desk = stage.querySelector('.office-shot');
+  const hotspots = desk.querySelector('.desk-hotspots');
+  const points = [...hotspots.querySelectorAll('a')];
+  let pinnedPhase;
+  mode.hidden = false;
+  function setPhase(phase) {
+    stage.dataset.phase = phase;
+    mode.setAttribute('aria-pressed', String(phase === 'night'));
+    hotspots.hidden = phase !== 'night';
+  }
+
+  function pinPhase(phase) {
+    pinnedPhase = stage.dataset.manualPhase = phase;
+    stopTracking();
+    video.pause();
+    video.classList.remove('is-playing');
+    nameLetters.forEach(letter => letter.style.setProperty('--name-reveal', '1'));
+    stage.style.setProperty('--lamp-level', '1');
+    setPhase(phase);
+    updateControls();
+  }
+
+  function lightDesk(event) {
+    if (event.pointerType === 'touch' || stage.dataset.phase !== 'night') return;
+    const rect = desk.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width;
+    const y = (event.clientY - rect.top) / rect.height;
+    desk.style.setProperty('--lamp-x', (100 * x) + '%');
+    desk.style.setProperty('--lamp-y', (100 * y) + '%');
+    desk.dataset.lit = '';
+    for (const point of points) {
+      const box = point.getBoundingClientRect();
+      const distance = Math.hypot(event.clientX - box.left - box.width / 2, event.clientY - box.top - box.height / 2);
+      point.classList.toggle('is-lit', distance < Math.max(90, rect.width * .115));
+    }
+  }
+
+  stage.addEventListener('pointermove', lightDesk, {passive: true});
+  stage.addEventListener('pointerleave', () => {
+    delete desk.dataset.lit;
+    points.forEach(point => point.classList.remove('is-lit'));
+  });
+  mode.addEventListener('click', () => pinPhase(stage.dataset.phase === 'night' ? 'day' : 'night'));
+  points.forEach(point => point.addEventListener('pointerenter', () => {
+    if (!pinnedPhase && stage.dataset.phase === 'night') pinPhase('night');
+  }));
+  hotspots.addEventListener('focusin', () => {
+    if (!pinnedPhase) pinPhase('night');
+  });
+
   const dayEnds = 2.48;
   // The fixture flickers once before settling. These times match the encoded frames.
   const lampOn = 3.708;
@@ -60,8 +111,9 @@ if (stage) {
 
   function paintPhase() {
     const time = video.currentTime;
-    stage.dataset.phase = reduced.matches || video.error ? 'night'
-      : time >= dayReturn ? 'dusk' : time >= lampOn ? 'night' : time >= dayEnds ? 'dusk' : 'day';
+    if (pinnedPhase) return;
+    setPhase(reduced.matches || video.error ? 'night'
+      : time >= dayReturn ? 'dusk' : time >= lampOn ? 'night' : time >= dayEnds ? 'dusk' : 'day');
     if (stage.dataset.phase === 'day') {
       nameLetters.forEach((letter, index) => {
         const progress = Math.max(0, Math.min(1, (time - .1 - index * .081) / .36));
@@ -90,14 +142,15 @@ if (stage) {
   }
 
   function updateControls() {
-    motion.hidden = replay.hidden = reduced.matches;
+    replay.hidden = reduced.matches;
+    motion.hidden = Boolean(pinnedPhase) || reduced.matches;
     motion.textContent = needsPlay || video.ended ? 'Play intro' : paused ? 'Resume motion' : 'Pause motion';
-    replay.disabled = needsPlay;
+    replay.disabled = needsPlay && !pinnedPhase;
   }
 
   function syncIntro() {
     stopTracking();
-    if (!canAnimate() || !visible || document.hidden || video.ended || needsPlay) {
+    if (pinnedPhase || !canAnimate() || !visible || document.hidden || video.ended || needsPlay) {
       video.pause();
       paintPhase();
       return;
@@ -120,6 +173,8 @@ if (stage) {
   }
 
   function restart() {
+    pinnedPhase = undefined;
+    delete stage.dataset.manualPhase;
     if (video.error) video.load();
     video.currentTime = 0;
     paused = needsPlay = false;
@@ -127,6 +182,7 @@ if (stage) {
   }
 
   video.addEventListener('playing', () => {
+    if (pinnedPhase) return;
     needsPlay = false;
     video.classList.add('is-playing');
     if (!frame) trackPlayback();
