@@ -115,7 +115,7 @@ function meniscusGeometry(T, width, depth, height) {
   return {surface, rim};
 }
 
-function studioEnvironment(T, renderer) {
+function studioEnvironment(T, renderer, editorial = false) {
   const width = 384;
   const height = 192;
   const data = new Float32Array(width * height * 4);
@@ -123,6 +123,11 @@ function studioEnvironment(T, renderer) {
     {angle: -.92, spread: .078, reach: .81, rgb: [15.6, 15.8, 16]},
     {angle: 1.32, spread: .105, reach: .86, rgb: [15.7, 15.85, 16].map(channel => channel * .65)},
   ];
+  if (editorial) lights.splice(0, 2,
+    {angle:-.92, spread:.085, reach:.81, rgb:[13.2,8.2,4.7]},
+    {angle:1.32, spread:.11, reach:.86, rgb:[6.4,9,13.6]},
+    {angle:2.71, spread:.042, reach:.91, rgb:[15,15.5,16]},
+  );
   for (let y = 0; y < height; y++) {
     const latitude = Math.PI * ((y + .5) / height - .5);
     for (let x = 0; x < width; x++) {
@@ -271,8 +276,9 @@ function machinedWordmark(T) {
 
 function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit = false} = {}) {
   const T = window.THREE;
+  const story = mount.closest('[data-fragrance-story]');
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, story ? 2 : 2.5));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -284,9 +290,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
 
   const bottle = new T.Group();
   scene.add(bottle);
-  const environment = studioEnvironment(T, renderer);
+  const environment = studioEnvironment(T, renderer, Boolean(story));
   scene.environment = environment.texture;
-  const glassGeometry = superellipseLoft(T, t => crystalProfile(bodyBase + bodyHeight * t), 96, {punt: .145});
+  const glassGeometry = superellipseLoft(T, t => crystalProfile(bodyBase + bodyHeight * t), 96, {punt: story ? .198 : .145});
   const glass = new T.Mesh(glassGeometry, new T.MeshPhysicalMaterial({
     color: 0x020305, transmission: 0, ior: 1.54, reflectivity: 1,
     roughness: .02, metalness: .20, clearcoat: 1, clearcoatRoughness: .02,
@@ -353,10 +359,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   });
   const causticTime = {value: 0};
   const causticEnergy = {value: 0};
+  const fluidMotion = {value: new T.Vector3()};
+  const liquidHighlight = {value: 0};
   filmMaterial.onBeforeCompile = shader => {
     shader.uniforms.causticTime = causticTime;
     shader.uniforms.causticEnergy = causticEnergy;
-    shader.fragmentShader = "uniform float causticTime, causticEnergy;\n" + shader.fragmentShader;
+    shader.uniforms.fluidMotion = fluidMotion;
+    shader.uniforms.liquidHighlight = liquidHighlight;
+    shader.fragmentShader = "uniform float causticTime, causticEnergy, liquidHighlight; uniform vec3 fluidMotion;\n" + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
       // Keep the main face clear; the liquid reads through the grazing
       // reflections instead of a filled colour or a second transmission pass.
@@ -367,6 +377,17 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       float bands = sin(vViewPosition.y * 24.0 + sin(vViewPosition.x * 27.0 - causticTime) * 1.7 + causticTime);
       float caustic = pow(max(0.0, bands), 6.0) * causticEnergy * grazing;
       outgoingLight += vec3(.31,.39,.46) * caustic;
+      ${story ? `
+        float facing = abs(dot(normal, normalize(vViewPosition)));
+        float pathLength = mix(.16, .90, facing);
+        vec3 transmission = exp(-vec3(2.15, 1.28, .57) * pathLength);
+        float filament = pow(.5 + .5 * sin(vViewPosition.x * 33. + vViewPosition.y * 22.
+          + sin(vViewPosition.y * 32. + causticTime) + fluidMotion.x * 11. + fluidMotion.y * 9. + fluidMotion.z * 5.), 9.);
+        outgoingLight += transmission * vec3(.037,.077,.13) * (.65 + grazing);
+        outgoingLight += vec3(.65,.29,.085) * filament * (.12 + causticEnergy) * (.35 + grazing);
+        outgoingLight += vec3(.30,.18,.079) * liquidHighlight * (.35 + grazing);
+        diffuseColor.a = clamp(diffuseColor.a + .05 + .15 * filament + .15 * liquidHighlight, 0., .57);
+      ` : ''}
       #include <opaque_fragment>
     `);
   };
@@ -378,16 +399,55 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const [x, y, z] = crystalProfile(T.MathUtils.lerp(floor + .003, lipHeight, t));
     return [x * .91, y, z * .91];
   }, 80, {openTop: true});
+  const liquid = new T.Group();
+  bottle.add(liquid);
   for (const geometry of [walls, meniscus.surface]) {
     const liquidSurface = new T.Mesh(geometry, filmMaterial);
     liquidSurface.renderOrder = 1;
-    bottle.add(liquidSurface);
+    liquid.add(liquidSurface);
   }
   const rimLine = new T.LineLoop(meniscus.rim, new T.LineBasicMaterial({
     color: 0xa5caff, transparent: true, opacity: .24, depthWrite: false, toneMapped: false,
   }));
   rimLine.renderOrder = 1;
-  bottle.add(rimLine);
+  liquid.add(rimLine);
+
+  const dropSeeds = Array.from({length: 32}, (_, i) => ({
+    phase: (i * .618) % 1, angle: i * 2.39996, radius: .09 + (i % 7) * .031,
+  }));
+  const drops = story ? new T.Points(
+    new T.BufferGeometry().setAttribute('position', new T.BufferAttribute(new Float32Array(dropSeeds.length * 3),3)),
+    new T.ShaderMaterial({
+      transparent:true, depthWrite:false,
+      vertexShader:`void main(){
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        gl_PointSize=clamp(2.1 / abs(gl_Position.w), 1.5, 3.);}`,
+      fragmentShader:`void main(){
+        vec2 point=gl_PointCoord-.5;
+        float radius=length(point);
+        float rim=exp(-pow((radius-.34)*17.,2.));
+        float glint=exp(-dot(point-vec2(-.15,.14),point-vec2(-.15,.14))*68.);
+        gl_FragColor=vec4(mix(vec3(.51,.66,.91),vec3(.96,.59,.25),glint), (rim*.34+glint*.61)*(1.-smoothstep(.42,.5,radius)));
+      }`,
+    }),
+  ) : null;
+  if (drops) {
+    drops.frustumCulled = false;
+    drops.renderOrder = 1;
+    liquid.add(drops);
+  }
+  function driftDrops(seconds) {
+    if (!drops) return;
+    const positions = drops.geometry.attributes.position;
+    dropSeeds.forEach(({phase, angle, radius}, index) => {
+      const rise = (phase + seconds * (.021 + index % 4 * .004)) % 1;
+      const y = floor + .15 + rise * (fillHeight - floor - .24);
+      const x = Math.cos(angle + seconds * .26) * radius + sloshX * rise * .38;
+      const z = Math.sin(angle + seconds * .18) * radius * .61 + sloshZ * rise * .32;
+      positions.setXYZ(index, x, y, z);
+    });
+    positions.needsUpdate = true;
+  }
 
   const surface = meniscus.surface.attributes.position;
   const edge = meniscus.rim.attributes.position;
@@ -433,6 +493,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       sloshX += velocityX * dt;
       sloshZ += velocityZ * dt;
     }
+    fluidMotion.value.set(velocityX, velocityZ, sloshX);
+    driftDrops(motionReduced ? 0 : now * .001);
     causticTime.value = motionReduced ? 0 : now * .0016;
     const energy = Math.abs(sloshX) + Math.abs(sloshZ) + Math.abs(velocityX) + Math.abs(velocityZ);
     causticEnergy.value = motionReduced ? 0 : .14 + Math.min(.75, energy * 5.5);
@@ -495,16 +557,49 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   cut.computeVertexNormals();
   const stopper = new T.MeshPhysicalMaterial({
-    color:0x111317, metalness:.94, roughness:.24, clearcoat:.85,
-    clearcoatRoughness:.12, envMapIntensity:2.2,
+    color:story ? 0x1b2432 : 0x111317, metalness:story ? .16 : .94,
+    roughness:story ? .085 : .24, ior:1.58, clearcoat:.85,
+    transmission:story ? .32 : 0, thickness:.28, attenuationDistance:.4,
+    attenuationColor:new T.Color(0x768ca7), clearcoatRoughness:.12, envMapIntensity:2.2,
   });
+  if (story) {
+    const liner = new T.Mesh(new T.CylinderGeometry(.201,.217,.39,56,1,true),
+      new T.MeshPhysicalMaterial({color:0xadb5c0,metalness:.98,roughness:.26,anisotropy:.65,side:T.DoubleSide}));
+    liner.position.y = 1.22;
+    cap.add(liner);
+    stopper.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+        float rim = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 3.5);
+        vec3 split = .5 + .5 * cos(vec3(.1,1.9,3.6) + normal.x * 4. + normal.y * 2.);
+        outgoingLight += .14 * split * rim;
+        #include <opaque_fragment>
+      `);
+    };
+  }
   cap.add(new T.Mesh(cut,stopper));
   bottle.add(cap);
   const collarProfile = [[0,.88],[.224,.88],[.242,.896],[.245,.925],[.232,.957],[0,.957]];
   const collar = new T.Mesh(
     new T.LatheGeometry(collarProfile.map(([r, y]) => new T.Vector2(r, y)), 128),
-    new T.MeshPhysicalMaterial({color:0x9c7a4c, metalness:.95, roughness:.22, envMapIntensity:2.2}),
+    new T.MeshPhysicalMaterial({color:story ? 0xc89d6c : 0x9c7a4c, metalness:.95, roughness:.22, anisotropy:story ? .7 : 0, envMapIntensity:2.2}),
   );
+  let collarBrush;
+  if (story) {
+    const grain = document.createElement('canvas');
+    grain.width = grain.height = 128;
+    const brush = grain.getContext('2d');
+    for (let y = 0; y < 128; y++) {
+      const shade = 170 + Math.round(53 * Math.sin(y * 2.31) * Math.cos(y * 1.73));
+      brush.fillStyle = `rgb(${shade},${shade},${shade})`;
+      brush.fillRect(0,y,128,1);
+    }
+    collarBrush = new T.CanvasTexture(grain);
+    collarBrush.wrapS = collarBrush.wrapT = T.RepeatWrapping;
+    collarBrush.repeat.set(1,3);
+    collar.material.roughnessMap = collarBrush;
+    collar.material.bumpMap = collarBrush;
+    collar.material.bumpScale = .009;
+  }
   bottle.add(collar);
   const atomizer = new T.Mesh(superellipseLoft(T, t => {
     const edge = .012 * (Math.abs(t * 2 - 1) ** 8);
@@ -539,6 +634,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   const wordmark = machinedWordmark(T);
   const wordmarkFinish = wordmark.children[0].material;
+  if (story) wordmarkFinish.color.set(0xe0ae73);
   wordmark.children.forEach(letter => { letter.renderOrder = 4; });
   bottle.add(wordmark);
   lettering('MIDNIGHT', 955, 160, 'Georgia', 41);
@@ -567,7 +663,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   foil.computeVertexNormals();
   const face = new T.Mesh(foil, new T.MeshStandardMaterial({
-    map: texture, color: 0xdce6f1, metalnessMap: texture, metalness: .96, roughness: .16,
+    map: texture, color: story ? 0xe0ae73 : 0xdce6f1, metalnessMap: texture, metalness: .96, roughness: .16,
     displacementMap: bump, displacementScale: .018, displacementBias: -.015,
     bumpMap: bump, bumpScale: .045, normalMap: normal, normalScale: new T.Vector2(2.2, 2.2),
     emissive: 0x3b4a5c, emissiveMap: texture, emissiveIntensity: .42,
@@ -638,7 +734,6 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     [0xc4d1ee, 0x9ec0eb],
     [0xf2f6ff, 0x9ec0eb],
   ].map(colors => colors.map(hex => new T.Color(hex)));
-  const story = mount.closest('[data-fragrance-story]');
   const slider = story?.querySelector('[data-fragrance-phase]');
   const explode = mount.closest('.fragrance-page')?.querySelector('[data-explode]');
   const presets = mount.closest('.fragrance-page')?.querySelector('[data-motion-preset]');
@@ -700,6 +795,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   let manualAssembly = null, manualArrived = false;
   let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
   let mobile = false;
+  let opticalBudget = 2, slowFrames = 0;
   const chapterZoom = [1, 1.42, 1.95, 2.15, 1.22, 1.22];
   const chapterAim = [0, .22, -.42, .68, 0, 0];
   const chapterYaw = [0, .35, 1.15, 2.45, Math.PI * 2, Math.PI * 2];
@@ -753,6 +849,114 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     new T.PointsMaterial({color:0x93a5bc, size:.13, map:dustTexture, transparent:true, opacity:0, depthWrite:false})
   ) : null;
   if (dust) scene.add(dust);
+  const mist = dustTexture ? new T.Points(
+    new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(
+      Array.from({length:28}, (_,i) => [
+        ((i * .618) % 1 - .5) * 7.8,
+        -1.33 + (i * .291 % 1) * .48,
+        ((i * .381) % 1 - .5) * 3.8,
+      ]).flat(),3)),
+    new T.PointsMaterial({color:0xa5b5c6,map:dustTexture,size:.58,transparent:true,opacity:.13,depthWrite:false})
+  ) : null;
+  const silkGeometry = story ? new T.PlaneGeometry(8,3.5,64,26) : null;
+  let silk;
+  if (silkGeometry) {
+    silkGeometry.rotateX(-Math.PI / 2);
+    const vertices = silkGeometry.attributes.position;
+    for (let i=0; i<vertices.count; i++) {
+      const x = vertices.getX(i), z = vertices.getZ(i);
+      vertices.setY(i, .11 * Math.sin(x * 3.4 + z * 1.9 + Math.sin(z * 3.5)) ** 4);
+    }
+    silkGeometry.computeVertexNormals();
+    silk = new T.Mesh(silkGeometry,new T.MeshPhysicalMaterial({
+      color:0x0b0d13,roughness:.62,sheen:1,sheenColor:0x343747,sheenRoughness:.63,
+    }));
+    silk.position.set(1.2,-1.82,-1.3);
+    scene.add(silk);
+  }
+  const footCaustic = story ? new T.Mesh(new T.PlaneGeometry(1.75,1.3),new T.ShaderMaterial({
+    uniforms:{causticTime,causticEnergy}, transparent:true,depthWrite:false,
+    vertexShader:'varying vec2 p; void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:`varying vec2 p;
+      uniform float causticTime, causticEnergy;
+      void main(){
+        float r=length(p*vec2(1.,1.4));
+        float filament=pow(.5+.5*sin(83.*r+2.*sin(20.*p.x-16.*p.y+causticTime)),8.);
+        float fade=1.-smoothstep(.05,.49,r);
+        gl_FragColor=vec4(mix(vec3(.25,.41,.65),vec3(.67,.39,.17),smoothstep(-.27,.28,p.x)),filament*fade*(.14+causticEnergy*.14));
+      }`,
+  })) : null;
+  if (footCaustic) {
+    footCaustic.rotation.x = -Math.PI / 2;
+    scene.add(footCaustic,mist);
+  }
+
+  const inspection = story ? {
+    cap: ['Crystal cap','Smoked optical crystal · 1.58 IOR · brushed chrome liner',stopper],
+    atomizer: ['Atomizer','Mirror chrome actuator · radial-brushed champagne collar',collar.material],
+    liquid: ['Liquid extract','32% extrait · mineral-blue depth and amber caustics',null],
+    punt: ['Glass punt','Thick optical crystal · recessed base with refractive edge',punt.material],
+    stone: ['Basalt stone','Opaque volcanic basalt · porous grain and wet mineral ridges',null],
+  } : null;
+  const inspectionButtons = story ? [...story.querySelectorAll('[data-inspect]')] : [];
+  const inspectionCaption = story?.querySelector('[data-inspection-caption]');
+  const inspectionSpec = story?.querySelector('[data-inspection-spec]');
+  const inspectionRay = story ? new T.Raycaster() : null;
+  const inspectionPointer = new T.Vector2();
+  const inspectionTargets = story ? new Map([
+    [cap,'cap'],[atomizer,'atomizer'],[collar,'atomizer'],[punt,'punt'],
+    [liquid.children[0],'liquid'],[liquid.children[1],'liquid'],
+    ...rocks.map(({mesh}) => [mesh,'stone']),
+  ]) : null;
+  const inspectionObjects = inspectionTargets ? [...inspectionTargets.keys()] : [];
+  const stoneAccent = story ? new T.PointLight(0xc89d6c,0,4,2) : null;
+  if (stoneAccent) scene.add(stoneAccent);
+  let selectedPart, activePart, hitPart;
+  let needsPick = false;
+  function showInspection(id) {
+    if (id === activePart) return;
+    const previous = inspection?.[activePart]?.[2];
+    if (previous) {
+      previous.emissive.setHex(previous.userData.inspectionColor);
+      previous.emissiveIntensity = previous.userData.inspectionEmission;
+    }
+    activePart = id;
+    const part = inspection[id];
+    liquidHighlight.value = Number(id === 'liquid');
+    stoneAccent.intensity = id === 'stone' ? 1.2 : 0;
+    inspectionCaption.hidden = !part;
+    if (!part) return;
+    const [name,spec,material] = part;
+    const [title,detail] = inspectionCaption.children;
+    title.textContent = name;
+    detail.textContent = spec;
+    if (material) {
+      material.userData.inspectionEmission = material.emissiveIntensity;
+      material.userData.inspectionColor = material.emissive.getHex();
+      if (material.emissive.getHex() === 0) material.emissive.set(0x91623a);
+      material.emissiveIntensity = material.userData.inspectionEmission + .22;
+    }
+  }
+  function inspectPointer() {
+    if (needsPick && !selectedPart && pointerId === null) {
+      needsPick = false;
+      inspectionRay.setFromCamera(inspectionPointer,camera);
+      const hit = inspectionRay.intersectObjects(inspectionObjects,true)[0];
+      let object = hit?.object;
+      while (object && !inspectionTargets.has(object)) object = object.parent;
+      hitPart = inspectionTargets.get(object);
+      if (hitPart === 'stone') stoneAccent.position.copy(hit.point).add(new T.Vector3(0,.75,.28));
+      showInspection(hitPart);
+    }
+  }
+  inspectionButtons.forEach(button => button.addEventListener('click', () => {
+    selectedPart = selectedPart === button.dataset.inspect ? undefined : button.dataset.inspect;
+    inspectionButtons.forEach(item => item.setAttribute('aria-pressed',String(item.dataset.inspect === selectedPart)));
+    if (selectedPart === 'stone') stoneAccent.position.copy(ledge).add(new T.Vector3(0,.7,0));
+    showInspection(selectedPart);
+    inspectionSpec.textContent = inspection[selectedPart]?.[1] || '';
+  },options));
+
   const pebbleMesh = dust ? new T.InstancedMesh(
     new T.DodecahedronGeometry(1,0),
     new T.MeshStandardMaterial({color:0x131923, roughness:.38, metalness:.06}),12
@@ -882,7 +1086,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     if (!width || !height) return;
     const displayRatio = window.devicePixelRatio || 1;
     const preferredRatio = orbit ? Math.max(1.25, Math.min(displayRatio, 1.65)) :
-      Math.min(compact.matches ? 1.65 : 2.5, Math.max(displayRatio, compact.matches ? 1.25 : 1.5));
+      Math.min(displayRatio, opticalBudget, compact.matches ? 1.65 : 2);
     const dpr = Math.min(preferredRatio, Math.sqrt(4200000 / (width * height)));
     if (width === renderWidth && height === renderHeight && renderer.getPixelRatio() === dpr) return;
     renderWidth = width;
@@ -901,7 +1105,20 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const projectedStrike = new T.Vector3();
   function update(now) {
     if (!visible) return;
-    const seconds = previous ? Math.min(.05, (now - previous) / 1000) : 1 / 60;
+    const interval = previous ? now - previous : 1000 / 60;
+    if (story && opticalBudget > 1 && interval < 3000) {
+      slowFrames = interval > 32 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+      if (slowFrames >= 10) {
+        opticalBudget = opticalBudget === 2 ? 1.45 : 1;
+        if (stopper.transmission) {
+          stopper.transmission = 0;
+          stopper.needsUpdate = true;
+        }
+        slowFrames = 0;
+        resize();
+      }
+    }
+    const seconds = Math.min(.05,interval / 1000);
     const elapsed = T.MathUtils.clamp(seconds * 60, .05, 15);
     previous = now;
     const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .06;
@@ -980,7 +1197,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       camera.position.x = aimX;
       camera.position.y = .32 + aimY;
       camera.lookAt(aimX, aimY, 0);
-      cap.position.y = .86 * expansion;
+      cap.position.y = .86 * expansion ** 1.36;
+      liquid.position.set(.88 * expansion, .12 * expansion, 0);
       collar.position.y = .14 * expansion;
       atomizer.position.y = .40 * expansion;
 
@@ -1020,6 +1238,16 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const sweep = Math.max(0,sealNormal.dot(sealLight)) ** 6 + flash * .85;
     sealShine.value = T.MathUtils.lerp(sealShine.value,.05 + 1.4 * Math.min(1,sweep),weight);
     moveLiquid(Math.min(elapsed, 6), now, reduced.matches);
+    if (story) {
+      if (mist) {
+        const drift = reduced.matches ? 0 : now * .00016;
+        mist.position.set(camera.position.x + Math.sin(drift)*.72 + terrainX*.18, Math.cos(drift)*.055,0);
+      }
+      footCaustic.position.set(bottle.position.x,-1.695,.44);
+      footCaustic.rotation.z = bottle.rotation.y * .17;
+      camera.updateMatrixWorld();
+      inspectPointer();
+    }
     render();
     frame = requestAnimationFrame(update);
   }
@@ -1071,13 +1299,19 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
           lastDrag = event.timeStamp;
           dragged = true;
         }
-      } else if (!reduced.matches && event.pointerType !== 'touch') {
+      } else if (event.pointerType !== 'touch') {
+        inspectionPointer.set(2 * event.clientX / innerWidth - 1,1 - 2 * event.clientY / innerHeight);
+        needsPick = !event.target.closest?.('a,button,summary,input,select');
+        if (!needsPick && !selectedPart) showInspection(undefined);
+        if (reduced.matches) return;
         hoverX = T.MathUtils.clamp(2 * event.clientX / window.innerWidth - 1, -1, 1);
         hoverY = T.MathUtils.clamp(2 * event.clientY / window.innerHeight - 1, -1, 1);
       }
     }, options);
     document.documentElement.addEventListener('pointerleave', () => {
       hoverX = hoverY = 0;
+      needsPick = false;
+      if (!selectedPart) showInspection(undefined);
     }, options);
     window.addEventListener('pointerdown', event => {
       if (event.button !== 0 || pointerId !== null || event.target.closest?.('a,button,input,select,label,summary')) return;
@@ -1086,6 +1320,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       lastDrag = event.timeStamp;
       dragVelocity = velocity = 0;
       dragged = false;
+      if (!selectedPart) showInspection(undefined);
       story.classList.add('is-dragging');
     }, options);
     function endDrag(event) {
@@ -1110,6 +1345,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     environment.dispose();
     texture.dispose();
     bump.dispose();
+    collarBrush?.dispose();
     normal.dispose();
     for (const map of Object.values(sealMaps)) map.dispose();
     for (const {mesh} of rocks) {
@@ -1122,6 +1358,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     strikeLight?.shadow.dispose();
     pebbleMesh?.geometry.dispose();
     pebbleMesh?.material.dispose();
+    for (const object of [mist,silk,footCaustic]) {
+      object?.geometry.dispose();
+      object?.material.dispose();
+    }
+    if (inspectionCaption) inspectionCaption.hidden = true;
     dust?.geometry.dispose();
     dust?.material.dispose();
     dustTexture?.dispose();

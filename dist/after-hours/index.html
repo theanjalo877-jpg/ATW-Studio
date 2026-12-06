@@ -20,6 +20,7 @@
    <div class="fragrance-display">
     <img src="frames/orbit/poster.webp" alt="After Hours Midnight crystal flacon" width="1320" height="1080" fetchpriority="high">
     <div class="fragrance-preview" aria-hidden="true"></div>
+    <div class="inspection-caption" data-inspection-caption hidden><strong></strong><span></span></div>
    </div>
   </div>
   <div class="fragrance-light-bleed" aria-hidden="true"></div>
@@ -102,6 +103,14 @@
        </select></label>
        <button type="button" data-explode aria-pressed="false">Lift the closure</button>
        <button type="button" data-storm aria-pressed="true">Storm Ambience</button>
+       <div class="inspection-controls" aria-label="Inspect materials">
+        <button type="button" data-inspect="cap" aria-pressed="false">Crystal cap</button>
+        <button type="button" data-inspect="atomizer" aria-pressed="false">Atomizer</button>
+        <button type="button" data-inspect="liquid" aria-pressed="false">Liquid extract</button>
+        <button type="button" data-inspect="punt" aria-pressed="false">Glass punt</button>
+        <button type="button" data-inspect="stone" aria-pressed="false">Basalt stone</button>
+       </div>
+       <p class="inspection-spec" aria-live="polite" data-inspection-spec></p>
       </div>
      </details>
      <details class="ritual flacon-study">
