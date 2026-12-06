@@ -466,7 +466,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
       pulsePositions.needsUpdate = true;
 
       let nearest;
-      let distance = .25;
+      let distance = .29;
       if (pointerOverGlobe && canMove()) {
         for (const hub of hubs) {
           world.copy(hub.point).applyMatrix4(globe.matrixWorld);
