@@ -56,32 +56,14 @@
     const section = film.closest('.cinema-layer');
     const host = section.closest('.studio-visual-heading') || section;
     const entry = {film, section};
-    const chapter = section.classList.contains('cinema-night') ? section.closest('.cinema-chapter') : null;
-    const story = chapter?.closest('.fragrance-story');
-    let centered = false;
-    function blendChapter() {
-      if (!story) return;
-      const active = centered && host.classList.contains('is-cinema-ready');
-      if (story.classList.contains('is-cinema-chapter') === active) return;
-      story.classList.toggle('is-cinema-chapter',active);
-      story.dispatchEvent(new Event('cinema-chapter'));
-    }
-    if (chapter) {
-      new IntersectionObserver(([event]) => {
-        centered = event.isIntersecting;
-        blendChapter();
-      },{rootMargin:'-40% 0px -40% 0px'}).observe(chapter);
-    }
     film.addEventListener('loadeddata', () => {
       host.classList.add('is-cinema-ready');
-      blendChapter();
       host.dispatchEvent(new Event('cinema-ready', {bubbles:true}));
       schedule();
     });
     film.addEventListener('seeked',schedule);
     film.addEventListener('error', () => {
       host.classList.remove('is-cinema-ready');
-      blendChapter();
       host.dispatchEvent(new Event('cinema-error',{bubbles:true}));
       scrub.delete(entry);
     });
@@ -110,7 +92,7 @@
     function updateInspection() {
       const key = focused || hovering;
       for (const mount of inspections) {
-        mount.hidden = !(insideArt && inMotion() && mount.dataset.inspection === key);
+        mount.hidden = !(inMotion() && mount.dataset.inspection === key && (insideArt || key !== 'qame'));
         if (!mount.hidden && key === 'after-hours' && !mount.dataset.mounted) {
           mount.dataset.mounted = 'true';
           loadPortfolioThree().then(() => mountFragrancePreview(mount, art, {orbit: true})).catch(() => {
@@ -123,20 +105,20 @@
     function updatePreview() {
       updateInspection();
       const key = focused || hovering;
+      if (key && visible) region.dataset.cinemaTint = key;
+      else delete region.dataset.cinemaTint;
       const next = visible && key && inMotion()
         ? films.find(film => (film.dataset.filmKey || 'default') === key)
         : undefined;
       if (next === active) return;
       active = next;
       if (!next) {
-        delete region.dataset.cinemaTint;
         for (const film of films) {
           film.classList.remove('is-current');
           film.pause();
         }
         return;
       }
-      region.dataset.cinemaTint = key;
       load(next);
       next.play().then(() => {
         if (next !== active) {
@@ -160,7 +142,7 @@
     }
 
     function keyFor(target) {
-      return films.length === 1 ? 'default' : target.closest('[data-project]')?.dataset.project;
+      return art ? target.closest('[data-project]')?.dataset.project : 'default';
     }
     region.addEventListener('pointerover',event => {
       if (event.pointerType === 'touch') return;

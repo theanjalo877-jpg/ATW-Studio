@@ -20,7 +20,7 @@ PORTFOLIO_VIDEOS = (
     "office-intro.mp4", "qame-film.mp4",
     "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4",
     *(f"assets/videos/{name}.mp4" for name in (
-        "afterhours_ultra", "meridian_ultra", "qame_ultra", "systems_ultra",
+        "qame_ultra", "systems_ultra",
     )),
 )
 
@@ -94,7 +94,7 @@ def portfolio_html(revision, view="home"):
 
     page = re.sub(r'"([a-z0-9-]+\.webp)"', embed_image, page)
     page = page.replace('href="meridian/"', 'href="/?experience=meridian" target="_blank" rel="noopener noreferrer"')
-    page = page.replace('"meridian/frames/orbit/000.webp"', '"' + watch_frame_url("orbit/000.webp") + '"')
+    page = page.replace('"meridian/frames/orbit/poster.webp"', f'"{watch_frame_url("orbit/poster.webp")}"')
     page = page.replace('href="after-hours/"', 'href="/?experience=after-hours" target="_blank" rel="noopener noreferrer"')
     page = page.replace(f'"{FRAGRANCE_POSTER}"', f'"{webp_data_url(FRAGRANCE_POSTER)}"')
     watch_page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
@@ -211,7 +211,7 @@ def experience_revisions():
     return (
         asset_revision((*maison, ASSETS / "index.html", ASSETS / "studio.css",
                         ASSETS / "studio.js", ASSETS / "studio-scenes.js", ASSETS / "studio-scenes.css", ASSETS / "portfolio-pages.js", *ASSETS.glob("*.webp"), watch_index,
-                        meridian / "frames/orbit/000.webp", poster, fragrance / "bottle.js", fragrance / "storm.js", fragrance / "rocks.js")),
+                        meridian / "frames/orbit/poster.webp", poster, fragrance / "bottle.js", fragrance / "storm.js", fragrance / "rocks.js")),
         asset_revision((*maison, watch_index, *meridian.glob("calderis-*.jpg"),
                         *meridian.glob("frames/*/poster.webp"), meridian / "sand.js",
                         meridian / "editorial.css", meridian / "editorial.js")),

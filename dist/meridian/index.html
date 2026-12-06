@@ -205,7 +205,6 @@ header>a.header-signature{display:block;width:69px;line-height:0}
   </div>
  </dialog>
 </section>
-<section class="cinema-dedicated-watch" aria-label="Meridian macro film"><div class="cinema-layer" aria-hidden="true"><video class="cinema-film" data-film="scroll" data-source="../assets/videos/meridian_ultra.mp4" muted playsinline loop preload="auto" aria-hidden="true"></video></div></section>
 <section class="edition" id="edition"><div class="closing-copy"><p class="label">The Meridian Collection · By ATW.</p><h2 class="calderis-mark calderis-script">L. Calderis</h2><p class="note">An independent watch design concept by Anjalo Theophine Wilson.</p><a class="enquiry" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com&amp;su=L.%20CALDERIS%20concept%20enquiry" target="_blank" rel="noopener noreferrer">Enquire about the concept</a></div></section>
 </main>
 <footer class="editorial-footer"><span>Meridian · ATW Studio</span><a href="../">Portfolio</a><a href="#meridian">Back to top</a></footer>
@@ -775,7 +774,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     preview.append(canvas);
     function draw(){
       if(contextLost)return;
-      const angle=inspection ? inspectionAngle : elapsed*Math.PI*2/period;
+      const angle=inspection || hovering ? inspectionAngle : elapsed*Math.PI*2/period;
       lightSignature(signatureAge,elapsed/1000,Math.sin(angle));
       model.rotation.set(.16,-.31+angle,0);
       keyLight.position.set(-4+Math.sin(angle)*3.8,6,6);
@@ -792,7 +791,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       const {clientWidth:w,clientHeight:h}=preview;
       if(!w||!h||contextLost)return;
-      const nextRatio=Math.min(window.devicePixelRatio||1,2);
+      const nextRatio=Math.min(2,Math.max(1.5,window.devicePixelRatio||1),3840/w,2160/h);
       if(w===width&&h===height&&ratio===nextRatio)return;
       width=w;height=h;ratio=nextRatio;
       camera.aspect=w/h;
@@ -804,7 +803,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     let hovering=false;
     card.addEventListener('pointerenter',event=>{hovering=canHover.matches&&event.pointerType!=='touch';});
     card.addEventListener('pointerleave',()=>{hovering=false;});
-    if(inspection) card.addEventListener('pointermove',event=>{
+    card.addEventListener('pointermove',event=>{
       if(event.pointerType==='touch')return;
       const {left,width}=card.getBoundingClientRect();
       targetAngle=((event.clientX-left)/Math.max(1,width)-.5)*Math.PI*2;
@@ -849,7 +848,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   let active=-1,progress=0,x=0,y=0,px=0,py=0,frame=0,width=0,height=0;
   const minimumRatio=()=>innerWidth<760?1.25:1.5;
   const preferredRatio=()=>Math.min(2,Math.max(window.devicePixelRatio||1,minimumRatio()));
-  let ratio=preferredRatio(),slow=0,last=0,layout=[];
+  let ratio=preferredRatio(),last=0,layout=[];
   let contextLost=false,mechanicalTime=0,sweep=0,signatureAge=0,lightTime=0;
   let hovering=false,heritage=0;
   const clamp=T.MathUtils.clamp;
@@ -944,8 +943,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     }
     const interval=last?now-last:16.67;last=now;
     const delta=Math.min(interval,100);
-    if(interval>28)slow++;else slow=Math.max(0,slow-1);
-    if(slow>12&&ratio>minimumRatio()){ratio=Math.max(minimumRatio(),ratio-.25);slow=0;measure();}
     progress+=(target-progress)*(1-Math.pow(.92,delta/16.67));
     px=damp(px,x,delta);py=damp(py,y,delta);
     const reveal=progress.toFixed(2);

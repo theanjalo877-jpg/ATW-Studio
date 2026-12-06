@@ -81,7 +81,10 @@ function crystalProfile(y) {
   const foot = Math.sqrt(1 - Math.min(1, Math.max(0, (bodyBase + .14 - y) / .14)) ** 2);
   const shoulder = Math.min(1, Math.max(0, (y - .64) / .29));
   const roll = shoulder ** 3 * (10 + shoulder * (-15 + 6 * shoulder));
-  return [.50 - .075 * (1 - foot) - .258 * roll, y, .36 - .063 * (1 - foot) - .118 * roll];
+  const body = Math.min(1, Math.max(0, (y - bodyBase) / bodyHeight));
+  const belly = Math.sin(Math.PI * body) ** .75;
+  return [.40 + .25 * belly - .045 * (1 - foot) - .15 * roll,
+    y, .29 + .13 * belly - .045 * (1 - foot) - .053 * roll];
 }
 
 function meniscusGeometry(T, width, depth, height) {
@@ -535,8 +538,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   });
   const cap = new T.Group();
   const capProfile = [
-    [0,.953],[.226,.953],[.251,.975],[.254,1.007],
-    [.254,1.49],[.277,1.524],[.280,1.622],[.252,1.676],[0,1.676],
+    [0,.953],[.226,.953],[.256,1.015],[.342,1.105],
+    [.412,1.205],[.430,1.325],[.405,1.445],[.340,1.545],[.228,1.624],[0,1.676],
   ];
   const capSections = 16;
   const capLathe = capProfile.flatMap(([radius,y], i) => {
@@ -790,13 +793,12 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const events = new AbortController();
   const options = {signal: events.signal};
   let terrainX = 0, terrainY = 0;
-  let hoverX = 0, hoverY = 0, spin = 0, velocity = 0, dragX = 0;
+  let hoverX = 0, hoverY = 0, hoverOrbit = 0, spin = 0, velocity = 0, dragX = 0;
   let pointerId = null, lastDrag = 0, dragVelocity = 0, dragged = false;
   let frame = 0, previous = 0, visible = false, orbitAngle = 0;
   let manualAssembly = null, manualArrived = false;
   let framing = 0, expansion = 0, aspect = 1, projectionScale = 1, currentProgress = 0;
   let mobile = false;
-  let opticalBudget = 2, slowFrames = 0;
   const chapterZoom = [1, 1.42, 1.95, 2.15, 1.22, 1.22];
   const chapterAim = [0, .22, -.42, .68, 0, 0];
   const chapterYaw = [0, .35, 1.15, 2.45, Math.PI * 2, Math.PI * 2];
@@ -1086,9 +1088,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const {clientWidth: width, clientHeight: height} = mount;
     if (!width || !height) return;
     const displayRatio = window.devicePixelRatio || 1;
-    const preferredRatio = orbit ? Math.max(1.25, Math.min(displayRatio, 1.65)) :
-      Math.min(displayRatio, opticalBudget, compact.matches ? 1.65 : 2);
-    const dpr = Math.min(preferredRatio, Math.sqrt(4200000 / (width * height)));
+    const minRatio = width > 768 && story ? 1.5 : 1;
+    const dpr = Math.min(2, Math.max(displayRatio, minRatio), 3840 / width, 2160 / height);
     if (width === renderWidth && height === renderHeight && renderer.getPixelRatio() === dpr) return;
     renderWidth = width;
     renderHeight = height;
@@ -1105,20 +1106,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   const projectedStrike = new T.Vector3();
   function update(now) {
-    if (!visible || story?.classList.contains('is-cinema-chapter')) return;
+    if (!visible) return;
     const interval = previous ? now - previous : 1000 / 60;
-    if (story && opticalBudget > 1 && interval < 3000) {
-      slowFrames = interval > 32 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
-      if (slowFrames >= 10) {
-        opticalBudget = opticalBudget === 2 ? 1.45 : 1;
-        if (stopper.transmission) {
-          stopper.transmission = 0;
-          stopper.needsUpdate = true;
-        }
-        slowFrames = 0;
-        resize();
-      }
-    }
     const seconds = Math.min(.05,interval / 1000);
     const elapsed = T.MathUtils.clamp(seconds * 60, .05, 15);
     previous = now;
@@ -1158,7 +1147,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const chapter = Math.min(chapterZoom.length - 2, Math.floor(currentProgress));
     const step = smooth(currentProgress - chapter);
     const chapterAngle = story ? T.MathUtils.lerp(chapterYaw[chapter], chapterYaw[chapter + 1], step) : 0;
-    const yawOffset = inspectionPreview ? hoverX * Math.PI : orbit ? Math.sin(orbitAngle) * .48 : orbitAngle;
+    const yawOffset = inspectionPreview ? hoverX * Math.PI :
+      orbit ? Math.sin(orbitAngle) * .48 : orbitAngle + hoverOrbit * (1 - smooth(currentProgress));
     const phase = Number(slider?.value ?? 100) / 50;
     const scrubWeight = slider?.dataset.touched === 'true' ? smooth(currentProgress - 3) * (1 - smooth(currentProgress - 4)) : 0;
     if (story) storm?.setMood(chapter, step, phase, scrubWeight);
@@ -1269,16 +1259,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     if (visible) frame = requestAnimationFrame(update);
     else storm?.clearFlash();
   }, {threshold: [0, .00001]});
-  visibility.observe(orbit ? interaction : mount);
-  story?.addEventListener('cinema-chapter', () => {
-    cancelAnimationFrame(frame);
-    previous = 0;
-    if (story.classList.contains('is-cinema-chapter')) {
-      storm?.clearFlash();
-    } else if (visible) {
-      frame = requestAnimationFrame(update);
-    }
-  }, options);
+  visibility.observe(orbit && !inspectionPreview ? interaction : mount);
   slider?.addEventListener('input', () => {
     slider.dataset.touched = 'true';
     updateLiquid();
@@ -1324,10 +1305,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
         if (reduced.matches) return;
         hoverX = T.MathUtils.clamp(2 * event.clientX / window.innerWidth - 1, -1, 1);
         hoverY = T.MathUtils.clamp(2 * event.clientY / window.innerHeight - 1, -1, 1);
+        const artworkStart = window.innerWidth * .48;
+        hoverOrbit = needsPick && event.clientX > artworkStart && !mobile
+          ? (2 * (event.clientX - artworkStart) / (window.innerWidth - artworkStart) - 1) * Math.PI
+          : 0;
       }
     }, options);
     document.documentElement.addEventListener('pointerleave', () => {
-      hoverX = hoverY = 0;
+      hoverX = hoverY = hoverOrbit = 0;
       needsPick = false;
       if (!selectedPart) showInspection(undefined);
     }, options);
@@ -1347,7 +1332,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
         ? dragVelocity : 0;
       pointerId = null;
       story.classList.remove('is-dragging');
-      hoverX = hoverY = 0;
+      hoverX = hoverY = hoverOrbit = 0;
     }
     window.addEventListener('pointerup', endDrag, options);
     window.addEventListener('pointercancel', endDrag, options);
