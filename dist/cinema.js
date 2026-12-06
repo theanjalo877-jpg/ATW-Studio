@@ -60,10 +60,6 @@
     }, 6000);
   }
 
-  for (const film of document.querySelectorAll('.qame-film-video:not([data-qame-sequence] *),.qame-portrait-video')) {
-    film.addEventListener('ended', () => replay(film));
-  }
-
   for (const film of document.querySelectorAll('[data-film="loop"]')) {
     const layer = film.closest('.cinema-layer');
     let visible = false;
