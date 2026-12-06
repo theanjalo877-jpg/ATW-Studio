@@ -278,7 +278,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const T = window.THREE;
   const story = mount.closest('[data-fragrance-story]');
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, story ? 2 : 2.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -1145,7 +1145,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
           explode.setAttribute('aria-pressed', 'false');
         }
       }
-      const scrollWeight = reduced.matches ? 1 : 1 - (1 - .08) ** elapsed;
+      const scrollWeight = reduced.matches ? 1 : 1 - (1 - .055) ** elapsed;
       scrolling = Math.abs(currentProgress - targetProgress) > .018;
       currentProgress += (targetProgress - currentProgress) * scrollWeight;
       reveal = smooth(currentProgress - 2);

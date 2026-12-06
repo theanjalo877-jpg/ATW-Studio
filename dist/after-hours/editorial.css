@@ -196,10 +196,7 @@ h2 .char {
 body { background:#080a0f; color:#efe6d5; }
 .fragrance-page { --silver:#efe6d5; }
 .inspection-caption {
- position:absolute; z-index:4; inset:auto clamp(20px,10vw,145px) 10vh auto;
- display:grid; gap:.3rem; max-width:min(65vw,25rem); padding:.75rem 1rem;
- background:linear-gradient(90deg,#080a0fdd,#080a0f88);
- color:#efe6d5; border-inline-start:1px solid #c89d6c; pointer-events:none;
+ display:grid; flex-basis:100%; gap:.3rem; padding:.5rem 0; color:#efe6d5;
 }
 .inspection-caption[hidden] { display:none; }
 .inspection-caption strong { font:500 1.55rem/1 var(--maison-serif); color:#e5ba8e; }
@@ -208,6 +205,3 @@ body { background:#080a0f; color:#efe6d5; }
 .inspection-controls button { min-height:44px; }
 .inspection-spec { width:100%; margin:0; color:#e5ba8e; }
 .inspection-spec:empty { display:none; }
-@media(max-width:768px) {
- .inspection-caption { inset:auto 7vw 5vh auto; max-width:86vw; }
-}

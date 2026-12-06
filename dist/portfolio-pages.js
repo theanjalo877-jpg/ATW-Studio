@@ -29,6 +29,10 @@
   current?.setAttribute('aria-current','page');
   if (view !== 'home') {
     const title = document.querySelector('main h1, main h2')?.textContent.trim();
-    if (title) document.title = `${title} · ATW Studio`;
+    if (title) {
+      document.title = `${title} · ATW Studio`;
+      const footerTitle = document.querySelector('[data-footer-title]');
+      if (footerTitle) footerTitle.textContent = title;
+    }
   }
 }

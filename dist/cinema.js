@@ -34,8 +34,8 @@
   document.addEventListener('studio-motion',schedule);
 
   for (const film of document.querySelectorAll('[data-film="scroll"]')) {
-    const section = film.closest('.cinema-layer, .cinema-outro');
-    const host = section.closest('.cinema-studies, .studio-visual-heading') || section;
+    const section = film.closest('.cinema-layer');
+    const host = section.closest('.studio-visual-heading') || section;
     const entry = {film, section};
     const chapter = section.classList.contains('cinema-night') ? section.closest('.cinema-chapter') : null;
     const story = chapter?.closest('.fragrance-story');
@@ -91,22 +91,36 @@
         ? films.find(film => (film.dataset.filmKey || 'default') === key)
         : undefined;
       if (next === active) return;
-      for (const film of films) {
-        if (film === next) continue;
-        film.classList.remove('is-current');
-        film.pause();
-      }
       active = next;
-      if (!active) {
+      if (!next) {
         delete region.dataset.cinemaTint;
+        for (const film of films) {
+          film.classList.remove('is-current');
+          film.pause();
+        }
         return;
       }
       region.dataset.cinemaTint = key;
-      load(active);
-      const requested = active;
-      requested.play().then(() => {
-        if (requested === active) requested.classList.add('is-current');
-      }).catch(() => {});
+      load(next);
+      next.play().then(() => {
+        if (next !== active) {
+          if (!next.classList.contains('is-current')) next.pause();
+          return;
+        }
+        next.classList.add('is-current');
+        for (const film of films) {
+          if (film === next) continue;
+          film.classList.remove('is-current');
+          film.pause();
+        }
+      }).catch(() => {
+        if (next !== active) return;
+        active = undefined;
+        for (const film of films) {
+          film.classList.remove('is-current');
+          film.pause();
+        }
+      });
     }
 
     function keyFor(target) {
