@@ -236,12 +236,23 @@
   .study-banner-art { transition:none; }
 }
 
-/* Keep the QAMÉ film at full opacity through the center and feather only the perimeter. */
+/* Fade the frame perimeter while retaining the full 16:9 composition. */
 #qame .qame-portrait-film > video,
 .story .visual > video {
-  --qame-edge:radial-gradient(ellipse 50% 50% at center,#000 55%,#000d 70%,#0005 87%,transparent 100%);
-  mask-image:var(--qame-edge);
-  -webkit-mask-image:var(--qame-edge);
+  --qame-inline:linear-gradient(90deg,transparent,#000 10%,#000 92%,transparent);
+  --qame-block:linear-gradient(180deg,transparent,#000 12%,#000 86%,transparent);
+  -webkit-mask-image:var(--qame-inline),var(--qame-block);
+  mask-image:var(--qame-inline),var(--qame-block);
+  -webkit-mask-composite:source-in;
+  mask-composite:intersect;
+}
+.story .visual > video {
+  --qame-inline:linear-gradient(90deg,transparent,#0003 20%,#000 42%,#000 92%,transparent);
+}
+@media(max-width:760px) {
+  .story .visual > video {
+    --qame-inline:linear-gradient(90deg,transparent,#000 9%,#000 92%,transparent);
+  }
 }
 .portfolio #qame .qame-editorial {
   grid-template-columns:minmax(0,2fr) minmax(0,3fr);
@@ -255,7 +266,7 @@
 }
 .portfolio #qame .qame-portrait-film > video {
   display:block; width:100%; height:auto; aspect-ratio:16 / 9;
-  object-fit:cover; background:transparent; border:0; border-radius:0;
+  object-fit:contain; background:transparent; border:0; border-radius:0;
 }
 @media(max-width:760px) {
   .portfolio #qame .qame-editorial { grid-template-columns:minmax(0,1fr); }
