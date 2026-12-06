@@ -405,7 +405,16 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     artwork.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(design);
     return {surface,uniforms,ready};
   }
-  const caseback=preview?null:engraveCaseback();
+  const caseback=engraveCaseback();
+  const rearNormal=new T.Vector3(), viewDirection=new T.Vector3(), rearPosition=new T.Vector3();
+  function showCasebackWhenFacingCamera(){
+    caseback.surface.getWorldPosition(rearPosition);
+    rearNormal.set(0,0,-1).transformDirection(back.matrixWorld);
+    viewDirection.copy(camera.position).sub(rearPosition).normalize();
+    const facing=rearNormal.dot(viewDirection);
+    caseback.surface.visible=facing>.12;
+    return facing;
+  }
   const body=group(0,0,-.22,[0,0,-1.4]);
   planeRing(body,1.78,1.55,.52,titanium);
   ring(body,1.77,.026,bevel,0,0,.12);
@@ -791,6 +800,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       model.rotation.set(.16,-.31+angle,0);
       keyLight.position.set(-4+Math.sin(angle)*3.8,6,6);
       updateMechanicalMovement();
+      showCasebackWhenFacingCamera();
       render.render(scene,camera);
       preview.dataset.ready='true';
     }
@@ -849,6 +859,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     });
     fit();
     signatureReady.then(draw);
+    caseback.ready.then(draw);
     return;
   }
 
@@ -918,16 +929,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       last=0;rearFacing=false;
     }
   }
-  const rearNormal=new T.Vector3(), viewDirection=new T.Vector3(), rearPosition=new T.Vector3();
   let rearFacing=false,rearAge=0;
   function updateCaseback(delta){
-    caseback.surface.getWorldPosition(rearPosition);
-    rearNormal.set(0,0,-1).transformDirection(back.matrixWorld);
-    viewDirection.copy(camera.position).sub(rearPosition).normalize();
-    const facing=rearNormal.dot(viewDirection);
+    const facing=showCasebackWhenFacingCamera();
     const entered=facing>.5&&!rearFacing;
     rearFacing=facing>(rearFacing?.37:.5);
-    caseback.surface.visible=facing>.12;
     if(entered)rearAge=0;
     if(!rearFacing){caseback.uniforms.glow.value=0;return;}
     rearAge+=delta;
