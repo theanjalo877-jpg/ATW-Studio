@@ -148,10 +148,8 @@
 .portfolio .collection-fragrance .collection-placeholder img {
   object-fit:cover; object-position:center;
 }
-.portfolio .collection-fragrance > .cinema-film,
-.portfolio .collection-fragrance .fragrance-preview {
-  mix-blend-mode:screen;
-}
+.portfolio .collection-fragrance > .cinema-film { mix-blend-mode:screen; }
+.portfolio .collection-fragrance .fragrance-preview { mix-blend-mode:normal; }
 .portfolio .collection-fragrance .collection-glimpse { isolation:auto; }
 .portfolio .collection-fragrance .fragrance-preview { z-index:0; }
 @media(max-width:580px) {
@@ -401,4 +399,44 @@
   .qame-opening-layout h1 { font-size:clamp(3.75rem,18vw,7rem); }
   .portfolio #qame .qame-portrait-film > .qame-sequence-portrait { margin:0; }
   .portfolio #qame .qame-portrait-film.qame-film-frame::after { background:#110e0c83; }
+}
+
+.portfolio main:has(> .home-wallpaper) { position:relative; isolation:isolate; }
+.portfolio main > .home-wallpaper {
+  position:sticky; inset:auto; top:0; height:100svh; margin-bottom:-100svh; z-index:-1;
+  visibility:hidden;
+}
+.portfolio main > .home-wallpaper.is-cinema-ready { visibility:visible; }
+.home-wallpaper .cinema-film { object-fit:cover; mask-image:none; opacity:.68; filter:sepia(.14) saturate(.82); }
+.home-wallpaper::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(180deg,#110e0c40,#110e0c38 69%,#110e0c),
+    linear-gradient(90deg,#110e0c50,transparent 50%,#110e0c50);
+}
+.portfolio main:has(> .home-wallpaper.is-cinema-ready) > :is(.hero,.studio-showcase,.skills-showcase,.work-index) {
+  background-color:#110e0c70;
+}
+@media(max-width:760px) {
+  .home-wallpaper .cinema-film { object-position:center; }
+}
+@media(prefers-reduced-motion:reduce) {
+  .portfolio main > .home-wallpaper { display:none; }
+}
+
+.portfolio :is(a[href],button:not(:disabled),summary),
+.fragrance-page :is(a[href],button:not(:disabled),summary) { cursor:pointer; }
+body :is(a[href],button,summary):focus-visible { outline:2px solid #e8bc83; outline-offset:4px; }
+@media(prefers-reduced-motion:no-preference) {
+  body :is(.pill,.replay,.top-contact,.collection-cta,.atelier-link,.qame-experience-link,.featured-invite,.text-link):active {
+    scale:.97; filter:brightness(1.18);
+  }
+  body .studio-press {
+    position:fixed; z-index:2147483647; width:30px; height:30px;
+    border:1px solid #e0ae76; border-radius:50%; pointer-events:none;
+    animation:studio-press .38s ease-out both;
+  }
+  @keyframes studio-press {
+    from { opacity:.72; transform:translate(-50%,-50%) scale(.35); }
+    to { opacity:0; transform:translate(-50%,-50%) scale(1.45); }
+  }
 }

@@ -281,6 +281,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const T = window.THREE;
   const story = mount.closest('[data-fragrance-story]');
   const inspectionPreview = mount.hasAttribute('data-inspection');
+  const previewGlass = orbit || inspectionPreview;
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.setClearColor(0, 0);
@@ -304,8 +305,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }));
   glass.renderOrder = 2;
   glass.material.onBeforeCompile = shader => {
-    shader.uniforms.pitchBlack = {value: new T.Color(0x020305)};
-    shader.uniforms.sapphire = {value: new T.Color(0x071729)};
+    shader.uniforms.pitchBlack = {value: new T.Color(previewGlass ? 0x101927 : 0x020305)};
+    shader.uniforms.sapphire = {value: new T.Color(previewGlass ? 0x214872 : 0x071729)};
     shader.vertexShader = 'varying float glassHeight;\n' + shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       glassHeight = (position.y + ${-bodyBase}) / ${bodyHeight};
@@ -313,7 +314,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     shader.fragmentShader = 'varying float glassHeight; uniform vec3 pitchBlack, sapphire;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
-      float blue = 1.0 - smoothstep(.06, .35, glassHeight);
+      float blue = 1.0 - smoothstep(.06, ${previewGlass ? .72 : .35}, glassHeight);
       diffuseColor.rgb = mix(pitchBlack, sapphire, blue);
     `).replace('#include <opaque_fragment>', `
       float edge = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 5.0);
@@ -322,7 +323,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       outgoingLight = outgoingLight - specular + specular * mix(.21, .62, edge);
       outgoingLight += vec3(.025, .032, .044) * edge;
       outgoingLight += vec3(.0065, .018, .044) * blueGlow * (.24 + edge * 1.35);
-      diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);
+      ${previewGlass ? `
+        outgoingLight += mix(vec3(.014,.022,.042),vec3(.026,.065,.145),blue) * (.74 + edge * .22);
+        diffuseColor.a = 1.0;
+      ` : `diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);`}
       #include <opaque_fragment>
     `);
   };
@@ -1255,12 +1259,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     chapters[3].scrollIntoView({behavior: reduced.matches ? 'instant' : 'smooth', block: 'start'});
   }, options);
 
-  if (inspectionPreview) {
+  if (previewGlass) {
     interaction.addEventListener('pointermove', event => {
       if (event.pointerType === 'touch' || reduced.matches) return;
       const {left, width} = interaction.getBoundingClientRect();
       hoverX = T.MathUtils.clamp(2 * (event.clientX-left) / Math.max(1,width) - 1, -1, 1);
     }, options);
+    interaction.addEventListener('pointerleave', () => { hoverX = 0; }, options);
+    interaction.addEventListener('pointercancel', () => { hoverX = 0; }, options);
   }
 
   if (story) {

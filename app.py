@@ -17,7 +17,7 @@ FRAGRANCE_POSTER = "after-hours/frames/orbit/poster.webp"
 
 
 PORTFOLIO_VIDEOS = (
-    "office-intro.mp4", "qame-film.mp4", "qame-portrait.mp4",
+    "office-intro.mp4", "home-wallpaper.mp4", "qame-film.mp4", "qame-portrait.mp4",
     "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4",
     *(f"assets/videos/{name}.mp4" for name in (
         "qame_ultra", "systems_ultra", "studies-atmosphere", "meridian-atmosphere", "afterhours-atmosphere",
@@ -46,6 +46,8 @@ def portfolio_video_urls(page):
 
 
 def mount_cinema(page):
+    if not (ASSETS / "home-wallpaper.mp4").is_file():
+        page = re.sub(r'<div class="cinema-layer home-wallpaper".*?</div>\s*', "", page, flags=re.S)
     styles = (ASSETS / "cinema.css").read_text(encoding="utf-8")
     script = (ASSETS / "cinema.js").read_text(encoding="utf-8")
     page = re.sub(r'<link rel="stylesheet" href="(?:\.\./)?cinema.css">', lambda _: f"<style>{styles}</style>", page)

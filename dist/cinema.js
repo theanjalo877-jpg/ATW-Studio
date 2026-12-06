@@ -27,6 +27,19 @@
     if (!film.hasAttribute('src')) film.src = film.dataset.source;
   }
 
+  document.addEventListener('pointerdown', event => {
+    if (!event.isPrimary || event.button !== 0 || !inMotion()) return;
+    const control = event.target.closest('a[href], button:not(:disabled), summary');
+    if (!control) return;
+    const ring = document.createElement('span');
+    ring.className = 'studio-press';
+    ring.setAttribute('aria-hidden','true');
+    ring.style.left = event.clientX + 'px';
+    ring.style.top = event.clientY + 'px';
+    ring.addEventListener('animationend',() => ring.remove(),{once:true});
+    document.body.append(ring);
+  },{passive:true});
+
   addEventListener('scroll',schedule,{passive:true});
   addEventListener('resize',schedule);
   reduced.addEventListener('change',schedule);
