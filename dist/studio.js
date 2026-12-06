@@ -849,6 +849,133 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
   revealGroups.forEach(group => revealObserver.observe(group));
 }
 
+{
+  const links = [...document.querySelectorAll('.showcase-projects > li > a')];
+  if (links.length && 'IntersectionObserver' in window && 'ResizeObserver' in window) {
+    const cycle = 5600;
+    const sweepDuration = 2450;
+    const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, {granularity:'grapheme'}) : null;
+    let frame = 0;
+    const rows = links.map((link, index) => {
+      const rest = link.querySelector(':scope > b');
+      const arrow = rest.cloneNode(true);
+      arrow.className = 'showcase-sweep-arrow';
+      arrow.hidden = true;
+      link.append(arrow);
+      const letters = [...link.querySelectorAll(':scope > strong, :scope > span')].flatMap(label => {
+        const characters = [];
+        const fragments = (segmenter ? [...segmenter.segment(label.textContent)].map(({segment}) => segment) : Array.from(label.textContent)).map(segment => {
+          if (/^\s$/u.test(segment)) return document.createTextNode(segment);
+          const letter = document.createElement('span');
+          letter.className = 'sweep-letter';
+          letter.textContent = segment;
+          characters.push(letter);
+          return letter;
+        });
+        label.replaceChildren(...fragments);
+        return characters;
+      });
+      return {link, rest, arrow, letters, index, visible:false, strokes:[], lit:new Set()};
+    });
+    const byLink = new Map(rows.map(row => [row.link,row]));
+
+    function measure(row) {
+      const box = row.link.getBoundingClientRect();
+      const rest = row.rest.getBoundingClientRect();
+      row.y = rest.top - box.top + rest.height / 2;
+      row.endX = rest.left - box.left;
+      const lines = [];
+      for (const letter of row.letters) {
+        const rect = letter.getBoundingClientRect();
+        const y = rect.bottom - box.top;
+        let line = lines.find(line => Math.abs(line.baseline-y) < 10);
+        if (!line) {
+          line = {baseline:y, points:[]};
+          lines.push(line);
+        }
+        line.points.push({letter, x:rect.left-box.left+rect.width/2});
+      }
+      lines.sort((a,b) => a.baseline-b.baseline);
+      row.distance = 0;
+      row.strokes = lines.map((line, index) => {
+        const first = Math.min(...line.points.map(point => point.x));
+        const last = Math.max(...line.points.map(point => point.x));
+        const end = index === lines.length-1 && lines.length === 1 ? row.endX : last + 8;
+        const start = row.distance;
+        row.distance += Math.max(1,end-first);
+        return {...line, first, end, start, stop:row.distance};
+      });
+    }
+
+    function settle(row) {
+      row.arrow.hidden = true;
+      row.link.classList.remove('sweeping');
+      for (const letter of row.lit) letter.classList.remove('is-lit');
+      row.lit.clear();
+    }
+
+    function animate(now) {
+      frame = 0;
+      for (const row of rows) {
+        if (!row.visible) continue;
+        const time = (now + cycle - row.index * 420) % cycle;
+        const landingDuration = row.strokes.length > 1 ? 280 : 0;
+        if (time >= sweepDuration + landingDuration || !row.strokes.length) {
+          settle(row);
+          continue;
+        }
+        const travel = Math.min(1,time / sweepDuration) * row.distance;
+        const stroke = row.strokes.find(line => travel <= line.stop) || row.strokes.at(-1);
+        const landing = landingDuration ? Math.max(0,time-sweepDuration)/landingDuration : 0;
+        const progress = 1 - (1 - landing) ** 2;
+        const strokeX = stroke.first + travel - stroke.start;
+        const strokeY = row.strokes.length === 1 ? row.y : stroke.baseline - 9;
+        const x = strokeX + (row.endX - strokeX) * progress;
+        const y = strokeY + (row.y - strokeY) * progress;
+        row.arrow.hidden = false;
+        row.link.classList.add('sweeping');
+        row.arrow.style.transform = `translate(${x}px, ${y}px) translateY(-50%)`;
+        const lit = new Set(stroke.points.filter(point => landing === 0 && x >= point.x && x - point.x < 26).map(point => point.letter));
+        for (const letter of row.lit) if (!lit.has(letter)) letter.classList.remove('is-lit');
+        for (const letter of lit) if (!row.lit.has(letter)) letter.classList.add('is-lit');
+        row.lit = lit;
+      }
+      sync();
+    }
+
+    function sync() {
+      if (canAnimate() && !document.hidden && rows.some(row => row.visible)) {
+        if (!frame) frame = requestAnimationFrame(animate);
+      } else {
+        cancelAnimationFrame(frame);
+        frame = 0;
+        rows.forEach(settle);
+      }
+    }
+
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const row = byLink.get(entry.target);
+        row.visible = entry.isIntersecting;
+        if (row.visible) measure(row);
+        else settle(row);
+      }
+      sync();
+    });
+    const resize = new ResizeObserver(entries => {
+      for (const {target} of entries) measure(byLink.get(target));
+    });
+    rows.forEach(({link}) => {
+      observer.observe(link);
+      resize.observe(link);
+    });
+    document.fonts.ready.then(() => rows.filter(row => row.visible).forEach(measure));
+    document.addEventListener('studio-motion',sync);
+    document.addEventListener('visibilitychange',sync);
+    reduced.addEventListener('change',sync);
+  }
+}
+
 if ('ResizeObserver' in window) {
   const mapTitles = document.querySelectorAll('.work-map-title, .collection-cta-title');
   if (mapTitles.length) {

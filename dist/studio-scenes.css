@@ -189,6 +189,18 @@ body.portfolio {
 }
 .showcase-layout { display:grid; grid-template-columns: minmax(0,1.18fr) minmax(0,1fr); gap:clamp(16px,4vw,64px); max-width:1420px; margin:auto; }
 .showcase-copy h2 { font:500 clamp(3.2rem,7vw,7rem)/.95 var(--maison-serif); margin:0 0 1.8rem; }
+.cinema-systems-home .showcase-layout { grid-template-columns:minmax(0,1fr); }
+.showcase-projects a { position:relative; }
+.showcase-sweep-arrow {
+  position:absolute; top:0; left:0; z-index:1; pointer-events:none;
+  color:#ffdb94; text-shadow:0 0 8px #ffc476;
+}
+.showcase-projects a.sweeping > b:not(.showcase-sweep-arrow) { visibility:hidden; }
+.showcase-projects .sweep-letter { font:inherit; color:inherit; }
+.showcase-projects .sweep-letter.is-lit {
+  color:#fff1ca; -webkit-text-fill-color:#fff1ca;
+  text-shadow:0 0 5px #fff0b2,0 0 12px #f2ab57;
+}
 .showcase-projects { list-style:none; margin:0; padding:0; }
 .showcase-projects a {
   display:grid; grid-template-columns:minmax(9rem, .9fr) 1fr auto; align-items:baseline; gap:.6rem 1rem;
@@ -207,6 +219,7 @@ body.portfolio {
   .showcase-projects a { grid-template-columns:1fr auto; }
   .showcase-projects a span { grid-row:2; }
   .showcase-projects a b { grid-row:1; grid-column:2; }
+  .showcase-projects a .showcase-sweep-arrow { grid-area:auto; }
 }
 @media(hover:none), (max-width:700px) {
   .stage > .desk-hotspots:not([hidden]) { inset:42% 4% auto; display:flex; justify-content:center; gap:.4rem; flex-wrap:wrap; }
