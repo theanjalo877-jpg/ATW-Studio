@@ -19,10 +19,13 @@ FRAGRANCE_POSTER = "after-hours/frames/orbit/poster.webp"
 PORTFOLIO_VIDEOS = (
     "office-intro.mp4", "qame-film.mp4",
     "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4",
+    *(f"assets/videos/{name}.mp4" for name in (
+        "afterhours_ultra", "meridian_ultra", "qame_ultra", "systems_ultra", "studies_ultra", "footer_outro",
+    )),
 )
 
 
-@lru_cache(maxsize=10)
+@lru_cache(maxsize=16)
 def _video_bytes(path, _revision):
     return path.read_bytes()
 
@@ -32,12 +35,28 @@ def portfolio_video_urls(page):
     manager = runtime.get_instance().media_file_mgr
     urls = []
     for name in PORTFOLIO_VIDEOS:
-        if f'src="{name}"' not in page:
-            continue
         asset = ASSETS / name
+        if f'"{name}"' not in page and f'"../{name}"' not in page:
+            continue
+        if not asset.is_file():
+            continue
         data = _video_bytes(asset, asset.stat().st_mtime_ns)
         urls.append((name, manager.add(data, "video/mp4", f"portfolio-video:{name}")))
     return tuple(urls)
+
+
+def mount_cinema(page):
+    styles = (ASSETS / "cinema.css").read_text(encoding="utf-8")
+    script = (ASSETS / "cinema.js").read_text(encoding="utf-8")
+    page = re.sub(r'<link rel="stylesheet" href="(?:\.\./)?cinema.css">', lambda _: f"<style>{styles}</style>", page)
+    page = re.sub(r'<script src="(?:\.\./)?cinema.js" defer></script>', "", page)
+    page = page.replace("</body>", f"<script>{script}</script></body>", 1)
+    for name, url in portfolio_video_urls(page):
+        path = url.removeprefix("/") if url.startswith("/media/") else url
+        page = page.replace(f'src="{name}"', f'src="{path}"')
+        for prefix in ("", "../"):
+            page = page.replace(f'data-source="{prefix}{name}"', f'data-source="{path}"')
+    return page
 
 
 WORK_PAGES = {
@@ -225,6 +244,8 @@ HEALTH_HEARTBEAT = """
 
 experience = st.query_params.get("experience")
 work_view = st.query_params.get("work", "home")
+if work_view == "systems":
+    work_view = "web"
 if work_view not in WORK_PAGES:
     work_view = "home"
 is_watch = experience in {"meridian", "emirati"}
@@ -283,11 +304,7 @@ elif is_qame:
     )))
 else:
     page = portfolio if work_view == "home" else portfolio_html(experience_revisions()[0], work_view)
-if not (is_watch or is_fragrance):
-    for name, url in portfolio_video_urls(page):
-        # Resolve media through the app proxy when hosted under a subpath.
-        path = url.removeprefix("/") if url.startswith("/media/") else url
-        page = page.replace(f'src="{name}"', f'src="{path}"')
+page = mount_cinema(page)
 with st.container(key="portfolio_viewport"):
     st.iframe(page.replace("</body>", f"{HEALTH_HEARTBEAT}</body>", 1),
               height=850, alt=page_title)

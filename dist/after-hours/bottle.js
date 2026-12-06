@@ -557,10 +557,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   cut.computeVertexNormals();
   const stopper = new T.MeshPhysicalMaterial({
-    color:story ? 0x1b2432 : 0x111317, metalness:story ? .16 : .94,
+    color:0x111317, metalness:story ? .16 : .94,
     roughness:story ? .085 : .24, ior:1.58, clearcoat:.85,
     transmission:story ? .32 : 0, thickness:.28, attenuationDistance:.4,
-    attenuationColor:new T.Color(0x768ca7), clearcoatRoughness:.12, envMapIntensity:2.2,
+    attenuationColor:new T.Color(0x8e8178), clearcoatRoughness:.12, envMapIntensity:2.2,
   });
   if (story) {
     const liner = new T.Mesh(new T.CylinderGeometry(.201,.217,.39,56,1,true),
@@ -571,7 +571,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
         float rim = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 3.5);
         vec3 split = .5 + .5 * cos(vec3(.1,1.9,3.6) + normal.x * 4. + normal.y * 2.);
-        outgoingLight += .14 * split * rim;
+        outgoingLight += .035 * split * rim;
         #include <opaque_fragment>
       `);
     };

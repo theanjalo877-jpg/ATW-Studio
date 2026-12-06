@@ -1,6 +1,7 @@
 {
   const views = new Set(['home', 'web', 'studies', 'brand', 'skills', 'pulse']);
-  const requested = new URLSearchParams(location.search).get('work');
+  const route = new URLSearchParams(location.search).get('work');
+  const requested = route === 'systems' ? 'web' : route;
   const view = document.body.dataset.portfolioPage || (views.has(requested) ? requested : 'home');
   if (!document.body.dataset.portfolioPage) {
     const blocks = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);

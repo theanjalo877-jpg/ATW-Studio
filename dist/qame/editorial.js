@@ -1,5 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
-  const lamp = story.querySelector('.lamp');
+  const lamp = document.querySelector('.lamp');
   const menu = document.getElementById('evening-menu');
 
   lamp.addEventListener('click', () => {

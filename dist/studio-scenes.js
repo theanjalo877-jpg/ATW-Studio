@@ -2,7 +2,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
 
   const theme = layer.dataset.scene;
   const stage = layer.closest('.stage, .qame-feature, .data-chapter, .study-banner, .studio-showcase');
-  const film = theme === 'brand' ? stage.querySelector('video') : null;
+  const film = theme === 'brand' ? stage.querySelector('video:not([data-film])') : null;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const brass = '#C89D6C';
   let visible = false;
@@ -58,13 +58,17 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     schedule();
   }
 
+  function replacedByFilm() {
+    return theme === 'studies' && stage.classList.contains('is-cinema-ready');
+  }
+
   function schedule() {
-    if (visible && !document.hidden && !frame) frame = requestAnimationFrame(render);
+    if (!replacedByFilm() && visible && !document.hidden && !frame) frame = requestAnimationFrame(render);
   }
 
   function render(now) {
     frame = 0;
-    if (!visible || document.hidden) return;
+    if (!visible || document.hidden || replacedByFilm()) return;
     const rect = stage.getBoundingClientRect();
     const target = theme === 'home'
       ? clamp(-rect.top / Math.max(1, rect.height))
@@ -96,7 +100,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
   }
 
   const startWhenNeeded = () => {
-    if (!visible || (film && !film.error)) return;
+    if (!visible || replacedByFilm() || (film && !film.error)) return;
     if (!setup) setup = start().catch(() => {});
     schedule();
   };
@@ -129,6 +133,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     pointerY = clamp((event.clientY - rect.top) / rect.height) * 2 - 1;
   }, {passive: true});
   stage.addEventListener('pointerleave', () => { pointerX = pointerY = 0; pointerOverGlobe = false; });
+  stage.addEventListener('cinema-error',startWhenNeeded);
   document.addEventListener('visibilitychange', schedule);
   document.addEventListener('studio-motion', schedule);
   reduced.addEventListener('change', schedule);
