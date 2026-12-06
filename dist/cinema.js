@@ -16,6 +16,8 @@
     email.setAttribute('href', '#contact');
     email.dataset.contact = 'email';
   }
+  const portrait = document.querySelector('.closing-guide-slot > .contact-guide');
+  if (portrait) contact.prepend(portrait.cloneNode(true));
   document.body.append(contact);
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');

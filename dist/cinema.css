@@ -56,10 +56,13 @@
 }
 
 /* Keep contact shortcuts anchored to the page viewport. */
-body:has(> .quick-contact) { padding-bottom:calc(64px + env(safe-area-inset-bottom, 0px)); }
+body:has(> .quick-contact) { padding-bottom:calc(128px + env(safe-area-inset-bottom, 0px)); }
 .quick-contact {
-  position:fixed; z-index:20; display:flex; gap:6px;
-  inset:auto max(18px,env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) auto;
+  position:fixed; z-index:20; display:flex; gap:6px; align-items:end;
+  inset:auto max(18px,env(safe-area-inset-right, 0px)) calc(64px + env(safe-area-inset-bottom, 0px)) auto;
+}
+.quick-contact > .contact-guide {
+  position:relative; inset:auto; flex:0 0 46px; width:46px; height:60px;
 }
 .quick-contact a {
   display:inline-flex; gap:7px; align-items:center; justify-content:center;
@@ -71,8 +74,10 @@ body:has(> .quick-contact) { padding-bottom:calc(64px + env(safe-area-inset-bott
 .quick-contact svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
 @media(max-width:620px) {
   .quick-contact { inset:auto auto calc(12px + env(safe-area-inset-bottom, 0px)) max(12px,env(safe-area-inset-left, 0px)); }
+  body:has(> .quick-contact) { padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px)); }
+  .quick-contact > .contact-guide { flex-basis:39px; width:39px; height:52px; }
   .quick-contact a { padding:0; }
-  .quick-contact span { display:none; }
+  .quick-contact a > span { display:none; }
 }
 /* Each section supplies the background colour behind its artwork. */
 .portfolio :is(.study-banner-editorial,.studio-visual-heading) {
