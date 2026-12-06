@@ -401,9 +401,9 @@
   .portfolio #qame .qame-portrait-film.qame-film-frame::after { background:#110e0c83; }
 }
 
-.portfolio main:has(> .home-wallpaper) { position:relative; isolation:isolate; }
+.portfolio main:has(> .home-wallpaper) { position:relative; isolation:isolate; overflow:clip; }
 .portfolio main > .home-wallpaper {
-  position:sticky; inset:auto; top:0; height:100svh; margin-bottom:-100svh; z-index:-1;
+  position:sticky; inset:auto; top:0; height:100svh; margin-bottom:-100svh; z-index:-1; mix-blend-mode:normal;
   visibility:hidden;
 }
 .portfolio main > .home-wallpaper.is-cinema-ready { visibility:visible; }
