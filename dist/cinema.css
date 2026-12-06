@@ -55,18 +55,24 @@
   .fragrance-story .fragrance-viewer,.studio-showcase[data-film-preview] { transition:none; }
 }
 
-/* Keep the portrait and contact controls in the same layout, with independent space. */
-.portfolio .hero .contact-dock {
-  position:static; transform:none; margin:.65rem clamp(14px,4vw,55px) .9rem auto;
-  width:fit-content; max-width:calc(100% - 28px); flex-wrap:wrap;
-  align-items:center; justify-content:center; border:0; box-shadow:none;
-  background:#110e0c; color:#efe6d5;
+/* Keep contact shortcuts anchored to the page viewport. */
+body:has(> .quick-contact) { padding-bottom:calc(64px + env(safe-area-inset-bottom, 0px)); }
+.quick-contact {
+  position:fixed; z-index:20; display:flex; gap:6px;
+  inset:auto max(18px,env(safe-area-inset-right, 0px)) calc(16px + env(safe-area-inset-bottom, 0px)) auto;
 }
-.portfolio .hero .contact-guide {
-  position:relative; inset:auto; flex:0 0 54px; filter:none;
+.quick-contact a {
+  display:inline-flex; gap:7px; align-items:center; justify-content:center;
+  min-width:44px; min-height:44px; padding:0 12px;
+  color:#efe6d5; background:#17120f; border:1px solid #c89d6c85;
+  border-radius:999px; text-decoration:none; font:600 .8rem/1 system-ui,sans-serif;
 }
-.portfolio .hero .contact-dock a:last-child {
-  background:#efe6d5; color:#110e0c;
+.quick-contact a:hover { background:#33271f; color:#fff3dc; }
+.quick-contact svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
+@media(max-width:620px) {
+  .quick-contact { inset:auto auto calc(12px + env(safe-area-inset-bottom, 0px)) max(12px,env(safe-area-inset-left, 0px)); }
+  .quick-contact a { padding:0; }
+  .quick-contact span { display:none; }
 }
 /* Each section supplies the background colour behind its artwork. */
 .portfolio :is(.study-banner-editorial,.studio-visual-heading) {

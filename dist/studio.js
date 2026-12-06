@@ -397,16 +397,8 @@ if (studyPage) {
 if (document.querySelector('.closing-film')) {
   const closing = document.querySelector('.closing-film');
   const film = closing.querySelector('video');
-  const dock = document.querySelector('.contact-dock');
-  const guide = dock.querySelector('.contact-guide');
-  const guideSlot = closing.querySelector('.closing-guide-slot');
   new IntersectionObserver(([entry]) => {
-    dock.classList.toggle('contact-docked', entry.isIntersecting);
-    if (entry.isIntersecting) guideSlot.append(guide);
-    else {
-      dock.prepend(guide);
-      closing.classList.remove('show-contacts');
-    }
+    if (!entry.isIntersecting) closing.classList.remove('show-contacts');
   }, {rootMargin:'0px 0px -48px'}).observe(closing.querySelector('.closing-brand'));
   let nearby = false;
   function syncClosingFrame() {

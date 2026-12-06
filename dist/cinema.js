@@ -1,4 +1,23 @@
 (() => {
+  const contact = document.createElement('nav');
+  contact.className = 'quick-contact';
+  contact.setAttribute('aria-label', 'Quick contact');
+  contact.innerHTML = `
+    <a href="mailto:anjalotwilson@gmail.com" aria-label="Email" title="Email">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+      <span>Email</span>
+    </a>
+    <a href="https://wa.me/971524381749" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.5L3.5 20.5l1.2-4.3a8.5 8.5 0 1 1 15.8-4.4Z"/><path d="M8.5 8.3c-.8 2 2.9 5.8 5 6.5.8.3 1.4-.3 1.8-1l-2-1-1 .7c-1.2-.6-2.3-1.7-3-2.9l.5-.9-.7-1.6Z"/></svg>
+      <span>WhatsApp</span>
+    </a>`;
+  if (document.getElementById('contact-dialog') && document.getElementById('contact')) {
+    const email = contact.firstElementChild;
+    email.setAttribute('href', '#contact');
+    email.dataset.contact = 'email';
+  }
+  document.body.append(contact);
+
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const scrub = new Set();
   let frame = 0;
