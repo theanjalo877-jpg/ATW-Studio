@@ -85,20 +85,16 @@
       stage.style.setProperty('--desk-y', (moving ? 8 * y : 0) + 'px');
       stage.style.setProperty('--desk-zoom', moving ? 1 + .13 * progress : 1);
     }
-    if (film && !film.error && film.readyState >= 2 && moving && !film.seeking && Number.isFinite(film.duration)) {
-      const time = Math.min(film.duration - .05, progress * film.duration);
-      if (time >= 0 && Math.abs(film.currentTime - time) > .04) film.currentTime = time;
-    }
-    const showScene = !film || film.error;
-    if (showScene && draw) {
+    if (draw) {
       draw(moving ? now / 1000 : 0, moving ? progress : 0, moving ? x : 0, moving ? y : 0);
       layer.classList.add('is-rendered');
     }
-    if (moving && (draw || film || theme === 'home')) schedule();
+    if (moving && (draw || theme === 'home')) schedule();
   }
 
   const startWhenNeeded = () => {
-    if (visible && (!film || film.error) && !setup) setup = start().catch(() => {});
+    if (!visible || (film && !film.error)) return;
+    if (!setup) setup = start().catch(() => {});
     schedule();
   };
   new IntersectionObserver(([entry]) => {
