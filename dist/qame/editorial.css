@@ -49,3 +49,30 @@ footer { color: var(--brass); }
 @media (prefers-reduced-motion:reduce) {
   html { scroll-behavior: auto; }
 }
+
+/* One viewport-sized backdrop stays behind every chapter in the story. */
+.story { display:grid; }
+.story > [data-qame-sequence],
+.story > .qame-opening-layout { grid-area:1 / 1; min-width:0; }
+.story > [data-qame-sequence] {
+  position:sticky; top:0; align-self:start; z-index:-1;
+  height:100svh; overflow:hidden; pointer-events:none;
+  background:radial-gradient(ellipse at 65% 50%,#322218,#110e0c 72%);
+}
+.story > [data-qame-sequence] video {
+  position:absolute; inset:0; width:100%; height:100%; display:block;
+  object-fit:cover; mask-image:none; opacity:1;
+}
+.story > [data-qame-sequence] video[hidden] { display:none; }
+.story > [data-qame-sequence] .qame-sequence-portrait { object-fit:contain; object-position:72% center; }
+.story > [data-qame-sequence]::after {
+  content:""; position:absolute; inset:0;
+  background:linear-gradient(90deg,#110e0ce8,#110e0cb2 38%,#110e0c2b 82%),
+    linear-gradient(180deg,#110e0c93,transparent 20%,transparent 82%,#110e0c9c);
+}
+.qame-opening-layout .chapter { min-height:65svh; display:grid; align-content:center; }
+.qame-opening-layout .ritual { padding-top:clamp(28px,6vw,90px); }
+@media(max-width:760px) {
+  .story > [data-qame-sequence]::after { background:#110e0c99; }
+  .story > [data-qame-sequence] .qame-sequence-portrait { object-position:center; }
+}
