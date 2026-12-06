@@ -473,3 +473,29 @@ body :is(a[href],button,summary):focus-visible { outline:2px solid #e8bc83; outl
 }
 
 .portfolio .collection-panel.collection-fragrance { background:transparent; }
+
+/* The hand film is clipped to the Brands & Concepts heading. */
+.portfolio .brand-heading {
+  position:relative; isolation:isolate; overflow:hidden;
+  max-width:none; width:100%;
+  display:grid; align-items:center; grid-template-columns:minmax(0,1.44fr) minmax(0,1fr);
+  padding:clamp(36px,6vw,85px) clamp(24px,6vw,100px);
+  background:#110e0c;
+}
+.brand-heading-copy { position:relative; z-index:1; min-width:0; }
+.portfolio .brand-heading h1 { font-size:clamp(2.6rem,6.15vw,6rem); }
+.brand-heading .brand-heading-art {
+  position:relative; inset:auto; min-width:0; width:100%; aspect-ratio:16 / 9;
+  scale:1.12; transform-origin:center right; mix-blend-mode:screen;
+}
+.brand-heading-art :is(.cinema-film,.cinema-poster) {
+  object-fit:contain;
+  filter:contrast(1.18);
+  --hand-feather:radial-gradient(ellipse 49% 48% at 51% 51%,#000 32%,#000d 53%,#0005 76%,transparent 100%);
+  -webkit-mask-image:var(--hand-feather);
+  mask-image:var(--hand-feather);
+}
+@media(max-width:720px) {
+  .portfolio .brand-heading { grid-template-columns:minmax(0,1fr); gap:.5rem; padding-bottom:22px; }
+  .brand-heading .brand-heading-art { width:min(100%,460px); justify-self:end; scale:none; }
+}
