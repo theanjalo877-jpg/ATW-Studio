@@ -1073,154 +1073,79 @@ function mountLandscape3D(canvas, T) {
   renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(54, 1, .12, 110);
-  scene.fog = new T.FogExp2(0x06090f, .032);
-  const mood = {value:0};
-  const sceneTime = {value:0};
-  const horizon = {value:.49};
+  scene.fog = new T.FogExp2(0x111923, .027);
+  const mobileLight = {value:0};
+  const progressUniform = {value:0};
   const atmosphere = new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
     depthTest:false, depthWrite:false,
-    uniforms:{mood,sceneTime,horizon},
+    uniforms:{progress:progressUniform,mobileLight},
     vertexShader:'varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader:`
       varying vec2 vUv;
-      uniform float mood, sceneTime, horizon;
-      void main(){
-        vec2 uv=vUv;
-        vec3 night=vec3(7.,10.,16.)/255.;
-        vec2 offset=uv-vec2(.40,horizon);
-        float glow=exp(-length(offset*vec2(2.8,5.4))*2.2);
-        float haze=exp(-abs(offset.y)*17.)*exp(-abs(offset.x)*2.);
-        vec3 sunset=night + (vec3(61.,34.,20.)/255.-night)*max(glow,haze*.72);
-        sunset += vec3(.22,.083,.037)*exp(-length(offset*vec2(3.,17.))*3.);
-        vec2 cavern=uv-vec2(.53,horizon-.09);
-        vec3 slate=vec3(12.,27.,42.)/255.;
-        vec3 cave=mix(night,slate,exp(-length(cavern*vec2(1.6,1.8))*1.5));
-        for(int i=0;i<3;i++){
-          float layer=float(i);
-          float origin=.23+layer*.23;
-          float slope=.21-layer*.19;
-          float axis=uv.x-origin-slope*(1.-uv.y)+.012*sin(sceneTime*.12+layer);
-          float spread=.032+(1.-uv.y)*.12;
-          float ray=axis/spread;
-          float shaft=exp(-ray*ray)*smoothstep(.03,.82,uv.y);
-          cave+=mix(vec3(38.,100.,122.),vec3(127.,179.,200.),uv.y*.38)/255.
-            *shaft*(.14+layer*.025);
-        }
-        gl_FragColor=vec4(mix(sunset,cave,mood),1.);
+      uniform float progress;
+      uniform float mobileLight;
+      void main() {
+        vec2 uv = vUv;
+        float dawn = exp(-8. * length((uv-vec2(.53,.58))*vec2(.8,1.5)));
+        float shaft = exp(-5. * length((uv-vec2(.51,.5))*vec2(2.5,.45)));
+        float rim = exp(-5. * length((uv-vec2(.51,.15))*vec2(.8,1.7)));
+        vec3 dark = vec3(5.,7.,11.) / 255.;
+        vec3 sky = mix(dark,vec3(56.,31.,18.) / 255.,max(dawn,rim*.55));
+        vec3 cave = mix(dark,vec3(13.,30.,46.) / 255.,shaft) + shaft * vec3(.08,.19,.24);
+        vec3 closing = dark + rim * vec3(.13,.064,.028);
+        vec3 color = mix(sky,cave,smoothstep(.25,.43,progress));
+        color = mix(color,closing,smoothstep(.65,.87,progress));
+        color *= 1. - .48 * smoothstep(.18,.78,length(uv-.5));
+        vec3 mobileMist = vec3(.086,.141,.212)*(.12+shaft*.32) + vec3(.20,.125,.078)*rim*.30;
+        color += mobileLight * mobileMist;
+        gl_FragColor=vec4(color,1.);
       }`,
   }));
   atmosphere.frustumCulled = false;
   atmosphere.renderOrder = -100;
-  const ambient = new T.HemisphereLight(0x899ec1,0x0b1320,1.1);
-  const dawn = new T.DirectionalLight(0xd88c52,2.5);
-  dawn.position.set(-6,3,-13);
-  const lantern = new T.PointLight(0x7fb3c8,115,21,2);
-  const reflected = new T.DirectionalLight(0x26647a,0);
-  reflected.position.set(4,7,-9);
-  scene.add(atmosphere,ambient,dawn,lantern,reflected);
+  const ambient = new T.HemisphereLight(0x879ab5,0x0a121e,1.35);
+  scene.add(atmosphere, ambient);
+  const dawn = new T.DirectionalLight(0xd88c52,2.4);
+  dawn.position.set(-12,5,-18);
+  const lantern = new T.PointLight(0x4fa3c2,55,16,2);
+  const silverRim = new T.DirectionalLight(0xc6e4ef,0);
+  silverRim.position.set(8,3,-12);
+  scene.add(dawn,lantern,silverRim);
 
-  function noise(x,z){
-    const i=Math.floor(x),j=Math.floor(z);
-    const fx=x-i,fz=z-j;
-    const u=fx*fx*(3-2*fx),v=fz*fz*(3-2*fz);
-    const hash=(a,b)=>{
-      const n=Math.sin(a*127.1+b*311.7)*43758.5453;
-      return n-Math.floor(n);
-    };
-    return T.MathUtils.lerp(T.MathUtils.lerp(hash(i,j),hash(i+1,j),u),
-      T.MathUtils.lerp(hash(i,j+1),hash(i+1,j+1),u),v);
-  }
-
-  function ridges(x,z){
-    let height=0,weight=1,amplitude=.53;
-    for(let octave=0;octave<5;octave++){
-      const ridge=(1-Math.abs(noise(x,z)*2-1))**2;
-      height+=ridge*weight*amplitude;
-      weight=T.MathUtils.clamp(ridge*1.7,0,1);
-      x=x*2.08+5.3;
-      z=z*2.04-7.1;
-      amplitude*=.52;
-    }
-    return height;
-  }
-
-  const grainSize=256;
-  const grainData=new Uint8Array(grainSize*grainSize);
-  for(let y=0;y<grainSize;y++){
-    for(let x=0;x<grainSize;x++){
-      const ledge=Math.sin(y*.31+noise(x*.04,y*.04)*2.6)*.5+.5;
-      grainData[y*grainSize+x]=Math.round(62+ledge*75+noise(x*.78,y*.94)*106);
-    }
-  }
-  const grain=new T.DataTexture(grainData,grainSize,grainSize,T.RedFormat);
-  grain.wrapS=grain.wrapT=T.RepeatWrapping;
-  grain.repeat.set(7,25);
-  grain.generateMipmaps=true;
-  grain.minFilter=T.LinearMipmapLinearFilter;
-  grain.magFilter=T.LinearFilter;
-  grain.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  grain.needsUpdate=true;
-
-  const rock=new T.MeshStandardMaterial({
-    vertexColors:true,roughness:.78,metalness:.08,bumpMap:grain,bumpScale:.13,side:T.DoubleSide,
-  });
-  rock.onBeforeCompile=shader=>{
-    shader.uniforms.caveMood=mood;
-    shader.fragmentShader='uniform float caveMood;\n'+shader.fragmentShader
-      .replace('#include <roughnessmap_fragment>',`
-        #include <roughnessmap_fragment>
-        float mineral=texture2D(bumpMap,vBumpMapUv).r;
-        roughnessFactor=mix(roughnessFactor,mix(.31,.78,mineral),caveMood);
-      `)
-      .replace('#include <fog_fragment>',`
-        #include <fog_fragment>
-        gl_FragColor.a*=smoothstep(.65,3.8,vFogDepth);
-      `);
-  };
-  rock.transparent=true;
-  rock.forceSinglePass=true;
-
-  const indigo=new T.Color(0x18263b), slate=new T.Color(0x16384e);
-  const tint=new T.Color();
-  const terrain=new T.Group();
-  scene.add(terrain);
-  const banks=[];
-  for(const side of [-1,1]){
-    const geometry=new T.PlaneGeometry(1,1,180,120);
-    const position=geometry.attributes.position, uv=geometry.attributes.uv;
-    const colors=new Float32Array(position.count*3);
-    for(let i=0;i<position.count;i++){
-      const across=uv.getX(i), depth=uv.getY(i);
-      const x=across*30, z=6-depth*119;
-      const cavern=T.MathUtils.smoothstep(-z,20,40);
-      const ridge=ridges(x*.23+side*11,z*.145);
-      const ledges=Math.sin(x*2.6+z*.22+ridge*2.6)*.18;
-      const lip=T.MathUtils.smoothstep(across,0,.16);
-      const rise=lip*(1.1+ridge*8.1)+cavern*(1-lip)*(2.4+ridge*3.5);
-      // Ease high ridges into the horizon ceiling without flattening their crests.
-      const relief=Math.max(0,rise+ledges*lip*(1+cavern*1.2));
-      const height=-7.5+6.1*(1-Math.exp(-relief*.22));
-      position.setXYZ(i,side*x,height,z);
-      tint.copy(indigo).lerp(slate,cavern).multiplyScalar(.68+ridge*.75);
-      tint.toArray(colors,i*3);
-    }
-    geometry.setAttribute('color',new T.BufferAttribute(colors,3));
-    geometry.computeVertexNormals();
-    geometry.computeBoundingSphere();
-    const bank=new T.Mesh(geometry,rock);
-    bank.renderOrder=side===-1?0:1;
-    terrain.add(bank);
-    banks.push(bank);
-  }
-
+  const stone = new T.MeshStandardMaterial({color:0x0a121e, roughness:.75, flatShading:true});
+  const caveStone = new T.MeshStandardMaterial({color:0x0d1e2e,roughness:.64,flatShading:true});
+  const wetStone = new T.MeshStandardMaterial({color:0x0d1e2e, roughness:.36, metalness:.13, flatShading:true});
   const silhouette = new T.MeshBasicMaterial({color:0x040609,fog:false});
-  function mesh(geometry,material,position,rotation){
-    const object=new T.Mesh(geometry,material);
+  const rockGeometry = new T.IcosahedronGeometry(1,1);
+  const peakGeometry = new T.ConeGeometry(1,2,7,3);
+  const tips = peakGeometry.attributes.position;
+  for (let i=0; i<tips.count; i++) {
+    const x=tips.getX(i), y=tips.getY(i), z=tips.getZ(i);
+    const fracture=.12*Math.sin(x*19+y*13+z*22);
+    tips.setXYZ(i,x+fracture,y+.45*Math.sin(z*8+x*3),z-fracture);
+  }
+  peakGeometry.computeVertexNormals();
+
+  function mesh(geometry, material, position, scale, rotation = 0) {
+    const object = new T.Mesh(geometry,material);
     object.position.set(...position);
-    object.rotation.y=rotation;
+    object.scale.set(...scale);
+    object.rotation.y = rotation;
     scene.add(object);
     return object;
   }
+
+  function formation(geometry,material,[x,y,z],scale,rotation,side=Math.sign(x)) {
+    return mesh(geometry,material,[x+side*1.2,y,z],scale,rotation);
+  }
+
+  for (let i=0; i<13; i++) {
+    const side = i%2 ? -1 : 1;
+    formation(peakGeometry, stone, [side*(4.2 + (i%5)*2.2),-3,-8-i*1.65],
+      [3.5+i%3,4.5+i%4,3+i%3], i*.69);
+  }
+  formation(peakGeometry, stone, [1.8,-2.5,-27],[8,11,6],.24);
+  formation(rockGeometry, stone, [-2,-2.8,-7],[4.7,1.6,4.2],.2);
   const lookout=new T.Shape();
   lookout.moveTo(-.09,0);
   lookout.lineTo(-.18,0); lookout.quadraticCurveTo(-.198,.021,-.157,.038);
@@ -1258,21 +1183,24 @@ function mountLandscape3D(canvas, T) {
     `);
   };
   const person=new T.ExtrudeGeometry(lookout,{depth:.058,bevelEnabled:true,bevelSize:.01,bevelThickness:.014,bevelSegments:2});
-  const lookoutFigure=mesh(person,silhouette,[-9,-3.9,-13],-.24);
-  const groundProbe=new T.Raycaster(new T.Vector3(-9,0,-13),new T.Vector3(0,-1,0));
+  mesh(person,silhouette,[-2.9,-1.67,-8.1],[1,1,1],-.24);
 
-  const positions=[],dustColors=[];
-  const amber=new T.Color(0xe5b073),silver=new T.Color(0x9ec9d9);
-  for(let i=0;i<126;i++){
-    const sign=i%2===0?1:-1;
-    positions.push(sign*(2.4+Math.abs(Math.sin(i*68.3))*8.1),Math.cos(i*29.9)*2.8,-3-i/126*91);
-    (i%3===0?amber:silver).toArray(dustColors,i*3);
+  for (let i=0; i<14; i++) {
+    const side = i%2 ? -1 : 1;
+    const z = -28-i*4.1;
+    formation(rockGeometry, caveStone, [side*(5.3+i%3),1,z],[3.4,6.7,5.1],i*.8);
+    formation(rockGeometry, wetStone, [side*(2.9+i%4),-3.45,z],[2.6,1.65,3.4],i*.4);
+    const tooth = formation(peakGeometry, caveStone, [side*(1.3+i%4),4.5,z-1.2],[.75+i%3*.4,1.5+i%4*.36,1.2],i*.5);
+    tooth.rotation.z = Math.PI + side*.18;
+    formation(rockGeometry, caveStone, [0,6.7,z],[5.2,2.65,5.3],i*.7,side);
   }
-  const dustGeometry=new T.BufferGeometry();
+
+  const positions = [];
+  for (let i=0;i<140;i++) positions.push(Math.sin(i*68.3)*5,Math.cos(i*29.9)*3,-5-i/140*80);
+  const dustGeometry = new T.BufferGeometry();
   dustGeometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-  dustGeometry.setAttribute('color',new T.Float32BufferAttribute(dustColors,3));
-  const dust=new T.Points(dustGeometry,new T.PointsMaterial({
-    size:.049,vertexColors:true,transparent:true,opacity:.34,depthWrite:false,blending:T.AdditiveBlending,
+  const dust = new T.Points(dustGeometry,new T.PointsMaterial({
+    color:0xeac99b,size:.07,transparent:true,opacity:.29,depthWrite:false,blending:T.AdditiveBlending,
   }));
   scene.add(dust);
 
@@ -1291,13 +1219,11 @@ function mountLandscape3D(canvas, T) {
   }
   function resize() {
     const mobile = innerWidth <= 768;
-    const margin=mobile?2.2:3.2;
-    banks[0].position.x=-margin;
-    banks[1].position.x=margin;
-    banks[0].updateWorldMatrix(true,false);
-    const footing=groundProbe.intersectObject(banks[0],false)[0];
-    if(footing)lookoutFigure.position.y=footing.point.y;
-    ambient.intensity=mobile?1.55:1.18;
+    mobileLight.value = Number(mobile);
+    ambient.intensity = mobile ? 2.05 : 1.35;
+    ambient.groundColor.setHex(0x0a121e);
+    scene.fog.color.setHex(mobile ? 0x162436 : 0x111923);
+    scene.fog.density = mobile ? .029 : .027;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1,1.75));
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect = innerWidth / innerHeight;
@@ -1325,17 +1251,16 @@ function mountLandscape3D(canvas, T) {
     aimX += ((motion ? pointerX : 0)-aimX)*weight;
     aimY += ((motion ? pointerY : 0)-aimY)*weight;
     camera.position.set(aimX*.72, .45+aimY*.42, 4-84*progress);
-    const caveMood=T.MathUtils.smoothstep(progress,.22,.42);
-    camera.rotation.set(-.075-caveMood*.046+aimY*.033,-aimX*.052,-aimX*.009);
-    lantern.position.set(-1.5,2.2,camera.position.z-7);
-    dawn.intensity=2.65*(1-caveMood);
-    reflected.intensity=caveMood*1.8;
-    lantern.intensity=caveMood*124;
-    mood.value=caveMood;
-    horizon.value=.48-camera.rotation.x*.6;
+    camera.rotation.set(-.024+aimY*.045,-aimX*.065,-aimX*.012);
+    lantern.position.set(0,2.8,camera.position.z-4);
+    const caveLight=T.MathUtils.smoothstep(progress,.25,.47);
+    dawn.intensity=(innerWidth<=768?3.7:3.25)*(1-caveLight);
+    silverRim.intensity=1.9*caveLight;
+    lantern.intensity=95*caveLight*(1-.7*clamp((progress-.7)/.3));
+    scene.fog.color.setRGB(.018,.026,.038);
+    scene.fog.density=.025+.065*clamp((progress-.66)/.34);
+    progressUniform.value=progress;
     if (motion) clock += delta;
-    sceneTime.value=clock*.001;
-    lookoutFigure.visible=progress<.16;
     coatBreeze.value=Math.sin(clock*.0019)*.72+Math.sin(clock*.0031)*.28;
     dust.position.x=.35*Math.sin(clock*.00022);
     dust.position.y=.4*Math.sin(clock*.00017);
