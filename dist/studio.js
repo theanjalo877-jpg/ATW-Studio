@@ -293,7 +293,7 @@ document.querySelectorAll('.project, .build-bay').forEach(project => projectObse
 }
 
 {
-  const qame = document.querySelector('#qame');
+  const qame = document.querySelector('.qame-feature#qame');
   if (qame && 'IntersectionObserver' in window) {
     const story = qame.querySelector('.qame-story');
     const portrait = qame.querySelector('.qame-portrait-film');
@@ -386,89 +386,6 @@ if (document.querySelector('.closing-film')) {
   }, {rootMargin:'0px 0px 60px'}).observe(film);
   document.addEventListener('visibilitychange', syncClosingFilm);
   document.addEventListener('studio-motion', syncClosingFilm);
-}
-
-if (document.querySelector('.fab-cover video')) {
-  const preview = document.querySelector('.fab-cover video');
-  let inView = false, heldPointer = null, heldKey = false;
-  function syncFabPreview() {
-    if (inView && heldPointer === null && !heldKey && canAnimate() && !document.hidden) {
-      preview.play().catch(() => {});
-    } else {
-      preview.pause();
-    }
-  }
-  preview.addEventListener('pointerdown', event => {
-    if (!event.isPrimary || event.button !== 0) return;
-    heldPointer = event.pointerId;
-    preview.setPointerCapture(event.pointerId);
-    syncFabPreview();
-  });
-  function releasePreview(event) {
-    if (event.pointerId !== heldPointer) return;
-    heldPointer = null;
-    syncFabPreview();
-  }
-  preview.addEventListener('pointerup', releasePreview);
-  preview.addEventListener('pointercancel', releasePreview);
-  preview.addEventListener('lostpointercapture', releasePreview);
-  preview.addEventListener('contextmenu', event => event.preventDefault());
-  preview.addEventListener('keydown', event => {
-    if (event.code !== 'Space') return;
-    event.preventDefault();
-    heldKey = true;
-    syncFabPreview();
-  });
-  preview.addEventListener('keyup', event => {
-    if (event.code !== 'Space') return;
-    event.preventDefault();
-    heldKey = false;
-    syncFabPreview();
-  });
-  preview.addEventListener('blur', () => {
-    heldKey = false;
-    syncFabPreview();
-  });
-  new IntersectionObserver(([entry]) => {
-    inView = entry.isIntersecting;
-    syncFabPreview();
-  }, {threshold: .2}).observe(preview);
-  document.addEventListener('visibilitychange', syncFabPreview);
-  document.addEventListener('studio-motion', syncFabPreview);
-}
-
-if (!reduced.matches && document.querySelector('.fab-copy')) {
-  const copy = document.querySelector('.fab-copy');
-  const description = copy.querySelector('.fab-description');
-  const reveal = new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) return;
-    reveal.disconnect();
-    if (!canAnimate()) return;
-
-    const original = document.createElement('span');
-    original.className = 'fab-description-source';
-    original.textContent = description.textContent;
-    const typed = document.createElement('span');
-    typed.setAttribute('aria-hidden', 'true');
-    let delay = 2250;
-    for (const word of original.textContent.split(' ')) {
-      if (typed.childNodes.length) typed.append(' ');
-      const group = document.createElement('span');
-      group.className = 'fab-description-word';
-      for (const character of word) {
-        const letter = document.createElement('span');
-        letter.className = 'fab-letter';
-        letter.textContent = character;
-        letter.style.setProperty('--fab-delay', delay + 'ms');
-        group.append(letter);
-        delay += /[,.]/.test(character) ? 130 : 45;
-      }
-      typed.append(group);
-    }
-    description.replaceChildren(original, typed);
-    copy.classList.add('fab-revealing');
-  }, {threshold:.35});
-  reveal.observe(copy);
 }
 
 {

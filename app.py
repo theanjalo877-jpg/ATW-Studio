@@ -89,6 +89,7 @@ def portfolio_html(revision, view="home"):
     scenes = (ASSETS / "studio-scenes.js").read_text(encoding="utf-8")
     page = page.replace('<script src="studio-scenes.js" defer></script>', "")
     page = page.replace('<script src="studio.js" defer></script>', "")
+    page = page.replace('<script src="brand-portals.js" defer></script>', "")
     scene_scripts = {"web": "systems-web.js", "studies": "studies-library.js"}
     for name in scene_scripts.values():
         page = page.replace(f'<script src="{name}" defer></script>', "")
@@ -113,26 +114,29 @@ def portfolio_html(revision, view="home"):
         return page.replace("</body>", f"{runtime_script}{scripts}<script>{scene_script}</script></body>")
     if view not in {"brand", "home"}:
         return page.replace("</body>", f"{scripts}</body>")
-    preview_script = f"""
-{runtime_script}
-<script type="text/plain" id="watch-renderer">{model}</script>
+    preview_script = f'{runtime_script}<script type="text/plain" id="watch-renderer">{model}</script>'
+    if view == "brand":
+        portals = (ASSETS / "brand-portals.js").read_text(encoding="utf-8")
+        preview_script += f"<script>{portals}</script>"
+    else:
+        preview_script += """
 <script>
 const watchPreview = document.querySelector('.collection-watch');
-const watchLoader = new IntersectionObserver(async ([entry]) => {{
+const watchLoader = new IntersectionObserver(async ([entry]) => {
   if (!entry.isIntersecting) return;
   watchLoader.disconnect();
   await loadPortfolioThree();
   const program = document.createElement('script');
   program.textContent = document.getElementById('watch-renderer').textContent;
   document.body.append(program);
-}});
+});
 if (watchPreview) watchLoader.observe(watchPreview);
 </script>"""
     fragrance = ASSETS / "after-hours"
     storm = (fragrance / "storm.js").read_text(encoding="utf-8")
     rocks = (fragrance / "rocks.js").read_text(encoding="utf-8")
     bottle = (fragrance / "bottle.js").read_text(encoding="utf-8")
-    return page.replace("</body>", f"<script>{storm}</script><script>{rocks}</script><script>{bottle}</script>{preview_script}{scripts}</body>")
+    return page.replace("</body>", f"<script>{storm}</script><script>{rocks}</script><script>{bottle}</script>{scripts}{preview_script}</body>")
 
 
 @st.cache_data(max_entries=2, show_spinner=False)
@@ -222,6 +226,7 @@ def experience_revisions():
     return (
         asset_revision((*maison, ASSETS / "index.html", ASSETS / "studio.css",
                         ASSETS / "studio.js", ASSETS / "systems-web.js", ASSETS / "studies-library.js",
+                        ASSETS / "brand-portals.js",
                         ASSETS / "studio-scenes.js",
                         ASSETS / "studio-scenes.css", ASSETS / "portfolio-pages.js", *ASSETS.glob("*.webp"), watch_index,
                         meridian / "frames/orbit/poster.webp", poster, fragrance / "bottle.js", fragrance / "storm.js", fragrance / "rocks.js")),
@@ -278,6 +283,8 @@ st.set_page_config(
 shell_background = "#110E0C"
 if is_watch or is_fragrance:
     shell_background = "#0b0e0c"
+elif not is_qame and work_view == "brand":
+    shell_background = "#07080A"
 elif not is_qame and work_view in {"web", "studies"}:
     shell_background = "#040609"
 st.html("""

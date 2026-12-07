@@ -280,6 +280,7 @@ function machinedWordmark(T) {
 function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit = false} = {}) {
   const T = window.THREE;
   const story = mount.closest('[data-fragrance-story]');
+  const portal = mount.closest('.brand-portal');
   const inspectionPreview = mount.hasAttribute('data-inspection');
   const floatingPreview = orbit || inspectionPreview;
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
@@ -1232,14 +1233,26 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   });
   observer.observe(mount);
   if (story) observer.observe(story);
-  const visibility = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting && entry.intersectionRatio > 0;
+  let inViewport = false;
+  function syncVisibility() {
+    visible = inViewport && (!portal || (portal.hasAttribute('data-portal-active') && !document.hidden));
     cancelAnimationFrame(frame);
     previous = 0;
-    if (visible) frame = requestAnimationFrame(update);
-    else storm?.clearFlash();
+    if (visible && (!portal || (!reduced.matches && !document.body.classList.contains('motion-paused')))) {
+      frame = requestAnimationFrame(update);
+    } else storm?.clearFlash();
+  }
+  const visibility = new IntersectionObserver(([entry]) => {
+    inViewport = entry.isIntersecting && entry.intersectionRatio > 0;
+    syncVisibility();
   }, {threshold: [0, .00001]});
   visibility.observe(orbit && !inspectionPreview ? interaction : mount);
+  if (portal) {
+    document.addEventListener('brand-portal-visibility', syncVisibility, options);
+    document.addEventListener('visibilitychange', syncVisibility, options);
+    document.addEventListener('studio-motion', syncVisibility, options);
+    reduced.addEventListener('change', syncVisibility, options);
+  }
   slider?.addEventListener('input', () => {
     slider.dataset.touched = 'true';
     updateLiquid();

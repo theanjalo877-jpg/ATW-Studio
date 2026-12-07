@@ -218,6 +218,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
 </script><script>(() => {
   const sections = [...document.querySelectorAll('.sequence')];
   const preview = document.querySelector('.collection-watch');
+  const portal = preview?.closest('.brand-portal');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
@@ -225,7 +226,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   if (!gl) return;
   const T = window.THREE;
   const render = new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
-  render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+  render.setPixelRatio(Math.min(window.devicePixelRatio || 1, portal ? 2 : 2.5));
   render.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(36,1,.1,115);
@@ -839,7 +840,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       const {clientWidth:w,clientHeight:h}=preview;
       if(!w||!h||contextLost)return;
-      const nextRatio=Math.min(window.devicePixelRatio || 1, 2.5);
+      const nextRatio=Math.min(window.devicePixelRatio || 1, portal ? 2 : 2.5);
       if(w===width&&h===height&&ratio===nextRatio)return;
       width=w;height=h;ratio=nextRatio;
       camera.aspect=w/h;
@@ -869,7 +870,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function sync(){
       cancelAnimationFrame(frame);
       last=0;
-      if(visible&&!reduce.matches&&!contextLost&&!document.hidden&&!document.body.classList.contains('motion-paused')){
+      if(visible&&(!portal||portal.hasAttribute('data-portal-active'))&&!reduce.matches&&!contextLost&&!document.hidden&&!document.body.classList.contains('motion-paused')){
         frame=requestAnimationFrame(play);
       }
     }
@@ -877,6 +878,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();}).observe(preview);
     reduce.addEventListener('change',sync);
     document.addEventListener('studio-motion',sync);
+    if(portal)document.addEventListener('brand-portal-visibility',sync);
     document.addEventListener('visibilitychange',sync);
     canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault();contextLost=true;delete preview.dataset.ready;sync();
