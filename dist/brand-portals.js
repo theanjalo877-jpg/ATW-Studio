@@ -3,9 +3,10 @@
   if (!gallery) return;
 
   const stage = gallery.querySelector('.portal-stage');
-  const stations = [...stage.children].map((element, index, all) => ({
+  const stops=[0,.14,.30,.46,.62,.78,.90,1];
+  const stations = [...stage.querySelectorAll(':scope > section')].map((element, index) => ({
     element,
-    center: (index + 0.5) / all.length,
+    center: (stops[index]+stops[index+1])/2,
     scene: element.querySelector('.portal-scene'),
     video: element.querySelector('video'),
     preview: element.querySelector('[data-portal-watch],[data-portal-flacon]'),
@@ -21,7 +22,28 @@
   let frame = 0;
   let staticWatch;
   let onScreen = false;
-  let previewTimer;
+  let previewTimer, hoverTimer, hovered=-1, orbit, orbitRequested=false;
+  const heroStations=stations.slice(1,-1);
+  function hoverStone(index){
+    clearTimeout(hoverTimer);
+    if(index<0){hovered=-1;wake();return;}
+    hoverTimer=setTimeout(()=>{hovered=index;wake();},150);
+  }
+  function chooseStone(index){
+    clearTimeout(hoverTimer);
+    hovered=-1;
+    jumpTo('#'+heroStations[index].element.id,true);
+  }
+  function startOrbit(){
+    if(orbitRequested)return;
+    orbitRequested=true;
+    loadPreviewRuntime().then(()=>{
+      orbit=createBrandOrbit(window.THREE,stage,heroStations.map(station=>({
+        center:station.center,name:station.element.querySelector('h2').textContent.trim(),
+      })),hoverStone,chooseStone);
+      wake();
+    }).catch(()=>{ /* Editorial stations and links still work without WebGL. */ });
+  }
   const loaded = new WeakSet();
   const motionEnabled = () => !reduced.matches && !document.body.classList.contains('motion-paused');
 
@@ -80,24 +102,21 @@
     if (!animated || Math.abs(targetProgress - currentProgress) < 0.0004) {
       currentProgress = targetProgress;
     } else {
-      currentProgress += (targetProgress - currentProgress) * 0.08;
+      currentProgress += (targetProgress - currentProgress) * 0.07;
     }
 
-    const candidate = Math.min(stations.length - 1, Math.floor(currentProgress * stations.length));
-    // Ignore tiny direction reversals at a station boundary.
-    const band = 0.006;
-    const index = animated && active &&
-      Math.abs(currentProgress - active.center) <= 0.5 / stations.length + band
-      ? stations.indexOf(active) : candidate;
-    const station = stations[index];
-    select(onScreen && !document.hidden && Math.abs(currentProgress - station.center) <= 0.16 ? station : undefined);
+    let index=stops.findIndex((boundary,i)=>i>0&&currentProgress<boundary)-1;
+    if(index<0)index=stations.length-1;
+    const station=hovered>=0?heroStations[hovered]:stations[index];
+    const near=hovered>=0||Math.abs(currentProgress-station.center)<=.14;
+    select(onScreen&&!document.hidden&&near?station:undefined);
     if (active) {
       if (focusStation === station) {
         const heading = station.element.querySelector('h2');
         heading.tabIndex = -1;
         heading.focus({preventScroll: true});
       }
-      const phase = clamp(currentProgress * stations.length - index);
+      const phase=clamp((currentProgress-stops[index])/(stops[index+1]-stops[index]));
       const eased = animated ? phase * phase * (3 - 2 * phase) : 0;
       const style = station.element.style;
       if (station.scene) {
@@ -117,7 +136,8 @@
       previewFrame.detail.now=now;
       active.element.dispatchEvent(previewFrame);
     }
-    if (targetProgress !== currentProgress || rendering) wake();
+    if(orbit&&onScreen&&!document.hidden)orbit(now,currentProgress,index,hovered,animated);
+    if (targetProgress !== currentProgress || rendering || (orbit&&onScreen&&animated&&!document.hidden)) wake();
   }
 
   function wake() {
@@ -149,11 +169,13 @@
   measure();
   new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
+    if(onScreen)startOrbit();
+    else hoverStone(-1);
     syncMedia();
     queuePreview();
     wake();
   }).observe(stage);
-  addEventListener('scroll', updateTarget, {passive: true});
+  addEventListener('scroll', () => { if(hovered>=0)hoverStone(-1); updateTarget(); }, {passive: true});
   const layout=new ResizeObserver(measure);
   layout.observe(stage);
   const heading=gallery.previousElementSibling;

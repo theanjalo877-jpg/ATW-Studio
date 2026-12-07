@@ -11,6 +11,7 @@
 <script src="after-hours/bottle.js" defer></script>
 <script src="portfolio-pages.js" defer></script>
 <script src="studio.js" defer></script>
+<script src="brand-orbit.js" defer></script>
 <script src="brand-portals.js" defer></script>
 <script src="systems-web.js" defer></script>
 <script src="studies-library.js" defer></script>
@@ -367,6 +368,14 @@
  </figure>
  <div class="portal-gallery">
   <div class="portal-stage">
+  <canvas class="orbit-canvas" aria-hidden="true"></canvas>
+  <div class="orbit-beacons" role="group" aria-label="Explore the creative stones"></div>
+  <section class="brand-portal orbit-intro" id="brand-orbit" aria-labelledby="orbit-heading">
+   <div class="orbit-copy">
+    <h2 id="orbit-heading">Crafted to spark wonder</h2>
+    <p>Five worlds shaped through material, motion and the details you notice up close.</p>
+   </div>
+  </section>
   <section class="brand-portal portal-nocturne" id="after-hours-portal" aria-labelledby="after-hours-heading">
    <div class="portal-scene">
     <div class="portal-ambient" aria-hidden="true"></div>
@@ -384,7 +393,7 @@
     </div>
     <div class="portal-story">
      <p class="portal-category">Extrait de Parfum</p>
-     <p>Blue-black crystal catches the last trace of light.</p>
+     <p>Black cardamom, smoked iris and aged oud linger in the dark.</p>
      <a class="portal-link" href="after-hours/"><span>Explore After Hours</span> <b aria-hidden="true">→</b></a>
     </div>
    </div>
@@ -459,7 +468,7 @@
     <div class="portal-aperture">
      <div class="portal-frame">
       <div class="portal-media">
-       <video class="portal-coffee" src="assets/videos/qame_ultra.mp4" poster="qame-gallery-poster.webp" muted playsinline loop preload="auto" aria-label="QAMÉ coffee film"></video>
+       <video class="portal-coffee" src="qame-orbit-preview.mp4" poster="qame-orbit-poster.webp" muted playsinline loop preload="metadata" aria-label="QAMÉ coffee film"></video>
       </div>
      </div>
     </div>
@@ -492,14 +501,11 @@
     </div>
    </div>
   </section>
-  <section class="portal-finale" id="gallery-finale" aria-labelledby="portal-finale-heading">
-   <h2 id="portal-finale-heading">Every brand is a door. Step inside.</h2>
-   <div class="portal-quartet">
-    <a class="portal-nocturne" href="after-hours/"><img src="after-hours/frames/orbit/poster.webp" alt="" loading="lazy"><span>After Hours</span></a>
-    <a class="portal-meridian" href="meridian/"><img src="meridian/frames/orbit/poster.webp" alt="" loading="lazy"><span>Meridian · L. Calderis</span></a>
-    <a class="portal-lysse" href="https://www.instagram.com/lysseatelier/" target="_blank" rel="noopener noreferrer"><img src="lysse-attention.webp" alt="" loading="lazy"><span>Lysse Atelier</span></a>
-    <a class="portal-qame" href="qame/"><img src="qame-portrait-poster.webp" alt="" loading="lazy"><span>QAMÉ</span></a>
-    <a class="portal-fab" href="https://www.instagram.com/_fab_designer_studio/reels/" target="_blank" rel="noopener noreferrer"><img src="fab-poster.webp" alt="" loading="lazy"><span>FAB Designer Studio</span></a>
+  <section class="portal-finale orbit-finale" id="gallery-finale" aria-labelledby="portal-finale-heading">
+   <div class="orbit-copy" id="contact">
+    <p class="automotive-eyebrow">ATW. STUDIO · CONTINUOUS EVOLUTION</p>
+    <h2 id="portal-finale-heading">More worlds in development. Coming soon.</h2>
+    <a class="portal-link" href="#contact" data-contact="project">Discuss a brand or concept →</a>
    </div>
   </section>
   </div>
@@ -524,13 +530,6 @@
  </div>
 </footer>
 
-<!-- /portfolio -->
-<!-- portfolio:brand -->
-<footer id="contact" class="work-page-footer editorial-footer">
- <span>Brands &amp; Concepts</span>
- <a href="?work=home" data-work-route="home">Back to Home</a>
- <a href="#contact" data-contact="project">Discuss a project</a>
-</footer>
 <!-- /portfolio -->
 <!-- portfolio:web,studies,skills,pulse -->
 <footer id="contact" class="work-page-footer editorial-footer">

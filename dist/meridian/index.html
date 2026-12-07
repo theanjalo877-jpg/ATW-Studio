@@ -825,6 +825,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     function draw(){
       if(contextLost)return;
       const angle=inspection || hovering ? inspectionAngle : elapsed*Math.PI*2/period;
+      if(portal){
+        const separation=.14+.04*Math.sin(angle);
+        for(const {g,base,spread} of layers)g.position.copy(base).addScaledVector(spread,separation);
+        bridges.visible=openBridge.visible=true;
+      }
       lightSignature(signatureAge,elapsed/1000,Math.sin(angle));
       model.rotation.set(.16,-.31+angle,0);
       keyLight.position.set(-4+Math.sin(angle)*3.8,6,6);

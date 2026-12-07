@@ -18,7 +18,7 @@ FRAGRANCE_POSTER = "after-hours/frames/orbit/poster.webp"
 
 PORTFOLIO_VIDEOS = (
     "office-intro.mp4", "qame-film.mp4", "qame-portrait.mp4",
-    "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4", "atw-automotive.mp4",
+    "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4", "atw-automotive.mp4", "qame-orbit-preview.mp4",
     *(f"assets/videos/{name}.mp4" for name in (
         "qame_ultra", "systems_ultra", "brand-hand", "studies-atmosphere", "meridian-atmosphere", "afterhours-atmosphere",
     )),
@@ -88,6 +88,7 @@ def portfolio_html(revision, view="home"):
     page = page.replace('<script src="studio-scenes.js" defer></script>', "")
     page = page.replace('<script src="studio.js" defer></script>', "")
     page = page.replace('<script src="brand-portals.js" defer></script>', "")
+    page = page.replace('<script src="brand-orbit.js" defer></script>', "")
     scene_scripts = {"web": "systems-web.js", "studies": "studies-library.js"}
     for name in scene_scripts.values():
         page = page.replace(f'<script src="{name}" defer></script>', "")
@@ -114,6 +115,8 @@ def portfolio_html(revision, view="home"):
         return page.replace("</body>", f"{scripts}</body>")
     preview_script = f'{runtime_script}<script type="text/plain" id="watch-renderer">{model}</script>'
     if view == "brand":
+        orbit = (ASSETS / "brand-orbit.js").read_text(encoding="utf-8")
+        preview_script += f"<script>{orbit}</script>"
         portals = (ASSETS / "brand-portals.js").read_text(encoding="utf-8")
         preview_script += f"<script>{portals}</script>"
     else:
@@ -224,7 +227,7 @@ def experience_revisions():
     return (
         asset_revision((*maison, ASSETS / "index.html", ASSETS / "studio.css",
                         ASSETS / "studio.js", ASSETS / "systems-web.js", ASSETS / "studies-library.js",
-                        ASSETS / "brand-portals.js",
+                        ASSETS / "brand-portals.js", ASSETS / "brand-orbit.js",
                         ASSETS / "studio-scenes.js",
                         ASSETS / "studio-scenes.css", ASSETS / "portfolio-pages.js", *ASSETS.glob("*.webp"), watch_index,
                         meridian / "frames/orbit/poster.webp", poster, fragrance / "bottle.js", fragrance / "storm.js", fragrance / "rocks.js")),
@@ -282,7 +285,7 @@ shell_background = "#110E0C"
 if is_watch or is_fragrance:
     shell_background = "#0b0e0c"
 elif not is_qame and work_view == "brand":
-    shell_background = "#07080A"
+    shell_background = "#070605"
 elif not is_qame and work_view in {"web", "studies"}:
     shell_background = "#040609"
 st.html("""
