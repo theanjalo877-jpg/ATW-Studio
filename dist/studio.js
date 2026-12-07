@@ -408,6 +408,48 @@ if (document.querySelector('.closing-film')) {
 }
 
 {
+  const manifesto = document.querySelector('.portfolio-manifesto');
+  if (manifesto && 'IntersectionObserver' in window) {
+    const heading = manifesto.querySelector('h2');
+    const reveal = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      reveal.disconnect();
+      if (!canAnimate()) return;
+
+      heading.setAttribute('aria-label', heading.textContent.trim());
+      const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+      const textNodes = [];
+      while (walker.nextNode()) textNodes.push(walker.currentNode);
+      let index = 0;
+      for (const node of textNodes) {
+        const letters = document.createDocumentFragment();
+        for (const token of node.data.split(/(\s+)/)) {
+          if (!token) continue;
+          if (/^\s+$/.test(token)) {
+            letters.append(token);
+            continue;
+          }
+          const word = document.createElement('span');
+          word.className = 'manifesto-word';
+          word.setAttribute('aria-hidden', 'true');
+          for (const character of token) {
+            const glyph = document.createElement('span');
+            glyph.className = 'char';
+            glyph.style.setProperty('--i', index++);
+            glyph.textContent = character;
+            word.append(glyph);
+          }
+          letters.append(word);
+        }
+        node.replaceWith(letters);
+      }
+      manifesto.classList.add('is-revealed');
+    }, {threshold: .2});
+    reveal.observe(heading);
+  }
+}
+
+{
   const skills = document.querySelector('#skills');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   if (skills && 'IntersectionObserver' in window && !reducedMotion.matches) {
