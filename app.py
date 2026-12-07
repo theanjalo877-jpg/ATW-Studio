@@ -18,7 +18,7 @@ FRAGRANCE_POSTER = "after-hours/frames/orbit/poster.webp"
 
 PORTFOLIO_VIDEOS = (
     "office-intro.mp4", "qame-film.mp4", "qame-portrait.mp4",
-    "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4",
+    "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4", "atw-automotive.mp4",
     *(f"assets/videos/{name}.mp4" for name in (
         "qame_ultra", "systems_ultra", "brand-hand", "studies-atmosphere", "meridian-atmosphere", "afterhours-atmosphere",
     )),
