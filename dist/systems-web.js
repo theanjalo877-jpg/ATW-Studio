@@ -1,0 +1,455 @@
+(async function mountSystemsWeb() {
+  const page = document.querySelector('.web-experience');
+  if (!page) return;
+
+  const stage = page.querySelector('.web-stage');
+  const embedded = document.getElementById('three-runtime');
+  try {
+    if (!window.THREE && embedded) {
+      const runtime = document.createElement('script');
+      runtime.textContent = embedded.textContent;
+      document.body.append(runtime);
+    } else if (!window.THREE) {
+      await loadPortfolioThree();
+    }
+  } catch {
+    return;
+  }
+  const T = window.THREE;
+  if (!T) return;
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({alpha:true, antialias:true, powerPreference:'high-performance'});
+  } catch {
+    return;
+  }
+
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(45, 1, .1, 125);
+  renderer.setClearColor(0x040609, 0);
+  renderer.domElement.setAttribute('aria-hidden', 'true');
+  stage.append(renderer.domElement);
+
+  const silver = new T.Color('#DCE2EC');
+  const copper = new T.Color('#C87D4B');
+  const teal = new T.Color('#14B8A6');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const motion = page.querySelector('.web-motion');
+  const letters = [...page.querySelectorAll('.web-letter')];
+  const chapters = [...page.querySelectorAll('[data-web-node]')];
+  const hubLayer = page.querySelector('.web-hubs');
+  const vector = (x,y,z) => new T.Vector3(x,y,z);
+  const clamp = T.MathUtils.clamp;
+  const ease = x => { x = clamp(x,0,1); return x*x*(3-2*x); };
+  const up = vector(0,1,0);
+  const pointer = new T.Vector2(-4,-4);
+  const pluck = new T.Vector2(-4,-4);
+  const uniforms = {
+    silk:{value:silver}, emerald:{value:teal}, pointer:{value:pointer}, pluck:{value:pluck},
+    clock:{value:0}, strike:{value:-10}, selected:{value:-1}, aspect:{value:1},
+  };
+
+  const silkMaterial = new T.ShaderMaterial({
+    uniforms, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute float strength;
+      attribute float hub;
+      attribute float previousHub;
+      attribute float tension;
+      varying float light;
+      varying float inspect;
+      uniform vec2 pointer, pluck;
+      uniform float clock, strike, selected, aspect;
+      void main(){
+        vec4 view = modelViewMatrix * vec4(position,1.);
+        vec4 clip = projectionMatrix * view;
+        vec2 screen = clip.xy / max(.01,clip.w);
+        vec2 metric = vec2(aspect,1.);
+        float nearPointer = exp(-22.*length((screen-pointer)*metric));
+        float nearStrike = exp(-14.*length((screen-pluck)*metric));
+        float age = max(0.,clock-strike);
+        float wave = sin(age*27.-length((screen-pluck)*metric)*32.)*exp(-age*3.8);
+        clip.y += clip.w*tension*(.033*nearPointer+.13*nearStrike*wave);
+        float current = step(.5,hub)*(1.-step(.1,abs(hub-selected)));
+        float previous = step(.5,previousHub)*(1.-step(.1,abs(previousHub-selected)));
+        inspect = max(current,previous);
+        light = strength * (1.+nearPointer*.9) * smoothstep(2.,6.,-view.z)
+          * (1.-smoothstep(18.,52.,-view.z));
+        gl_Position=clip;
+      }`,
+    fragmentShader:`
+      varying float light, inspect;
+      uniform vec3 silk, emerald;
+      void main(){
+        gl_FragColor=vec4(mix(silk,emerald,inspect),light*(1.+2.8*inspect));
+        #include <colorspace_fragment>
+      }`,
+  });
+
+  const hubs = chapters.map((chapter,index) => {
+    const center = vector(2.5 + Math.sin(index*1.65)*1.2, Math.cos(index*1.43)*1.05, -11-index*12);
+    const rim = new T.MeshBasicMaterial({color:index%2 ? teal : copper, transparent:true, opacity:.85});
+    const crown = new T.Group();
+    crown.position.copy(center);
+    const core = new T.Mesh(new T.IcosahedronGeometry(.64,0),rim);
+    const cage = new T.Mesh(new T.IcosahedronGeometry(1.14,0),
+      new T.MeshBasicMaterial({color:silver, wireframe:true, transparent:true, opacity:.32}));
+    const orbit = new T.Mesh(new T.TorusGeometry(1.28,.013,6,48),rim);
+    orbit.rotation.x = .65;
+    crown.add(core,cage,orbit);
+    scene.add(crown);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'web-hub';
+    button.hidden = true;
+    button.setAttribute('aria-label', 'Inspect '+chapter.querySelector('h2').textContent);
+    button.setAttribute('aria-pressed','false');
+    hubLayer.append(button);
+    return {center,crown,rim,cage,button,chapter,id:index+1,shown:false};
+  });
+
+  function silk(lines, strength, hub=0, previousHub=0) {
+    const position=[], tension=[], power=[], owners=[];
+    for (const points of lines) {
+      for (let i=1;i<points.length;i++) {
+        for (const j of [i-1,i]) {
+          position.push(points[j].x,points[j].y,points[j].z);
+          tension.push(Math.sin(Math.PI*j/(points.length-1)));
+          power.push(strength);
+          owners.push(hub);
+        }
+      }
+    }
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));
+    geometry.setAttribute('tension',new T.Float32BufferAttribute(tension,1));
+    geometry.setAttribute('strength',new T.Float32BufferAttribute(power,1));
+    geometry.setAttribute('hub',new T.Float32BufferAttribute(owners,1));
+    geometry.setAttribute('previousHub',new T.BufferAttribute(new Float32Array(owners.length).fill(previousHub),1));
+    const strands=new T.LineSegments(geometry,silkMaterial);
+    scene.add(strands);
+    return strands;
+  }
+
+  const dew=[];
+  const webCenters=[vector(2.3,.5,0),...hubs.map(hub=>hub.center),vector(2.1,0,-74)];
+  webCenters.forEach((center,layer) => {
+    const spokes=12, rings=8;
+    const point=(ray,r) => {
+      const angle=ray/spokes*Math.PI*2+layer*.24;
+      const radius=r*(1+.14*Math.sin(angle*3+layer));
+      return vector(center.x+Math.cos(angle)*radius,center.y+Math.sin(angle)*radius*.78,
+        center.z+Math.sin(angle+layer)*r*.37-r*.085);
+    };
+    const radial=Array.from({length:spokes},(_,ray)=>
+      Array.from({length:19},(_,step)=>point(ray,step*.57)));
+    silk(radial,layer===0?.23:.16,layer<6?layer:0);
+    const curves=[];
+    for(let ring=1;ring<=rings;ring++){
+      const radius=ring*1.19;
+      for(let ray=0;ray<spokes;ray++){
+        const a=point(ray,radius), b=point(ray+1,radius+.10);
+        const curve=Array.from({length:9},(_,i)=>{
+          const t=i/8;
+          const p=a.clone().lerp(b,t);
+          p.lerp(center,.14*Math.sin(Math.PI*t));
+          return p;
+        });
+        curves.push(curve);
+        if((ray+ring+layer)%3===0) dew.push(curve[(ray+ring)%7+1]);
+      }
+    }
+    silk(curves,layer===0?.23:.19,layer<6?layer:0);
+  });
+
+  const connections=hubs.map((hub,index)=>{
+    const previous=webCenters[index];
+    const paths=Array.from({length:5},(_,branch)=>{
+      const a=branch*.7;
+      const start=previous.clone().add(vector(Math.sin(a)*2,Math.cos(a)*2,0));
+      const guide=start.clone().lerp(hub.center,.48).add(vector((branch-2)*1.06,-.6,-1));
+      return new T.QuadraticBezierCurve3(start,guide,hub.center).getPoints(36);
+    });
+    // Interleave the five strands so they tension together.
+    const sections=[];
+    for(let i=1;i<paths[0].length;i++) for(const path of paths) sections.push(path.slice(i-1,i+1));
+    const connection=silk(sections,.38,hub.id,index);
+    connection.geometry.attributes.tension.array.fill(.8);
+    connection.geometry.setDrawRange(0,0);
+    return connection.geometry;
+  });
+
+  const glints = new T.BufferGeometry().setFromPoints(dew);
+  glints.setAttribute('seed',new T.Float32BufferAttribute(dew.map((_,i)=>(i*.6180339)%1),1));
+  const glintsDraw=new T.Points(glints,new T.ShaderMaterial({
+    uniforms:{clock:uniforms.clock, density:{value:1}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute float seed; uniform float clock,density;
+      varying float shine, blur;
+      void main(){
+        vec4 view=modelViewMatrix*vec4(position,1.);
+        float depth=-view.z;
+        blur=clamp(abs(depth-10.)*.07,0.,1.);
+        shine=(.48+.77*pow(.5+.5*sin(clock*1.5+seed*53.),4.))
+          * smoothstep(2.,5.,depth)*(1.-smoothstep(20.,57.,depth));
+        gl_PointSize=density*clamp(17./max(1.,depth)+blur*(4.+seed*5.),1.8,10.);
+        gl_Position=projectionMatrix*view;
+      }`,
+    fragmentShader:`
+      varying float shine, blur;
+      void main(){
+        float r=length(gl_PointCoord-.5)*2.;
+        float bead=exp(-r*r*6.)+.4*exp(-r*r*44.);
+        gl_FragColor=vec4(.75,.86,1.,bead*shine*mix(.92,.22,blur)*(1.-smoothstep(.7,1.,r)));
+      }`,
+  }));
+  scene.add(glintsDraw);
+
+  scene.add(new T.HemisphereLight(0xdce2ec,0x482618,2.05));
+  const edgeLight=new T.DirectionalLight(0xd7e8ff,2.4);
+  edgeLight.position.set(-3,7,8); scene.add(edgeLight);
+  const rimLight=new T.DirectionalLight(0xffa86c,2.25);
+  rimLight.position.set(5,-2,1); scene.add(rimLight);
+  const darkShell=new T.MeshStandardMaterial({color:0x161b22,metalness:.56,roughness:.27});
+  const copperShell=new T.MeshStandardMaterial({color:copper,metalness:.64,roughness:.36});
+  const spider=new T.Group();
+  scene.add(spider);
+  const sphere=new T.SphereGeometry(1,20,12);
+  const bone=new T.CylinderGeometry(1,.73,1,8);
+  function joint(material,x,y,z,sx,sy,sz) {
+    const part=new T.Mesh(sphere,material);
+    part.position.set(x,y,z); part.scale.set(sx,sy,sz); spider.add(part);
+    return part;
+  }
+  joint(darkShell,-.25,0,0,.42,.29,.26);
+  joint(copperShell,-.33,0,.12,.30,.22,.18);
+  joint(darkShell,.27,0,0,.25,.19,.20);
+  const eyes=new T.MeshBasicMaterial({color:0xffd0a1});
+  for(const side of [-1,1]) {
+    joint(eyes,.43,side*.068,.12,.027,.027,.027);
+    joint(copperShell,.50,side*.102,0,.095,.035,.047);
+  }
+  const legs=[];
+  for(const side of [-1,1]) for(let i=0;i<4;i++){
+    const hip=vector(.35-i*.18,side*.13,0);
+    const upper=new T.Mesh(bone,copperShell), lower=new T.Mesh(bone,darkShell);
+    const knee=joint(darkShell,0,0,0,.043,.043,.043);
+    spider.add(lower,upper);
+    legs.push({side,i,hip,upper,lower,knee});
+  }
+
+  const delta=vector(0,0,0), foot=vector(0,0,0), bend=vector(0,0,0), kneePos=vector(0,0,0);
+  function boneBetween(mesh,a,b,radius) {
+    delta.subVectors(b,a);
+    mesh.position.copy(a).addScaledVector(delta,.5);
+    mesh.scale.set(radius,delta.length(),radius);
+    mesh.quaternion.setFromUnitVectors(up,delta.normalize());
+  }
+  function stepSpider(time) {
+    for(const leg of legs){
+      const {side,i,hip,upper,lower,knee}=leg;
+      const phase=time*7+i*1.72+(side===1?Math.PI:0);
+      foot.set(hip.x+(.5-i*.29)+.23*Math.cos(phase),
+        side*(.83+.23*Math.sin((i+.35)*.8)),-.22+.23*Math.max(0,Math.sin(phase)));
+      delta.subVectors(foot,hip);
+      const distance=delta.length(), fore=.64, hind=.77;
+      delta.multiplyScalar(1/distance);
+      const along=(fore*fore-hind*hind+distance*distance)/(2*distance);
+      bend.set(.16,side*.08,1).addScaledVector(delta,-delta.dot(bend)).normalize();
+      kneePos.copy(hip).addScaledVector(delta,along)
+        .addScaledVector(bend,Math.sqrt(Math.max(.01,fore*fore-along*along)));
+      knee.position.copy(kneePos);
+      boneBetween(upper,hip,kneePos,.035);
+      boneBetween(lower,kneePos,foot,.024);
+    }
+  }
+
+  const letterTargets=letters.map(()=>({x:0,y:0}));
+  const filamentData=new Float32Array(letters.length*6);
+  const filamentGeometry=new T.BufferGeometry();
+  const filamentAttribute=new T.BufferAttribute(filamentData,3).setUsage(T.DynamicDrawUsage);
+  filamentGeometry.setAttribute('position',filamentAttribute);
+  const filaments=new T.LineSegments(filamentGeometry,
+    new T.LineBasicMaterial({color:silver,transparent:true,opacity:.51,depthWrite:false,blending:T.AdditiveBlending}));
+  filaments.frustumCulled=false; scene.add(filaments);
+
+  const stops=[0,.15,.32,.50,.68,.84,1];
+  const cameraStops=[0,.235,.41,.59,.76,.92,1];
+  const route=new T.CatmullRomCurve3([vector(0,0,0), ...hubs.map(h=>h.center.clone()),vector(2.3,.05,-67)]);
+  const screenPoint=vector(0,0,0), traveler=vector(0,0,0), aim=vector(0,0,0), projected=vector(0,0,0);
+  let width=1,height=1,scrollEnd=1, progress=0, targetProgress=0;
+  let hovered=-1,pinned=-1,selected=-1,frame=0,last=0,time=0,paused=false,contextLost=false;
+  let previousPointerTime=-100;
+  function updateSelection() {
+    selected=hovered<0?pinned:hovered;
+    uniforms.selected.value=selected;
+    for(const hub of hubs){
+      hub.chapter.toggleAttribute('data-inspected',hub.id===selected);
+      hub.rim.color.copy(hub.id===selected?teal:hub.id%2?copper:teal);
+      hub.button.setAttribute('aria-pressed',String(hub.id===pinned));
+    }
+  }
+  for (const hub of hubs) {
+    const focus=()=>{hovered=hub.id;updateSelection();invalidate();};
+    const blur=()=>{if(hovered===hub.id){hovered=-1;updateSelection();invalidate();}};
+    hub.button.addEventListener('pointerenter',focus);
+    hub.button.addEventListener('pointerleave',blur);
+    hub.button.addEventListener('focus',focus);
+    hub.button.addEventListener('blur',blur);
+    hub.button.addEventListener('click',()=>{
+      pinned=pinned===hub.id?-1:hub.id;updateSelection();invalidate();
+    });
+    hub.chapter.addEventListener('focusin',focus);
+    hub.chapter.addEventListener('focusout',event=>{if(!hub.chapter.contains(event.relatedTarget))blur();});
+  }
+
+  function readScroll() {
+    targetProgress=clamp(scrollY/scrollEnd,0,1);
+    invalidate();
+  }
+  function measure() {
+    width=stage.clientWidth || innerWidth; height=stage.clientHeight || innerHeight;
+    camera.aspect=width/height;
+    camera.updateProjectionMatrix();
+    uniforms.aspect.value=camera.aspect;
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    renderer.setSize(width,height,false);
+    glintsDraw.material.uniforms.density.value=renderer.getPixelRatio();
+    scrollEnd=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+    for(let i=0;i<letters.length;i++){
+      const letter=letters[i];
+      const transform=letter.style.transform;
+      letter.style.transform='none';
+      const rect=letter.getBoundingClientRect();
+      letterTargets[i].x=rect.left+rect.width*.52;
+      letterTargets[i].y=rect.top+scrollY+rect.height*.54;
+      letter.style.transform=transform;
+    }
+    readScroll();
+  }
+
+  function onPointer(event) {
+    if(event.pointerType==='touch'||reduced.matches||paused)return;
+    const x=event.clientX/width*2-1, y=1-event.clientY/height*2;
+    if(time-previousPointerTime>.085 && (Math.abs(pointer.x-x)+Math.abs(pointer.y-y))>.035){
+      pluck.set(x,y);uniforms.strike.value=time;previousPointerTime=time;
+    }
+    pointer.set(x,y);
+    invalidate();
+  }
+  function projectToSilk(x,y,z,out) {
+    out.set(x/width*2-1,1-y/height*2,.5).unproject(camera).sub(camera.position);
+    out.multiplyScalar((z-camera.position.z)/out.z).add(camera.position);
+  }
+
+  function draw(now) {
+    frame=0;
+    if(contextLost||document.hidden)return;
+    const dt=last?Math.min(.05,(now-last)/1000):1/60;
+    last=now;
+    const moving=!paused&&!reduced.matches;
+    if(moving)time+=dt;
+    uniforms.clock.value=time;
+    progress=moving?progress+(targetProgress-progress)*(1-Math.pow(.94,dt*60)):targetProgress;
+    let index=0;
+    while(index<5&&progress>cameraStops[index+1])index++;
+    const segment=clamp((progress-cameraStops[index])/(cameraStops[index+1]-cameraStops[index]),0,1);
+    const path=(index+segment)/6;
+    route.getPoint(path,aim);
+    const mobile=width<700;
+    camera.position.set(aim.x-(mobile?.28:camera.aspect*1.16),aim.y-(mobile?2.35:0),aim.z+10.8);
+    camera.rotation.set(mobile?.025:0,0,0);
+    camera.updateMatrixWorld();
+    for(let i=0;i<hubs.length;i++){
+      const hub=hubs[i];
+      const weave=ease((progress-(stops[i]+.035))/(stops[i+1]-stops[i]));
+      const geometry=connections[i];
+      geometry.setDrawRange(0,2*Math.floor(geometry.attributes.position.count*weave/2));
+      hub.crown.rotation.set(.26+time*.13,(hub.id%2?-1:1)*time*.24,.2);
+      const scale=hub.id===selected?1.2:1;
+      const distance=camera.position.z-hub.center.z;
+      const brightness=(1-ease((distance-16)/15))*ease((distance-2.4)/3);
+      hub.rim.opacity=(hub.id===selected?1:.86)*brightness;
+      hub.cage.material.opacity=.34*brightness;
+      hub.crown.scale.setScalar(scale+(hub.id===5?.11*Math.pow(.5+.5*Math.sin(time*6),7):0));
+      projected.copy(hub.center).project(camera);
+      hub.shown=hub.center.z<camera.position.z-3&&hub.center.z>camera.position.z-21&&
+        Math.abs(projected.x)<.93&&Math.abs(projected.y)<.89;
+      hub.button.hidden=!hub.shown;
+      if(hub.shown)hub.button.style.transform=`translate(${(projected.x+1)*width/2-22}px,${(1-projected.y)*height/2-22}px)`;
+    }
+    const assembling=moving&&time<5.6&&progress<.11;
+    const reveal=assembling?time:6;
+    const activeLetter=clamp(Math.floor((reveal-.36)/.32),0,letters.length-1);
+    const endpoint=letterTargets[activeLetter], next=letterTargets[Math.min(letters.length-1,activeLetter+1)];
+    const across=ease(((reveal-.36)/.32)%1);
+    const openingOffset=scrollY;
+    const lift=mobile?15:24;
+    if(assembling){
+      const x=T.MathUtils.lerp(endpoint.x,next.x,across)+ (mobile?18:42);
+      const y=T.MathUtils.lerp(endpoint.y,next.y,across)-openingOffset-(mobile?85:105);
+      projectToSilk(x,y,1,traveler);
+    }else{
+      route.getPoint(Math.min(.997,path+.086),traveler);
+      traveler.x+=mobile?.32:1.05;
+      traveler.y+=mobile?.72:1.65;
+      traveler.z+=1.25;
+    }
+    spider.position.lerp(traveler,moving?.19:1);
+    spider.scale.setScalar(mobile?.72:1);
+    const tracking=Math.abs(pointer.x)<=1&&Math.abs(pointer.y)<=1;
+    spider.rotation.set(.13,tracking?-pointer.x*.12:0,-.22+(tracking?pointer.y*.25:0));
+    stepSpider(time);
+    let strands=0;
+    for(let i=0;i<letters.length;i++){
+      const p=ease((reveal-.48-i*.32)/.83);
+      const offset=(1-p)*(i%2?1:-1);
+      if(assembling||letters[i].style.transform){
+        letters[i].style.transform=p===1?'':`translate3d(${offset*12}px,${offset*lift}px,${(1-p)*42}px) rotateY(${offset*32}deg) rotateZ(${offset*8}deg)`;
+      }
+      if(!assembling||p>=1||reveal<.36+i*.32)continue;
+      const target=letterTargets[i];
+      projectToSilk(target.x+offset*12,target.y-openingOffset+offset*lift,1.08,screenPoint);
+      const shot=ease((reveal-.36-i*.32)/.14);
+      screenPoint.lerp(spider.position,1-shot);
+      const j=strands++*6;
+      filamentData[j]=spider.position.x+.22;
+      filamentData[j+1]=spider.position.y;
+      filamentData[j+2]=spider.position.z;
+      filamentData[j+3]=screenPoint.x;
+      filamentData[j+4]=screenPoint.y;
+      filamentData[j+5]=screenPoint.z;
+    }
+    filamentAttribute.needsUpdate=strands>0;
+    filamentGeometry.setDrawRange(0,strands*2);
+    renderer.render(scene,camera);
+    if(!page.dataset.webReady)page.dataset.webReady='true';
+    if(moving)invalidate();
+  }
+  function invalidate() {
+    if(!frame&&!document.hidden&&!contextLost)frame=requestAnimationFrame(draw);
+  }
+
+  motion.hidden=reduced.matches;
+  motion.addEventListener('click',()=>{
+    paused=!paused; last=0;
+    motion.setAttribute('aria-pressed',String(paused));
+    motion.textContent=paused?'Resume scene motion':'Pause scene motion';
+    page.toggleAttribute('data-motion-paused',paused);
+    invalidate();
+  });
+  reduced.addEventListener('change',()=>{motion.hidden=reduced.matches;last=0;invalidate();});
+  document.addEventListener('visibilitychange',()=>{last=0;invalidate();});
+  renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();contextLost=true;});
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{contextLost=false;last=0;measure();});
+  addEventListener('pointermove',onPointer,{passive:true});
+  document.documentElement.addEventListener('pointerleave',()=>{pointer.set(-4,-4);invalidate();});
+  addEventListener('scroll',readScroll,{passive:true});
+  addEventListener('resize',measure,{passive:true});
+  new ResizeObserver(measure).observe(page);
+  document.fonts.ready.then(measure);
+  renderer.compile(scene,camera);
+  measure();
+  route.getPoint(0,traveler); spider.position.copy(traveler);
+  invalidate();
+})();

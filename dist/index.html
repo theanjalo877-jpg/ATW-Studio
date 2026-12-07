@@ -11,6 +11,7 @@
 <script src="after-hours/bottle.js" defer></script>
 <script src="portfolio-pages.js" defer></script>
 <script src="studio.js" defer></script>
+<script src="systems-web.js" defer></script>
 <script src="studio-scenes.js" defer></script>
 <link rel="stylesheet" href="maison.css">
 <link rel="stylesheet" href="studio-scenes.css">
@@ -146,41 +147,58 @@
  </section>
 <!-- /portfolio -->
 <!-- portfolio:web -->
- <div class="data-chapter">
- <header class="section work-page-heading studio-visual-heading"><div class="cinema-layer cinema-systems-hero" aria-hidden="true"><img class="cinema-poster" src="systems-poster.webp" alt=""><video class="cinema-film" data-film="loop" data-source="assets/videos/systems_ultra.mp4" muted playsinline loop preload="auto" aria-hidden="true"></video></div><div class="studio-visual-copy"><h1>Apps &amp; Systems</h1><p>Interactive applications for operations, analytics and finance.</p></div></header>
- <section class="section work" id="work" aria-label="Web projects">
-  <div class="project-grid">
-   <article class="project project-clearview" id="clearview"><div class="project-visual cash" aria-hidden="true"><div class="mini"><span>Cash forecast</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Business intelligence</p><h3>ClearView Business Intelligence</h3><p>Upload a business file to see what needs attention, from cash shortfalls and late invoices to stock and staffing issues.</p><a class="pill" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch Live Environment →</a></div></article>
-   <article class="project" id="careem-analyst"><div class="project-visual analyst" aria-hidden="true"><div class="mini"><span>Customer behaviour</span><div class="signal"><i></i><i></i><i></i><i></i><i></i></div></div></div><div class="project-body"><p class="eyebrow">Growth analytics prototype</p><h3>Careem Auto-Analyst</h3><p>An independent prototype for analysing churn, customer acquisition cost, lifetime value and cohorts using simulated food delivery data. No Careem affiliation.</p><a class="pill" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Open Careem Auto-Analyst</a></div></article>
-   <article class="project project-fleetrelay" id="fleetrelay"><div class="project-visual map" aria-hidden="true"><div class="mini"><svg viewBox="0 0 280 110" fill="none"><path d="M15 92h47V64h57V42h60V19h79" stroke="#eabf61" stroke-width="4" stroke-linecap="round" stroke-dasharray="8 7"/><path class="dispatch-pulse" d="M15 92h47V64h57V42h60V19h79" pathLength="100" stroke="#fff0bf" stroke-width="5" stroke-linecap="round" stroke-dasharray="8 100"/><circle cx="15" cy="92" r="6" fill="#eabf61"/><circle cx="258" cy="19" r="6" fill="#eabf61"/></svg><span>Fleet response drill</span></div></div><div class="project-body"><p class="eyebrow">Fleet &amp; logistics</p><h3>FleetRelay</h3><p>Run a simulated breakdown on mapped Al Ain streets. FleetRelay checks spare seats, driver availability and the next assignment before suggesting a replacement bus.</p><a class="pill" href="https://fleetrelay-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Simulate Dispatch →</a></div></article>
-   <article class="project" id="verifydesk"><div class="project-visual verify" aria-hidden="true"><div class="sheet"><i></i><i></i><i></i><b>✓</b></div></div><div class="project-body"><p class="eyebrow">Finance controls</p><h3>VerifyDesk</h3><p>Try a supplier bank-detail review with fictional records, a callback, and a separate approver.</p><a class="pill" href="https://verifydesk-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Open VerifyDesk</a></div></article>
-  </div>
-  <section class="pulse-teaser pulse-static" id="pulse" aria-label="ATW. PULSE preview" data-beat="3">
-   <video class="pulse-video" src="pulse-teaser.mp4" autoplay muted loop playsinline preload="none" aria-hidden="true"></video>
-   <canvas class="pulse-signal" aria-hidden="true"></canvas>
-   <div class="pulse-vignette" aria-hidden="true"></div>
-   <p class="pulse-classification">CONCEPT LAB · 5TH PROJECT</p>
-   <div class="pulse-acts">
-    <p class="pulse-act pulse-problem" data-pulse-act="1">Most businesses run on rear-view mirrors.</p>
-    <p class="pulse-act pulse-shift" data-pulse-act="2">What if your capital, inventory, and cash runway had a living heartbeat?</p>
-    <div class="pulse-act pulse-reveal" data-pulse-act="3">
-     <h2 class="pulse-title" aria-label="ATW.PULSE"><span class="pulse-reveal-word" aria-hidden="true"><span class="pulse-word"><span class="pulse-prefix">ATW.</span><span class="pulse-letter pulse-warm">P</span><span class="pulse-letter pulse-warm">U</span><span class="pulse-letter">L</span><span class="pulse-letter">S</span><span class="pulse-letter">E</span></span></span></h2>
-     <a class="pulse-access" href="?work=pulse">PULSE Early Access <span aria-hidden="true">↗</span></a>
-     <a class="pulse-feedback" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com&amp;su=PULSE+%C2%B7+ERP+suggestion&amp;body=Hi+Anjalo%2C%0A%0AThe+ERP+or+workflow+I+use+today%3A%0A%0AThe+task+I+struggle+with%3A%0A%0AWhat+I+would+change%3A%0A%0AWhat+a+better+outcome+would+look+like%3A%0A%0AThanks%2C" target="_blank" rel="noopener noreferrer">Struggling with your ERP? Tell me what you’d change.</a>
+ <div class="web-experience">
+  <div class="web-stage" aria-hidden="true"></div>
+  <div class="web-hubs" role="group" aria-label="Inspect system connections"></div>
+  <header class="web-chapter web-opening" style="--travel:15">
+   <div class="web-copy">
+    <h1 aria-label="Apps &amp; Systems"><span class="web-word" aria-hidden="true"><span class="web-letter">A</span><span class="web-letter">p</span><span class="web-letter">p</span><span class="web-letter">s</span></span> <span class="web-word" aria-hidden="true"><span class="web-letter">&amp;</span></span> <span class="web-word" aria-hidden="true"><span class="web-letter">S</span><span class="web-letter">y</span><span class="web-letter">s</span><span class="web-letter">t</span><span class="web-letter">e</span><span class="web-letter">m</span><span class="web-letter">s</span></span></h1>
+    <p>Interactive applications for operations, analytics and finance.</p>
+    <div class="web-opening-actions">
+     <a class="web-action" href="#clearview">Explore the systems <span aria-hidden="true">↓</span></a>
+     <button type="button" class="web-motion" aria-pressed="false" hidden>Pause scene motion</button>
     </div>
    </div>
-   <div class="pulse-footer">
-    <p class="pulse-subtitle">Autonomous Enterprise &amp; Financial OS · Invite-Only Access Opening Soon.</p>
-    <div class="pulse-controls" hidden>
-     <div class="pulse-page-progress" role="group" aria-label="PULSE slides">
-      <button type="button" data-pulse-page="1" aria-label="The problem"></button>
-      <button type="button" data-pulse-page="2" aria-label="The question"></button>
-      <button type="button" data-pulse-page="3" aria-label="PULSE reveal" aria-current="true"></button>
-     </div>
-     <button type="button" class="pulse-replay">Replay</button>
-    </div>
+  </header>
+  <article class="web-chapter" id="clearview" data-web-node="1" style="--travel:17">
+   <div class="web-copy">
+    <p class="web-kicker">System 01</p>
+    <h2>ClearView Business Intelligence</h2>
+    <p>Cash Forecast · Late Invoices · Staffing Diagnostics</p>
+    <a class="web-action" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch Live Environment →</a>
    </div>
-  </section>
+  </article>
+  <article class="web-chapter" id="careem-analyst" data-web-node="2" style="--travel:18">
+   <div class="web-copy">
+    <p class="web-kicker">System 02</p>
+    <h2>Careem Auto-Analyst</h2>
+    <p>Churn · CAC / LTV · Cohort Modeling</p>
+    <a class="web-action" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Open Careem Auto-Analyst</a>
+   </div>
+  </article>
+  <article class="web-chapter" id="fleetrelay" data-web-node="3" style="--travel:18">
+   <div class="web-copy">
+    <p class="web-kicker">System 03</p>
+    <h2>FleetRelay</h2>
+    <p>Mapped Al Ain Streets · Spare Seats · Replacement Dispatch</p>
+    <a class="web-action" href="https://fleetrelay-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Simulate Dispatch →</a>
+   </div>
+  </article>
+  <article class="web-chapter" id="verifydesk" data-web-node="4" style="--travel:16">
+   <div class="web-copy">
+    <p class="web-kicker">System 04</p>
+    <h2>VerifyDesk</h2>
+    <p>Supplier Bank-Detail Review · Callback Verification · Dual-Approver Controls</p>
+    <a class="web-action" href="https://verifydesk-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Open VerifyDesk</a>
+   </div>
+  </article>
+  <section class="web-chapter web-pulse" id="pulse" data-web-node="5" style="--travel:16">
+   <div class="web-copy">
+    <p class="web-kicker"><span class="web-heartbeat" aria-hidden="true"></span>CONCEPT LAB · 5TH PROJECT</p>
+    <h2>PULSE</h2>
+    <p>Follow invoicing, inventory and cash in one workspace.</p>
+    <a class="web-action" href="?work=pulse">PULSE Early Access ↗</a>
+    <a class="web-action" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com&amp;su=PULSE+%C2%B7+ERP+suggestion&amp;body=Hi+Anjalo%2C%0A%0AThe+ERP+or+workflow+I+use+today%3A%0A%0AThe+task+I+struggle+with%3A%0A%0AWhat+I+would+change%3A%0A%0AWhat+a+better+outcome+would+look+like%3A%0A%0AThanks%2C" target="_blank" rel="noopener noreferrer">Struggling with your ERP? Tell me what you’d change.</a>
   <section class="pulse-research" aria-labelledby="pulse-research-heading">
    <p class="pulse-classification">THE RESEARCH BEHIND PULSE</p>
    <h3 id="pulse-research-heading">Why we built PULSE</h3>
@@ -196,11 +214,14 @@
     <article><h4>How are we building it?</h4><p>We start with controls you can explain: prevent duplicate submissions, distinguish book cash from bank evidence, and show the invoices or bills behind each week’s forecast. The goal is to give every exception a next action and a record of how it was resolved.</p><a href="https://docs.frappe.io/erpnext/immutable-ledger-in-erpnext" target="_blank" rel="noopener noreferrer">Research on traceable accounting ↗</a></article>
    </div>
   </section>
-  <aside class="build-bay" aria-labelledby="build-heading">
-   <div class="build-visual" aria-hidden="true"><div class="build-rig"><i></i><i></i><i></i></div></div>
-   <div class="build-copy"><p class="eyebrow">In development</p><h3 id="build-heading">More projects are coming</h3><p>Found a demo you like? Tell me what you’d change, or bring a workflow you want to improve.</p><a class="pill" href="#contact" data-contact="project">Discuss your project</a></div>
-  </aside>
- </section>
+
+   </div>
+   <aside class="web-close" aria-labelledby="build-heading">
+    <h3 id="build-heading">More projects are coming</h3>
+    <p>Bring a workflow you want to improve.</p>
+    <a class="web-action" href="#contact" data-contact="project">Discuss your project</a>
+   </aside>
+  </section>
  </div>
 
 <!-- /portfolio -->
