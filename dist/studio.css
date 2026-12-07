@@ -1690,3 +1690,66 @@ body[data-portfolio-page="brand"] .brand-heading { background:#07080a; }
     to { opacity:1; translate:0 0; }
   }
 }
+
+/* Home mountain-to-cavern descent. The two acts retain their document order. */
+.home-descent { background:#040609; }
+.home-descent .descent-viewport { position:relative; isolation:isolate; }
+.home-descent .descent-landscape { display:none; }
+.home-descent.is-flying { height:315svh; }
+.home-descent.is-flying .descent-viewport {
+  position:sticky; top:0; height:100svh; overflow:clip;
+  display:grid; grid-template:minmax(0,1fr)/minmax(0,1fr);
+}
+.home-descent.is-flying .descent-landscape { display:block; }
+.home-descent :is(.descent-landscape,.descent-cavern,.descent-vignette,.descent-plane) {
+  position:absolute; inset:0; pointer-events:none;
+}
+.home-descent .descent-landscape { overflow:hidden; }
+.home-descent .descent-plane { transform-origin:50% 54%; }
+.home-descent .descent-plane svg { display:block; width:100%; height:100%; }
+.home-descent .descent-sky {
+  background:
+    radial-gradient(ellipse at 28% 18%,#07080a 6%,transparent 48%),
+    radial-gradient(ellipse at 79% 15%,#07080a 4%,transparent 54%),
+    radial-gradient(ellipse at 53% 37%,#d79662,#a45b3b 14%,#4e3339 34%,#12121c 60%,#07080a 83%);
+}
+.home-descent .descent-sky::after {
+  content:""; position:absolute; inset:0;
+  background:
+    radial-gradient(ellipse at 17% 34%,#11121b 0 10%,transparent 43%),
+    radial-gradient(ellipse at 72% 25%,#0b0e17 0 8%,transparent 32%),
+    radial-gradient(ellipse at 47% 19%,#1d1b25 0 8%,transparent 36%),
+    linear-gradient(173deg,transparent 36%,#281d26aa 44%,transparent 49%);
+  opacity:.74;
+}
+.home-descent .descent-cliff { transform-origin:50% 76%; }
+.home-descent .descent-cavern { opacity:0; background:#091118; }
+.home-descent .descent-mist {
+  background:radial-gradient(ellipse 16% 69% at 52% 44%,#667a89b0,transparent),
+    radial-gradient(ellipse at 54% 58%,#385364,#192836 47%,#091118 79%);
+}
+.home-descent .descent-vignette {
+  background:linear-gradient(180deg,#040609c9,transparent 17% 74%,#040609),
+    radial-gradient(ellipse at 52% 46%,transparent 22%,#040609a8 89%);
+}
+.portfolio .home-descent .studio-showcase {
+  background:none; min-width:0;
+  text-shadow:0 2px 24px rgba(4,6,9,.96),0 1px 4px #040609;
+}
+.portfolio .home-descent.is-flying .studio-showcase:not([hidden]) {
+  grid-area:1/1; display:grid; align-content:center; padding-block:1.4rem;
+}
+.home-descent .showcase-copy h2 { color:#efe6d5; }
+.home-descent .showcase-projects a > b { font-family:system-ui,sans-serif; }
+.home-descent .cinema-systems-home .showcase-layout { width:min(100%,48rem); }
+.home-descent .cinema-systems-home h2 { text-align:center; }
+.portfolio[data-portfolio-page="home"] .home-descent ~ .skills-showcase { background:#040609; }
+@media(max-width:768px) {
+  .home-descent .showcase-layout { grid-template-columns:minmax(0,1fr); gap:.5rem; }
+  .home-descent .showcase-art { grid-row:2; min-height:min(25svh,210px); }
+  .home-descent .showcase-copy h2 { font-size:clamp(2.25rem,9vw,4rem); margin-bottom:.7rem; }
+  .home-descent .showcase-projects a { grid-template-columns:minmax(0,1fr) auto; padding:.55rem .15rem; gap:.2rem .6rem; }
+  .home-descent .showcase-projects a span { grid-row:2; }
+  .home-descent .showcase-projects a b { grid-row:1; grid-column:2; }
+  .home-descent .showcase-projects strong { font-size:1.35rem; }
+}

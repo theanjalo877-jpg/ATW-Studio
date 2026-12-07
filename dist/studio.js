@@ -714,7 +714,7 @@ if (document.querySelector('.closing-film')) {
   }
 }
 
-const revealGroups = document.querySelectorAll('.hero-copy, .showcase-copy');
+const revealGroups = document.querySelectorAll('.hero-copy, .showcase-copy:not(.home-descent .showcase-copy)');
 if (revealGroups.length && 'IntersectionObserver' in window) {
   const revealObserver = new IntersectionObserver(entries => {
     for (const entry of entries) {
@@ -863,5 +863,103 @@ if ('ResizeObserver' in window) {
       }
     });
     mapTitles.forEach(title => measureMapTitles.observe(title));
+  }
+}
+
+{
+  const descent = document.querySelector('.home-descent');
+  if (descent) {
+    const viewport = descent.querySelector('.descent-viewport');
+    const landscape = descent.querySelector('.descent-landscape');
+    const [work, apps] = viewport.querySelectorAll('.studio-showcase');
+    const [sky, mountain, left, right, cliff, mist, ceiling, floor] =
+      landscape.querySelectorAll('.descent-plane');
+    const cavern = landscape.querySelector('.descent-cavern');
+    const compact = matchMedia('(max-width:768px)');
+    const short = matchMedia('(max-height:540px)');
+    const clamp = n => Math.max(0, Math.min(1, n));
+    const ease = n => { const t = clamp(n); return t * t * (3 - 2 * t); };
+    const tween = (a, b, t) => a + (b - a) * t;
+    const transform = (element, x, y, scale) => {
+      element.style.transform = `translate3d(${x}%,${y}%,0) scale(${scale})`;
+    };
+
+    let frame = 0;
+    let progress;
+    let painted;
+    let lastPoseTime;
+    let size = 0;
+
+    function paint(now) {
+      frame = 0;
+      if (!descent.classList.contains('is-flying')) return;
+      const target = clamp(-descent.getBoundingClientRect().top / size);
+      progress ??= target;
+      const frames = lastPoseTime === undefined ? 1 : (now - lastPoseTime) / (1000 / 60);
+      lastPoseTime = now;
+      const weight = 1 - (1 - .08) ** Math.min(6, frames);
+      progress = Math.abs(target - progress) < .0005 ? target : progress + (target - progress) * weight;
+      if (painted === progress) {
+        lastPoseTime = undefined;
+        return;
+      }
+      painted = progress;
+      const mountainProgress = clamp(progress / .5);
+      const caveProgress = clamp((progress - .5) / .5);
+      const wipe = ease((progress - .40) / .19);
+      const spread = compact.matches ? 5 : 10;
+
+      transform(sky, 0, 0, tween(1, 1.18, mountainProgress));
+      transform(mountain, 0, 0, tween(1, 1.34, mountainProgress));
+      transform(left, -spread * mountainProgress, 2 * mountainProgress, tween(1, 1.65, mountainProgress));
+      transform(right, spread * mountainProgress, 2 * mountainProgress, tween(1, 1.65, mountainProgress));
+      transform(cliff, 0, tween(32, -35, mountainProgress), tween(.85, 2.85, mountainProgress));
+      cliff.style.opacity = 1 - ease((progress - .47) / .13);
+      cavern.style.opacity = wipe;
+      transform(mist, 0, 0, tween(1, 1.16, caveProgress));
+      transform(ceiling, 0, tween(4, -9, caveProgress), tween(.85, 1.45, caveProgress));
+      transform(floor, 0, tween(-8, 4, caveProgress), tween(1, 1.45, caveProgress));
+
+      const workOpacity = 1 - ease((progress - .40) / .13);
+      const appsReveal = ease((progress - .48) / .16);
+      work.hidden = workOpacity === 0;
+      apps.hidden = appsReveal === 0;
+      work.inert = progress >= .49;
+      apps.inert = progress < .54;
+      work.style.opacity = workOpacity;
+      apps.style.opacity = appsReveal;
+      transform(apps, 0, 0, tween(.92, 1, appsReveal));
+      apps.style.filter = appsReveal < 1 ? `blur(${8 * (1 - appsReveal)}px)` : '';
+      if (target !== progress) wake();
+      else lastPoseTime = undefined;
+    }
+
+    function wake() {
+      if (!frame && descent.classList.contains('is-flying')) frame = requestAnimationFrame(paint);
+    }
+
+    function configure() {
+      const enabled = canAnimate() && !short.matches;
+      descent.classList.toggle('is-flying', enabled);
+      size = Math.max(1, descent.offsetHeight - viewport.offsetHeight);
+      painted = lastPoseTime = undefined;
+      if (enabled) {
+        wake();
+      } else {
+        progress = undefined;
+        for (const act of [work, apps]) {
+          act.hidden = act.inert = false;
+          act.style.removeProperty('opacity');
+        }
+        apps.style.removeProperty('transform');
+        apps.style.removeProperty('filter');
+      }
+    }
+
+    addEventListener('scroll', wake, {passive:true});
+    addEventListener('resize', configure, {passive:true});
+    reduced.addEventListener('change', configure);
+    document.addEventListener('studio-motion', configure);
+    configure();
   }
 }
