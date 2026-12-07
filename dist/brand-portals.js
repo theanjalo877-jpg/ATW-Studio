@@ -45,6 +45,13 @@
     }).catch(()=>{ /* Editorial stations and links still work without WebGL. */ });
   }
   const loaded = new WeakSet();
+  for (const {video} of stations) {
+    if (!video) continue;
+    video.addEventListener('play', () => {
+      if (video !== active?.video || !onScreen || document.hidden) video.pause();
+    });
+    video.pause();
+  }
   const motionEnabled = () => !reduced.matches && !document.body.classList.contains('motion-paused');
 
   function syncMedia() {
@@ -102,14 +109,16 @@
     if (!animated || Math.abs(targetProgress - currentProgress) < 0.0004) {
       currentProgress = targetProgress;
     } else {
-      currentProgress += (targetProgress - currentProgress) * 0.07;
+      currentProgress += (targetProgress - currentProgress) * 0.035;
     }
 
     let index=stops.findIndex((boundary,i)=>i>0&&currentProgress<boundary)-1;
     if(index<0)index=stations.length-1;
     const station=hovered>=0?heroStations[hovered]:stations[index];
-    const near=hovered>=0||Math.abs(currentProgress-station.center)<=.14;
-    select(onScreen&&!document.hidden&&near?station:undefined);
+    const left = index === 0 ? 1 : clamp((currentProgress - stops[index] - .012) / .019);
+    const right = index === stations.length - 1 ? 1 : clamp((stops[index + 1] - currentProgress - .012) / .019);
+    const fade = hovered >= 0 || !animated ? 1 : Math.min(left, right);
+    select(onScreen && !document.hidden && fade > 0 ? station : undefined);
     if (active) {
       if (focusStation === station) {
         const heading = station.element.querySelector('h2');
@@ -119,6 +128,7 @@
       const phase=clamp((currentProgress-stops[index])/(stops[index+1]-stops[index]));
       const eased = animated ? phase * phase * (3 - 2 * phase) : 0;
       const style = station.element.style;
+      style.setProperty('--station-opacity', fade * fade * (3 - 2 * fade));
       if (station.scene) {
         if(station.eased!==eased){
           station.eased=eased;

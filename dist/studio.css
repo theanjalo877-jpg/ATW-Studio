@@ -1484,7 +1484,7 @@ body[data-portfolio-page="brand"] .brand-heading { background:#07080a; }
   position:relative; --zoom:1; --ambient-scale:1;
   --portal-inset:0px; --frame-alpha:1; --photo-depth:0px;
 }
-.portal-gallery.is-choreographed { height:520svh; }
+.portal-gallery.is-choreographed { height:680svh; }
 .portal-gallery.is-choreographed .portal-stage {
   position:sticky; top:0; height:var(--scene-height);
   display:grid; grid-template:minmax(0,1fr)/minmax(0,1fr);
@@ -1494,7 +1494,7 @@ body[data-portfolio-page="brand"] .brand-heading { background:#07080a; }
   opacity:0; visibility:hidden; pointer-events:none;
 }
 .portal-gallery.is-choreographed .portal-stage > [data-portal-active] {
-  opacity:1; visibility:visible; pointer-events:auto;
+  opacity:var(--station-opacity,1); visibility:visible; pointer-events:auto;
 }
 .portal-scene {
   position:relative; isolation:isolate; overflow:clip; min-height:var(--scene-height);
@@ -1680,17 +1680,6 @@ body[data-portfolio-page="brand"] .brand-heading { background:#07080a; }
   .portal-fab .portal-aperture { width:min(100%,22svh); }
 }
 
-@media(prefers-reduced-motion:no-preference) {
-  body:not(.motion-paused) .portal-stage > [data-portal-active]
-    :is(.portal-title,.portal-story,.portal-frame,.portal-finale h2) {
-    animation:portal-arrival 230ms cubic-bezier(.2,.7,.25,1) both;
-  }
-  @keyframes portal-arrival {
-    from { opacity:.8; translate:0 4px; }
-    to { opacity:1; translate:0 0; }
-  }
-}
-
 /* The Home backdrop sits under normal document flow. */
 body.portfolio[data-portfolio-page="home"] { background:#040609; isolation:isolate; }
 .portfolio[data-portfolio-page="home"] .hero {
@@ -1856,10 +1845,22 @@ body[data-portfolio-page="brand"] .automotive-showcase { background:#070605; }
 .portal-gallery .portal-title h2 { font-size:clamp(2rem,4vw,4.5rem); }
 .portal-gallery .portal-fab .portal-title h2 { align-items:flex-start; }
 .portal-gallery .portal-aperture { width:min(100%,30rem); height:min(32svh,19rem); min-height:0; justify-self:start; }
-.portal-gallery .portal-fab .portal-aperture { width:auto; aspect-ratio:9/16; height:min(38svh,24rem); }
+.portal-gallery .portal-fab .portal-scene { width:min(560px,90vw); box-sizing:content-box; }
+.portal-gallery .portal-fab .portal-aperture {
+  width:min(560px,90vw); aspect-ratio:auto; height:54svh; min-height:54svh;
+}
+.portal-gallery .portal-fab .portal-reel { object-fit:cover; object-position:center 42%; }
 .portal-gallery .portal-frame { background:transparent; border-radius:0; box-shadow:none; }
-.portal-gallery .portal-frame::after { box-shadow:none; }
-.portal-gallery .portal-fab .portal-frame::after { box-shadow:inset 0 0 0 1px #d8a65761; }
+.portal-gallery .portal-frame::after { content:none; }
+.portal-gallery .portal-media {
+  mask-image:radial-gradient(ellipse 73% 73% at center,#000 51%,transparent 100%);
+}
+.portal-gallery .portal-lysse .lysse-portrait { object-fit:contain; }
+.portal-gallery .portal-fab .portal-media {
+  mask-image:linear-gradient(to bottom,transparent,#000 12% 87%,transparent),
+             linear-gradient(to right,transparent,#000 9% 91%,transparent);
+  mask-composite:intersect;
+}
 .portal-gallery .portal-media { background:transparent; }
 .portal-gallery .portal-lookbook img { max-height:5.5svh; }
 .portal-gallery .orbit-finale .portal-link { color:#eac184; }
@@ -1873,13 +1874,31 @@ body[data-portfolio-page="brand"] .automotive-showcase { background:#070605; }
   .portal-gallery .portal-title h2 { font-size:clamp(1.85rem,8vw,3.6rem); }
   .portal-gallery .portal-title h2 .calderis-script { font-size:min(2.75rem,12vw); }
   .portal-gallery .portal-aperture { justify-self:center; width:min(100%,26rem); height:min(22svh,10rem); }
-  .portal-gallery .portal-fab .portal-aperture { height:min(23svh,12rem); }
+  .portal-gallery .portal-fab .portal-scene { width:100%; box-sizing:border-box; align-content:center; }
+  .portal-gallery .portal-fab .portal-title h2 { font-size:clamp(1.35rem,6vw,2.2rem); }
+  .portal-gallery .portal-fab .portal-title h2 .calderis-script { font-size:clamp(1.5rem,7vw,2.5rem); }
+  .portal-gallery .portal-fab .portal-aperture { width:min(560px,90vw); }
   .portal-gallery .portal-story > p:not(.portal-category) { margin:.15rem auto; font-size:.88rem; }
   .portal-gallery .portal-lookbook { margin:.25rem auto 0; }
-  .portal-gallery .portal-reel-links { display:none; }
+  .portal-gallery .portal-reel-links { display:flex; justify-content:center; gap:.16rem .65rem; }
+  .portal-gallery .portal-reel-links a { font-size:.72rem; }
 }
 @media(max-height:560px) {
   .portal-gallery .portal-scene { padding-bottom:.75rem; gap:.15rem; }
   .portal-gallery .portal-aperture { height:19svh; }
   .portal-gallery .orbit-intro,.portal-gallery .orbit-finale { padding-bottom:5svh; }
+}
+
+.portal-gallery .portal-fab .portal-scene { padding-block:.75rem 4rem; }
+.portal-gallery .portal-fab .portal-title h2 { font-size:clamp(1.35rem,3.5svh,2.6rem); }
+.portal-gallery .portal-fab .portal-title h2 .calderis-script {
+  font-size:clamp(1.5rem,4.4svh,3rem); line-height:1;
+}
+.portal-gallery .portal-fab .portal-story > p { margin-block:.12rem; }
+.portal-gallery .portal-fab .portal-link { min-height:32px; }
+@media(max-height:730px) {
+  .portal-gallery .portal-fab .portal-scene {
+    box-sizing:border-box; width:min(100%,calc(560px + 6vw));
+    max-height:var(--scene-height); overflow-y:auto; align-content:start;
+  }
 }

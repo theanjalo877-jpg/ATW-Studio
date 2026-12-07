@@ -11,81 +11,108 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   const gold=0xd8a657,copper=0xc87d4b;
   const group=new T.Group();
   scene.add(group);
-  const stone=new T.MeshStandardMaterial({color:0x211b18,roughness:.92});
-  const bronze=new T.MeshStandardMaterial({color:0x554039,metalness:.56,roughness:.54});
-  const fabric=new T.MeshStandardMaterial({color:0x42322a,metalness:.24,roughness:.72});
-  const folds=new T.MeshStandardMaterial({color:0x695040,metalness:.32,roughness:.7});
   const vector=(x,y,z)=>new T.Vector3(x,y,z);
-  const ellipse=new T.SphereGeometry(1,32,20);
   function mesh(geometry,material,parent,x=0,y=0,z=0,sx=1,sy=1,sz=1){
     const m=new T.Mesh(geometry,material);
     m.position.set(x,y,z); m.scale.set(sx,sy,sz);
     parent.add(m);
     return m;
   }
-  function rock(){
-    const geometry=new T.IcosahedronGeometry(1,2);
-    const p=geometry.attributes.position;
+  function grain(){
+    const canvas=document.createElement('canvas'); canvas.width=canvas.height=512;
+    const ctx=canvas.getContext('2d'), data=ctx.createImageData(512,512);
+    let seed=1109;
+    const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    for(let y=0;y<512;y++){
+      for(let x=0;x<512;x++){
+        const tone=80+noise()*91+10*Math.sin(x*.2+y*.16)*Math.sin(y*.26);
+        data.data.set([tone,tone,tone,255],(y*512+x)*4);
+      }
+    }
+    ctx.putImageData(data,0,0);
+    const texture=new T.CanvasTexture(canvas);
+    texture.wrapS=texture.wrapT=T.RepeatWrapping;
+    texture.repeat.set(3,3);
+    texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    return texture;
+  }
+  const stone=new T.MeshStandardMaterial({color:0x222126,roughness:.87,metalness:.12,bumpMap:grain(),bumpScale:.09});
+  const planes=[
+    [.78,.63,.10,.76],[-.72,.44,.54,.83],[.21,.35,.91,.79],[-.22,-.82,.53,.82],
+    [.81,-.29,-.50,.81],[-.83,-.40,-.39,.85],[.07,.73,-.68,.83],[.19,-.91,-.36,.80]
+  ];
+  function radius(x,y,z,phase=0){
+    let r=1.08+.105*Math.sin(x*5.7+z*4.4+phase)*Math.cos(y*7.1-z*3.7);
+    for(const [a,b,c,d] of planes){
+      const facing=x*a+y*b+z*c;
+      if(facing>.45)r=Math.min(r,(d+.04*Math.sin(phase+a*3))/facing);
+    }
+    return r+.025*Math.sin(x*31+y*13)*Math.cos(z*26-y*18)+.015*Math.sin(x*52+z*41+phase);
+  }
+  function rock(detail,phase=0){
+    const geometry=new T.IcosahedronGeometry(1,detail*4+3), p=geometry.attributes.position;
     for(let i=0;i<p.count;i++){
-      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);
-      const shape=1+.20*Math.sin(x*7.2+y*4.8)*Math.cos(z*6.7-y*3.2)
-        +.13*Math.sin(z*11+x*13+y*9);
-      p.setXYZ(i,x*shape,y*shape,z*shape);
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i), r=radius(x,y,z,phase);
+      p.setXYZ(i,x*r,y*r,z*r);
     }
     geometry.computeVertexNormals();
     return geometry;
   }
-  const basalt=rock();
-  const slab=mesh(basalt,stone,group,0,-1.05,0,1.95,.47,1.43);
-  slab.rotation.set(-.09,.3,.085);
-  const bodyProfile=[[.05,0],[.38,.02],[.42,.13],[.31,.32],[.27,.48],[.33,.65],[.36,.8],[.29,.92],[.14,1.01],[.025,1.02]];
-  const torso=mesh(new T.LatheGeometry(bodyProfile.map(([r,y])=>new T.Vector2(r,y)),36),
-    fabric,group,0,-.64,0,1,1,.72);
-  torso.rotation.x=-.065;
-  const pelvis=mesh(ellipse,fabric,group,0,-.64,.02,.48,.22,.33);
-  pelvis.rotation.x=.12;
-  mesh(ellipse,bronze,group,0,.39,0,.111,.21,.108);
-  const head=mesh(ellipse,bronze,group,0,.68,.036,.188,.237,.182);
-  head.rotation.x=.14;
-  mesh(ellipse,fabric,group,0,.72,-.095,.164,.176,.122);
-  mesh(ellipse,bronze,group,0,.644,.194,.035,.056,.043);
-  for(const side of [-1,1])mesh(ellipse,bronze,group,side*.168,.663,.02,.035,.075,.034);
-  function drape(points,radii,material){
-    const path=new T.CatmullRomCurve3(points.map(p=>vector(...p)));
-    const geometry=new T.TubeGeometry(path,24,1,12,false);
-    const p=geometry.attributes.position;
-    const center=vector(0,0,0);
-    for(let i=0;i<=24;i++){
-      const t=i/24;
-      path.getPointAt(t,center);
-      const along=t*(radii.length-1);
-      const a=Math.min(radii.length-2,Math.floor(along));
-      const radius=T.MathUtils.lerp(radii[a],radii[a+1],along-a);
-      for(let k=0;k<=12;k++){
-        const n=i*13+k;
-        p.setXYZ(n,center.x+(p.getX(n)-center.x)*radius,
-          center.y+(p.getY(n)-center.y)*radius,center.z+(p.getZ(n)-center.z)*radius);
+  const basalt=rock(4);
+  const sculpture=new T.MeshStandardMaterial({
+    color:0x120f0d,roughness:.42,metalness:.65
+  });
+  const slab=mesh(rock(5,1.1),stone,group,0,-1.12,0,1.63,.43,1.15);
+  slab.rotation.set(-.12,.32,.08);
+  function lathe(profile,x,y,z,sx,sy,sz,shape){
+    const curve=new T.SplineCurve(profile.map(([r,h])=>new T.Vector2(r,h)));
+    const geometry=new T.LatheGeometry(curve.getPoints(72),64);
+    const positions=geometry.attributes.position;
+    if(shape){
+      for(let i=0;i<positions.count;i++){
+        const px=positions.getX(i),py=positions.getY(i),pz=positions.getZ(i);
+        positions.setZ(i,shape(px,py,pz));
       }
     }
     geometry.computeVertexNormals();
-    return mesh(geometry,material,group);
+    return mesh(geometry,sculpture,group,x,y,z,sx,sy,sz);
+  }
+  // One continuous profile closes around the torso, shoulders and neck.
+  lathe([[0,0],[.31,.02],[.43,.12],[.36,.33],[.30,.53],[.35,.72],
+    [.43,.89],[.38,.98],[.24,1.04],[.10,1.10],[.095,1.23],[0,1.25]],
+    0,-.83,0,1,1,.71,(x,y,z)=>z+.018*Math.cos(x*34+y*6)*Math.sin(y*2.7));
+  lathe([[0,0],[.089,.025],[.134,.087],[.157,.175],[.171,.258],
+    [.166,.346],[.134,.414],[.071,.458],[0,.471]],0,.31,.025,1,1,1.11,
+    (x,y,z)=>z+(z>0?.04*Math.exp(-((x/.032)**2)-(((y-.22)/.048)**2)):0));
+  function limb(points,radii,flatten,folds){
+    const path=new T.CatmullRomCurve3(points.map(point=>vector(...point)));
+    const steps=56,radial=64;
+    const geometry=new T.TubeGeometry(path,steps,1,radial,false);
+    const positions=geometry.attributes.position;
+    const center=new T.Vector3();
+    const profile=new T.SplineCurve(radii.map((r,i)=>new T.Vector2(i/(radii.length-1),r)));
+    for(let i=0;i<=steps;i++){
+      const t=i/steps;
+      path.getPointAt(t,center);
+      const radius=Math.max(0,profile.getPoint(t).y);
+      for(let j=0;j<=radial;j++){
+        const k=i*(radial+1)+j;
+        const ridge=1+folds*Math.cos(2*Math.PI*j/radial*6+t*5);
+        positions.setXYZ(k,center.x+(positions.getX(k)-center.x)*radius*ridge,
+          center.y+(positions.getY(k)-center.y)*radius*flatten*ridge,
+          center.z+(positions.getZ(k)-center.z)*radius*ridge);
+      }
+    }
+    geometry.computeVertexNormals();
+    mesh(geometry,sculpture,group);
   }
   for(const side of [-1,1]){
-    // The two shins cross in front of the pelvis at slightly different depths.
-    drape([[side*.21,-.55,-.09],[side*.65,-.66,.05],[side*.77,-.73,.31],
-      [side*.38,-.73,.50],[-side*.36,-.77,.57+side*.07]],[.19,.22,.185,.125,.084],fabric);
-    const sole=mesh(ellipse,bronze,group,-side*.40,-.763,.61+side*.07,.15,.058,.083);
-    sole.rotation.y=side*.38;
-    drape([[side*.26,.19,.006],[side*.44,.05,.04],[side*.54,-.31,.17],
-      [side*.54,-.52,.32],[side*.67,-.59,.46]],[.134,.112,.088,.071,.046],fabric);
-    const hand=mesh(ellipse,bronze,group,side*.67,-.60,.48,.12,.05,.078);
-    hand.rotation.z=-side*.18;
-    for(let i=0;i<4;i++)mesh(ellipse,bronze,group,side*(.72+i*.024),-.595+i*.003,.53-i*.010,.034,.017,.018);
-    for(let i=0;i<4;i++){
-      drape([[side*(.05+i*.037),.25,.157],[side*(.09+i*.055),-.04,.204],
-        [side*(.12+i*.067),-.33,.215],[side*(.16+i*.073),-.57,.247]],
-        [.012,.014,.013,.008],folds);
-    }
+    limb([[side*.11,-.61,-.13],[side*.55,-.64,.00],[side*.70,-.71,.29],
+      [side*.46,-.76,.50],[side*.07,-.77,.58],[-side*.32,-.77,.59+side*.09]],
+      [0,.25,.228,.172,.116,0],.82,.065);
+    limb([[side*.29,.05,-.015],[side*.43,-.07,.015],[side*.52,-.32,.12],
+      [side*.52,-.46,.26],[side*.63,-.56,.42],[side*.73,-.58,.45]],
+      [0,.137,.107,.084,.054,0],.86,.045);
   }
 
   const halo=new T.Group();
@@ -98,15 +125,15 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   mesh(new T.TorusGeometry(3.52,.065,8,144),additive(.13),halo);
   mesh(new T.TorusGeometry(3.52,.117,8,128),additive(.05),halo);
 
-  scene.add(new T.HemisphereLight(0xefc49c,0x281416,1.24));
+  scene.add(new T.HemisphereLight(0xeee2cd,0x212026,.67));
   function light(color,power,x,y,z) {
     const l=new T.DirectionalLight(color,power);
     l.position.set(x,y,z);
     scene.add(l);
   }
-  light(0xffd197,3.1,1,3,-4);
-  light(0xefbd8f,2.3,-4,2,3);
-  light(0xa6a3bb,.8,3,1,3);
+  light(0xffc677,4.8,1,3,-4);
+  light(0xaab7cb,.65,-4,2,3);
+  light(0xf9c886,1.4,3,1,3);
   const rim=new T.PointLight(gold,27,9);
   rim.position.set(2.4,1.1,1.7);
   scene.add(rim);
@@ -122,8 +149,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     for(let j=0;j<16;j++){
       const phi=.5+j*.141, theta=.9+Math.sin(j*.88)*.14;
       const x=Math.sin(phi)*Math.cos(theta),y=Math.cos(phi),z=Math.sin(phi)*Math.sin(theta);
-      const strength=1+.20*Math.sin(x*7.2+y*4.8)*Math.cos(z*6.7-y*3.2)
-        +.13*Math.sin(z*11+x*13+y*9);
+      const strength=radius(x,y,z);
       outline.push(vector(x*(strength+.018)*.47,y*(strength+.018)*.58,z*(strength+.018)*.43));
     }
     mesh(new T.TubeGeometry(new T.CatmullRomCurve3(outline),30,.009,5,false),mineral,node);
@@ -178,7 +204,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     last=now;
     if(animated){
       time+=dt;
-      cursorVelocity.addScaledVector(target,dt*29).addScaledVector(cursor,-dt*29).multiplyScalar(Math.exp(-dt*10));
+      cursorVelocity.addScaledVector(target,dt*9).addScaledVector(cursor,-dt*9).multiplyScalar(Math.exp(-dt*7));
       cursor.addScaledVector(cursorVelocity,dt);
     }else cursor.set(0,0);
     const angle=progress*Math.PI*2+cursor.x*.18;
@@ -191,22 +217,22 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     if(portrait)camera.translateY(-2.7);
     else camera.translateX(-1.35+3*T.MathUtils.smoothstep(progress,.045,.20)+.35*T.MathUtils.smoothstep(progress,.9,1));
     camera.updateMatrixWorld();
-    group.position.y=Math.sin(time*.8)*.08;
-    halo.position.y=.04+group.position.y;
-    halo.rotation.set(Math.PI*.5-.419+cursor.y*.17,0,angle*.74+cursor.x*.13);
+    group.position.y=Math.sin(time*.12)*.025;
+    halo.position.y=.35+group.position.y;
+    halo.rotation.set(Math.PI*.5-.419+cursor.y*.055,0,angle*.74+cursor.x*.045);
     for(let i=0;i<heroes.length;i++){
       const hero=heroes[i];
       const selected=hovered===i||index===i+1;
-      const a=hero.angle+Math.sin(time*.20)*.21+Math.sin(time*.21+i)*.08+hero.drift*.45;
-      const spread=animated?cursor.x*.15*Math.cos(a-angle)+cursor.y*.08:0;
-      hero.speed+=(spread-hero.drift)*dt*20;
+      const a=hero.angle+time*.04+hero.drift*.2;
+      const spread=animated?cursor.x*.075*Math.cos(a-angle)+cursor.y*.035:0;
+      hero.speed+=(spread-hero.drift)*dt*7;
       hero.speed*=Math.exp(-dt*7);
       hero.drift+=hero.speed*dt;
       const r=3.75+hero.drift;
       hero.node.position.set(Math.sin(a)*r,-.04+Math.sin(a*2)*.64+hero.drift,Math.cos(a)*r);
       if(animated){
-        hero.node.rotation.y+=dt*(selected?.17:.46);
-        hero.node.rotation.x=.55*Math.sin(time*.34+i);
+        hero.node.rotation.y+=dt*(selected?.018:.04);
+        hero.node.rotation.x=.24+i*.06;
       }
       hero.mineral.opacity=selected?1:.55;
       hero.crystal.scale.setScalar(selected?1.45:1);
@@ -218,7 +244,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
       if(safe)hero.button.style.transform=`translate3d(${Math.round(px-22)}px,${Math.round(py-22)}px,0)`;
     }
     for(let i=0;i<fragments.count;i++){
-      const a=i*2.39996+time*(.10+(i%5)*.005);
+      const a=i*2.39996+time*.04;
       const r=2.6+(i%15)*.17;
       instance.position.set(Math.sin(a)*r,Math.sin(i*5.21)*2.05+Math.sin(a*2)*.12,Math.cos(a)*r);
       instance.scale.setScalar(.028+(i%11)*.011);
