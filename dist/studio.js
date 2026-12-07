@@ -344,54 +344,13 @@ if (!reduced.matches) {
   });
 }
 
-const studyMotionObserver = new IntersectionObserver(entries => {
-  for (const {target, isIntersecting} of entries) target.classList.toggle('study-in-view', isIntersecting);
-}, {threshold:.15});
-document.querySelectorAll('.study-banner, .study-card:has(.study-flight)').forEach(card => studyMotionObserver.observe(card));
-for (const book of document.querySelectorAll('.study-book')) {
-  let preview = false;
-  const spine = book.closest('.study-card');
-  spine.addEventListener('pointerenter', event => {
-    if (event.pointerType !== 'mouse' || book.open) return;
-    preview = true;
-    book.open = true;
-  });
-  spine.addEventListener('pointerleave', () => {
-    if (preview && !book.contains(document.activeElement)) book.open = false;
-    preview = false;
-  });
-  book.querySelector('summary').addEventListener('click', event => {
-    if (!preview || event.detail === 0) return;
-    event.preventDefault();
-    preview = false;
-  });
-}
-
-const studyPage = document.querySelector('#case-studies');
-if (studyPage) {
-  const aircraft = studyPage.querySelector('.study-aircraft-stage');
-  let frame = 0;
-  let active = false;
-  function updateAircraft() {
-    frame = 0;
-    const {top,height} = aircraft.getBoundingClientRect();
-    const progress = Math.max(0, Math.min(1, (innerHeight - top) / (innerHeight + height * .38)));
-    const eased = progress * progress * (3 - 2 * progress);
-    aircraft.style.setProperty('--aircraft-zoom',(1 + eased * .20).toFixed(3));
-  }
-  function scheduleAircraft() {
-    if (active && canAnimate() && !frame) frame = requestAnimationFrame(updateAircraft);
-  }
-  new IntersectionObserver(([entry]) => {
-    studyPage.classList.toggle('study-page-in-view',entry.isIntersecting);
-  }).observe(studyPage);
-  new IntersectionObserver(([entry]) => {
-    active = entry.isIntersecting;
-    scheduleAircraft();
-  },{rootMargin:'120px 0px'}).observe(aircraft);
-  addEventListener('scroll',scheduleAircraft,{passive:true});
-  addEventListener('resize',scheduleAircraft);
-  reduced.addEventListener('change',scheduleAircraft);
+// Study previews respond to entering the viewport without changing document flow.
+const studyPreviews = document.querySelectorAll('.tesseract-preview');
+if (studyPreviews.length) {
+  const previews = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) target.classList.toggle('study-in-view', isIntersecting);
+  }, {threshold:.18});
+  studyPreviews.forEach(preview => previews.observe(preview));
 }
 
 if (document.querySelector('.closing-film')) {

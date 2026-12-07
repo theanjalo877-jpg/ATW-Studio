@@ -1,0 +1,309 @@
+(async function mountTesseractLibrary() {
+  const library = document.querySelector('.tesseract-library');
+  if (!library) return;
+
+  const stage = library.querySelector('.tesseract-stage');
+  const runtime = document.getElementById('three-runtime');
+  try {
+    if (!window.THREE && runtime) {
+      const script = document.createElement('script');
+      script.textContent = runtime.textContent;
+      document.body.append(script);
+    } else if (!window.THREE) {
+      await loadPortfolioThree();
+    }
+  } catch {
+    return;
+  }
+  const T = window.THREE;
+  if (!T) return;
+  let renderer;
+  try {
+    renderer = new T.WebGLRenderer({alpha:true, antialias:true, powerPreference:'high-performance'});
+  } catch {
+    return;
+  }
+  renderer.setClearColor(0x040609,0);
+  stage.append(renderer.domElement);
+
+  const scene = new T.Scene();
+  scene.fog = new T.FogExp2(0x040609,.041);
+  const camera = new T.PerspectiveCamera(46,1,.15,64);
+  const bronze = new T.Color('#C87D4B');
+  const amber = new T.Color('#E09F6E');
+  const silver = new T.Color('#DCE2EC');
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const control = library.querySelector('.tesseract-motion');
+  const position = new T.Vector3();
+  const scale = new T.Vector3();
+  const rotation = new T.Quaternion();
+  const unitZ = new T.Vector3(0,0,1);
+  const transform = new T.Matrix4();
+  const cursor = new T.Vector2(0,0);
+  const target = new T.Vector2(0,0);
+  const hover = new T.Vector2(-3,-3);
+  const uniforms = {time:{value:0}, hover:{value:hover}, warm:{value:amber}, cool:{value:silver}};
+  const corridor = new T.Group();
+  scene.add(corridor);
+
+  const frame = new T.MeshStandardMaterial({color:0x65514c,metalness:.54,roughness:.48});
+  const book = new T.MeshStandardMaterial({color:0xffffff,metalness:.28,roughness:.54});
+  const foil = new T.MeshBasicMaterial({color:0xffffff});
+  const glow = new T.MeshBasicMaterial({color:0x9c5b35});
+  const box = new T.BoxGeometry();
+  const color = new T.Color();
+  const bookColors = [0x3b2926,0x574033,0x423630,0x262e38,0x594239,0x54302b,0x293833,0x6a5142];
+  const foilColors = [0x79523d,0xaa704b,0x875638,0x665449,0x946943];
+  const random = i => {
+    const n = Math.sin(i*128.53+72.91)*42758.5453;
+    return n-Math.floor(n);
+  };
+  function batch(parts,material) {
+    const mesh = new T.InstancedMesh(box,material,parts.length);
+    parts.forEach(([x,y,z,w,h,d,angle,paint],i) => {
+      position.set(x,y,z);
+      scale.set(w,h,d);
+      rotation.setFromAxisAngle(unitZ,angle);
+      transform.compose(position,rotation,scale);
+      mesh.setMatrixAt(i,transform);
+      if(paint!==undefined)mesh.setColorAt(i,color.setHex(paint));
+    });
+    mesh.computeBoundingSphere();
+    return mesh;
+  }
+
+  const filamentMaterial = new T.ShaderMaterial({
+    uniforms, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute float along, tint;
+      uniform float time;
+      uniform vec2 hover;
+      varying float intensity, tone;
+      void main(){
+        vec4 view=modelViewMatrix*vec4(position,1.);
+        vec4 clip=projectionMatrix*view;
+        vec2 p=clip.xy/max(.01,clip.w);
+        float distanceToPointer=length(p-hover);
+        float nearPointer=exp(-6.*distanceToPointer);
+        clip.y += clip.w*sin(along*23.-time*9.)*sin(along*3.14159)*nearPointer*.037;
+        clip.x += clip.w*sin(along*16.+time*6.)*sin(along*3.14159)*nearPointer*.012;
+        float depth=-view.z;
+        intensity=(.30+.51*nearPointer+.09*sin(time*1.7+along*13.))
+          *smoothstep(1.4,5.,depth)*(1.-smoothstep(18.,47.,depth));
+        tone=tint;
+        gl_Position=clip;
+      }`,
+    fragmentShader:`
+      uniform vec3 warm,cool;
+      varying float intensity,tone;
+      void main(){
+        gl_FragColor=vec4(mix(warm,cool,tone),intensity*.55);
+        #include <colorspace_fragment>
+      }`,
+  });
+
+  const beamMaterial = new T.ShaderMaterial({
+    uniforms, transparent:true, depthWrite:false, side:T.DoubleSide, blending:T.AdditiveBlending,
+    vertexShader:`
+      varying vec2 beam,screen;
+      varying float depth;
+      void main(){
+        vec4 view=modelViewMatrix*vec4(position,1.);
+        vec4 p=projectionMatrix*view;
+        beam=uv; depth=-view.z; screen=p.xy/max(.01,p.w);
+        gl_Position=p;
+      }`,
+    fragmentShader:`
+      varying vec2 beam,screen;
+      varying float depth;
+      uniform float time;
+      uniform vec2 hover;
+      uniform vec3 warm,cool;
+      void main(){
+        float width=mix(.13,.49,beam.y);
+        float x=abs(beam.x-.5)/width;
+        float falloff=1.-smoothstep(.02,1.,x);
+        float lengthFade=smoothstep(0.,.07,beam.y)*(1.-smoothstep(.59,1.,beam.y));
+        float pulse=.87+.13*sin(time*.78+beam.y*6.);
+        float shimmer=.74+.26*sin(beam.x*94.+beam.y*10.-time*.67);
+        float nearPointer=exp(-7.*length(screen-hover));
+        float range=smoothstep(1.,4.,depth)*(1.-smoothstep(16.,44.,depth));
+        float alpha=falloff*lengthFade*shimmer*pulse*range*(.205+.24*nearPointer);
+        gl_FragColor=vec4(mix(warm,cool,pow(falloff,4.)*.64),alpha);
+        #include <colorspace_fragment>
+      }`,
+  });
+
+  const span = 14;
+  const count = 8;
+  const loopSpan = span*count;
+  function makeBay(index) {
+    const bay = new T.Group();
+    const structure=[], books=[], trims=[], shelfLights=[], strings=[], along=[], tint=[];
+    // Four inward-facing bookshelf walls are assembled in the same local coordinates.
+    for(let side=0;side<4;side++){
+      const angle=side*Math.PI/2;
+      const c=Math.cos(angle), s=Math.sin(angle);
+      const add=(parts,x,y,z,w,h,d,paint) => parts.push([x*c-y*s,x*s+y*c,z,w,h,d,angle,paint]);
+      for(const boundary of [-5.3,5.3]){
+        add(structure,5.06,boundary,0,.32,.29,span-.32);
+        add(structure,5.01,0,boundary*1.28,.43,10.7,.28);
+      }
+      add(structure,5.53,0,0,.31,10.75,span-.3);
+      for(let shelf=0;shelf<7;shelf++){
+        const y=-4.97+shelf*1.57;
+        add(structure,5.19,y,0,.81,.11,span-.41);
+        add(shelfLights,4.78,y+.056,0,.045,.028,span-.48);
+        for(let i=0;i<46;i++){
+          const seed=(index*137+side*81+shelf*23)*47+i;
+          if(random(seed+33)<.063)continue;
+          const z=-6.55+i*.288, h=.44+random(seed)*.82, w=.106+random(seed+2)*.15;
+          const front=4.94+random(seed+5)*.17;
+          add(books,front+.19,y+.058+h*.5,z,.38,h,w,bookColors[seed%bookColors.length]);
+          const finish=foilColors[seed%foilColors.length];
+          add(trims,front-.008,y+.13,z,.017,.026,w*.80,finish);
+          if(i%3!==0)add(trims,front-.008,y+h*.69,z,.017,.019,w*.65,finish);
+        }
+      }
+    }
+    bay.add(batch(structure,frame),batch(books,book),batch(trims,foil),batch(shelfLights,glow));
+    for(let corner=0;corner<4;corner++){
+      const x=corner<2?-1:1, y=corner%2?-1:1;
+      for(let thread=0;thread<4;thread++){
+        const first=new T.Vector3(x*(4.55+thread*.19),y*4.98,-6.8);
+        const end=new T.Vector3(x*4.97,y*(4.07-thread*.25),6.8);
+        const guide=new T.Vector3(x*(3.0+thread*.44),y*3.05,-.4+thread*.52);
+        const curve=new T.QuadraticBezierCurve3(first,guide,end).getPoints(16);
+        for(let k=1;k<curve.length;k++)for(const n of [k-1,k]){
+          const p=curve[n]; strings.push(p.x,p.y,p.z);
+          along.push(n/16); tint.push(thread%3===0?1:0);
+        }
+      }
+    }
+    const fibers=new T.BufferGeometry();
+    fibers.setAttribute('position',new T.Float32BufferAttribute(strings,3));
+    fibers.setAttribute('along',new T.Float32BufferAttribute(along,1));
+    fibers.setAttribute('tint',new T.Float32BufferAttribute(tint,1));
+    bay.add(new T.LineSegments(fibers,filamentMaterial));
+
+    const lights = new T.Group();
+    for(const side of [-1,1]){
+      const plane = new T.Mesh(beamGeometry,beamMaterial);
+      plane.position.set(side*(3.4+random(index+5)*.52),0,-4.4+random(index+14)*8.8);
+      plane.rotation.set(.27,side*.54,side*.24);
+      const cross = new T.Mesh(beamGeometry,beamMaterial);
+      cross.rotation.y = Math.PI/2;
+      plane.add(cross);
+      lights.add(plane);
+    }
+    bay.add(lights);
+    corridor.add(bay);
+    return bay;
+  }
+
+  const beamGeometry = new T.PlaneGeometry(3.2,10.5);
+  const beamUV = beamGeometry.attributes.uv;
+  for(let i=0;i<beamUV.count;i++)beamUV.setY(i,1-beamUV.getY(i));
+  const bays = Array.from({length:count},(_,i)=>makeBay(i));
+  scene.add(new T.HemisphereLight(0xd7dfea,0x704126,1.15));
+  const key = new T.PointLight(bronze,55,26);
+  key.position.set(0,1.8,-5);
+  const farLight = new T.PointLight(amber,66,27);
+  farLight.position.set(0,-1.1,-21);
+  scene.add(key,farLight);
+
+  const mod=(x,n)=>((x%n)+n)%n;
+  let width=1,height=1,widthFactor=1,targetTravel=0,travel=0,idle=0,time=0,last=0,request=0;
+  let paused=false,lost=false,touchX=0,touchY=0;
+  const moving=()=>!paused&&!reduced.matches;
+  function updateScroll() {
+    targetTravel=(scrollY/Math.max(1,height))*span*1.55;
+    invalidate();
+  }
+  function resize() {
+    width=stage.clientWidth||innerWidth;
+    height=stage.clientHeight||innerHeight;
+    camera.aspect=width/height;
+    widthFactor=width<=768&&camera.aspect<1?1.45:1;
+    camera.fov=widthFactor>1?55:46;
+    camera.updateProjectionMatrix();
+    corridor.scale.x=widthFactor;
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    renderer.setSize(width,height,false);
+    updateScroll();
+  }
+
+  function draw(now) {
+    request=0;
+    if(lost||document.hidden)return;
+    const dt=last?Math.min((now-last)/1000,.05):1/60;
+    last=now;
+    const animate=moving();
+    const lag=targetTravel-travel;
+    const blend=1-Math.pow(.94,dt*60);
+    travel=animate?travel+lag*blend:targetTravel;
+    if(animate){
+      time+=dt;
+      idle=mod(idle+dt*.88,loopSpan);
+      cursor.lerp(target,blend);
+    }else cursor.set(0,0);
+    uniforms.time.value=time;
+    const cameraZ=-(travel+idle);
+    for(let i=0;i<count;i++){
+      // The seam is beyond the front clip plane and beyond the back fog curtain.
+      bays[i].position.z=mod(-i*span-cameraZ+loopSpan*.5,loopSpan)-loopSpan*.5-5.2;
+    }
+    const bank=animate?T.MathUtils.clamp(lag*.0022,-.065,.065):0;
+    camera.position.set(cursor.x*.6,cursor.y*.36,widthFactor>1?1.9:0);
+    camera.rotation.set(cursor.y*.035,-cursor.x*.046,Math.sin(time*.23)*.046+bank-cursor.x*.023);
+    renderer.render(scene,camera);
+    if(!library.dataset.libraryReady)library.dataset.libraryReady='true';
+    if(animate)invalidate();
+  }
+  function invalidate() {
+    if(!request&&!lost&&!document.hidden)request=requestAnimationFrame(draw);
+  }
+
+  function pointer(event) {
+    if(event.pointerType==='touch'||!moving())return;
+    target.set(event.clientX/width*2-1,1-event.clientY/height*2);
+    hover.copy(target);
+  }
+  function releasePointer() {
+    target.set(0,0);
+    hover.set(-3,-3);
+    invalidate();
+  }
+  addEventListener('pointermove',pointer,{passive:true});
+  document.documentElement.addEventListener('pointerleave',releasePointer);
+  addEventListener('touchstart',event=>{
+    if(event.touches.length!==1)return;
+    touchX=event.touches[0].clientX; touchY=event.touches[0].clientY;
+  },{passive:true});
+  addEventListener('touchmove',event=>{
+    if(event.touches.length!==1||!moving())return;
+    const touch=event.touches[0];
+    target.set(T.MathUtils.clamp((touch.clientX-touchX)/90,-1,1),
+      T.MathUtils.clamp((touchY-touch.clientY)/145,-1,1));
+    hover.set(touch.clientX/width*2-1,1-touch.clientY/height*2);
+  },{passive:true});
+  addEventListener('touchend',releasePointer,{passive:true});
+  addEventListener('touchcancel',releasePointer,{passive:true});
+  addEventListener('scroll',updateScroll,{passive:true});
+  addEventListener('resize',resize,{passive:true});
+  control.hidden=reduced.matches;
+  control.addEventListener('click',()=>{
+    paused=!paused;
+    control.setAttribute('aria-pressed',String(paused));
+    control.textContent=paused?'Resume scene motion':'Pause scene motion';
+    library.toggleAttribute('data-motion-paused',paused);
+    releasePointer();
+  });
+  reduced.addEventListener('change',()=>{control.hidden=reduced.matches;last=0;releasePointer();});
+  document.addEventListener('visibilitychange',()=>{last=0;invalidate();});
+  renderer.domElement.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
+  renderer.domElement.addEventListener('webglcontextrestored',()=>{lost=false;last=0;resize();});
+  renderer.compile(scene,camera);
+  resize();
+  invalidate();
+})();

@@ -89,7 +89,9 @@ def portfolio_html(revision, view="home"):
     scenes = (ASSETS / "studio-scenes.js").read_text(encoding="utf-8")
     page = page.replace('<script src="studio-scenes.js" defer></script>', "")
     page = page.replace('<script src="studio.js" defer></script>', "")
-    page = page.replace('<script src="systems-web.js" defer></script>', "")
+    scene_scripts = {"web": "systems-web.js", "studies": "studies-library.js"}
+    for name in scene_scripts.values():
+        page = page.replace(f'<script src="{name}" defer></script>', "")
     for name in ("storm.js", "rocks.js", "bottle.js"):
         page = page.replace(f'<script src="after-hours/{name}" defer></script>', "")
     page = page.replace('<link rel="stylesheet" href="studio.css">', f"<style>{styles}</style>")
@@ -106,12 +108,11 @@ def portfolio_html(revision, view="home"):
     three, model, *_ = re.findall(r"<script>(.*?)</script>", watch_page, flags=re.S)
     runtime_script = f'<script type="text/plain" id="three-runtime">{three}</script>'
     scripts = f"<script>{routes}</script><script>{script}</script><script>{scenes}</script>"
-    if view == "web":
-        web_script = (ASSETS / "systems-web.js").read_text(encoding="utf-8")
-        return page.replace("</body>", f"{runtime_script}{scripts}<script>{web_script}</script></body>")
+    if view in scene_scripts:
+        scene_script = (ASSETS / scene_scripts[view]).read_text(encoding="utf-8")
+        return page.replace("</body>", f"{runtime_script}{scripts}<script>{scene_script}</script></body>")
     if view not in {"brand", "home"}:
-        runtime_script = runtime_script if view in {"home", "web", "studies"} else ""
-        return page.replace("</body>", f"{runtime_script}{scripts}</body>")
+        return page.replace("</body>", f"{scripts}</body>")
     preview_script = f"""
 {runtime_script}
 <script type="text/plain" id="watch-renderer">{model}</script>
@@ -220,7 +221,8 @@ def experience_revisions():
     poster = ASSETS / FRAGRANCE_POSTER
     return (
         asset_revision((*maison, ASSETS / "index.html", ASSETS / "studio.css",
-                        ASSETS / "studio.js", ASSETS / "systems-web.js", ASSETS / "studio-scenes.js",
+                        ASSETS / "studio.js", ASSETS / "systems-web.js", ASSETS / "studies-library.js",
+                        ASSETS / "studio-scenes.js",
                         ASSETS / "studio-scenes.css", ASSETS / "portfolio-pages.js", *ASSETS.glob("*.webp"), watch_index,
                         meridian / "frames/orbit/poster.webp", poster, fragrance / "bottle.js", fragrance / "storm.js", fragrance / "rocks.js")),
         asset_revision((*maison, watch_index, *meridian.glob("calderis-*.jpg"),
@@ -276,7 +278,7 @@ st.set_page_config(
 shell_background = "#110E0C"
 if is_watch or is_fragrance:
     shell_background = "#0b0e0c"
-elif not is_qame and work_view == "web":
+elif not is_qame and work_view in {"web", "studies"}:
     shell_background = "#040609"
 st.html("""
 <style>

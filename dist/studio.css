@@ -1381,3 +1381,85 @@ body[data-portfolio-page="web"] :is(.top,.editorial-footer) {
   .web-pulse { align-content:center; }
 }
 @media (prefers-reduced-motion:reduce) { .web-heartbeat { animation:none; } }
+
+/* Case Studies floats over the same library viewport from opening to archive. */
+html:has(body.portfolio[data-portfolio-page="studies"]),
+body.portfolio[data-portfolio-page="studies"] { --obsidian:#040609; background:#040609; }
+body.portfolio[data-portfolio-page="studies"] :is(main,.top,.editorial-footer) {
+  background:transparent; border:0; box-shadow:none;
+}
+body[data-portfolio-page="studies"] :is(.top,.editorial-footer) { position:relative; z-index:2; }
+body[data-portfolio-page="studies"] .top .nav-wave {
+  color:#f1e3d8; -webkit-text-fill-color:currentColor; background:none;
+  text-shadow:0 1px 10px #040609; animation:none;
+}
+body[data-portfolio-page="studies"] .top [aria-current="page"] .nav-wave { color:#f0bb93; }
+.tesseract-library { color:#ecedf0; }
+.tesseract-stage {
+  position:fixed; inset:0; z-index:0; pointer-events:none;
+  width:100%; height:100%; overflow:hidden;
+}
+.tesseract-stage canvas { display:block; width:100%; height:100%; touch-action:pan-y; }
+.tesseract-hero,.tesseract-chapter,.tesseract-archive {
+  position:relative; z-index:1; min-width:0; display:grid;
+  align-items:center; min-height:88svh;
+  padding:clamp(2rem,8vw,7rem) clamp(1.25rem,8vw,11rem);
+}
+.tesseract-hero { justify-items:center; text-align:center; min-height:87svh; }
+.tesseract-chapter {
+  grid-template-columns:minmax(0,1.03fr) minmax(0,1fr); gap:clamp(1.6rem,6vw,7rem);
+  max-width:115rem; margin-inline:auto;
+}
+.tesseract-chapter:nth-of-type(even) .tesseract-copy { grid-row:1; grid-column:1; }
+.tesseract-chapter:nth-of-type(even) .tesseract-preview { grid-row:1; grid-column:2; }
+.tesseract-copy {
+  min-width:0; overflow-wrap:break-word; color:#f2f2f5;
+  text-shadow:0 2px 24px rgba(4,6,9,.96),0 1px 6px #040609;
+}
+.tesseract-copy h1,.tesseract-copy h2 {
+  margin:0 0 .24em; color:#f9f4ee; text-wrap:balance;
+  font:500 clamp(3.2rem,10vw,10rem)/.94 var(--maison-serif); letter-spacing:-.05em;
+}
+.tesseract-copy h2 { font-size:clamp(2.3rem,4.6vw,5rem); line-height:1; }
+.tesseract-copy p { max-width:43ch; line-height:1.55; margin:.75rem 0 1rem; }
+.tesseract-hero p { margin-inline:auto; }
+.tesseract-copy .tesseract-label { color:#f0bb93; font-size:.72rem; letter-spacing:.16em; font-weight:650; }
+.tesseract-link,.tesseract-motion {
+  display:inline-flex; align-items:center; gap:.45rem; min-height:44px;
+  padding:.5rem 0; margin:.15rem 1rem .15rem 0; border:0; background:transparent;
+  color:#f3d5bd; text-decoration:underline; text-underline-offset:.3em; font:inherit;
+}
+.tesseract-link:hover,.tesseract-motion:hover { color:#fff; }
+.tesseract-motion { cursor:pointer; color:#dce2ec; font-size:.82rem; }
+.tesseract-motion[hidden] { display:none; }
+.tesseract-preview { min-width:0; margin:0; }
+.tesseract-aircraft {
+  overflow:hidden; aspect-ratio:16/9;
+  mask-image:radial-gradient(ellipse 69% 73% at 50% 48%,black 35%,transparent 78%);
+}
+.tesseract-aircraft img { display:block; width:100%; height:100%; object-fit:cover; }
+.tesseract-diagram { color:#ebae83; }
+.tesseract-diagram svg {
+  width:100%; display:block; max-height:15rem;
+  filter:drop-shadow(0 0 9px #c87d4b66);
+}
+.tesseract-archive { min-height:48svh; text-align:center; justify-items:center; }
+@media (prefers-reduced-motion:no-preference) {
+  .tesseract-aircraft.study-in-view img { animation:tesseract-flyby 12s ease-in-out infinite alternate; }
+  .tesseract-diagram .study-draw { stroke-dasharray:1; }
+  .tesseract-diagram.study-in-view .study-draw { animation:tesseract-trace 1.5s ease-out both; }
+  .tesseract-library[data-motion-paused] .tesseract-preview * { animation-play-state:paused; }
+}
+@keyframes tesseract-flyby { to { transform:scale(1.11) translate(-1%,1%); } }
+@keyframes tesseract-trace { from { stroke-dashoffset:1; } to { stroke-dashoffset:0; } }
+@media (max-width:768px) {
+  .tesseract-hero,.tesseract-chapter,.tesseract-archive { padding-inline:1.25rem; }
+  .tesseract-chapter,.tesseract-chapter:nth-of-type(even) {
+    grid-template-columns:minmax(0,1fr); align-content:center; gap:1.1rem;
+  }
+  .tesseract-chapter:nth-of-type(even) :is(.tesseract-preview,.tesseract-copy) { grid-area:auto; }
+  .tesseract-copy h1 { font-size:clamp(3rem,12vw,5rem); }
+  .tesseract-copy h2 { font-size:clamp(2.05rem,8vw,3.6rem); }
+  .tesseract-preview { width:100%; max-width:35rem; justify-self:center; }
+  .tesseract-link,.tesseract-motion { margin-right:.65rem; }
+}
