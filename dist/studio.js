@@ -1032,14 +1032,16 @@ function mountLandscape3D(canvas, T) {
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(54, 1, .12, 110);
   scene.fog = new T.FogExp2(0x111923, .027);
+  const mobileLight = {value:0};
   const progressUniform = {value:0};
   const atmosphere = new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
     depthTest:false, depthWrite:false,
-    uniforms:{progress:progressUniform},
+    uniforms:{progress:progressUniform,mobileLight},
     vertexShader:'varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,1.,1.);}',
     fragmentShader:`
       varying vec2 vUv;
       uniform float progress;
+      uniform float mobileLight;
       void main() {
         vec2 uv = vUv;
         float dawn = exp(-8. * length((uv-vec2(.53,.58))*vec2(.8,1.5)));
@@ -1052,12 +1054,15 @@ function mountLandscape3D(canvas, T) {
         vec3 color = mix(sky,cave,smoothstep(.25,.43,progress));
         color = mix(color,closing,smoothstep(.65,.87,progress));
         color *= 1. - .48 * smoothstep(.18,.78,length(uv-.5));
+        vec3 mobileMist = vec3(.086,.141,.212)*(.12+shaft*.32) + vec3(.20,.125,.078)*rim*.30;
+        color += mobileLight * mobileMist;
         gl_FragColor=vec4(color,1.);
       }`,
   }));
   atmosphere.frustumCulled = false;
   atmosphere.renderOrder = -100;
-  scene.add(atmosphere, new T.HemisphereLight(0x94abc9,0x191128,1.35));
+  const ambient = new T.HemisphereLight(0x94abc9,0x191128,1.35);
+  scene.add(atmosphere, ambient);
   const dawn = new T.DirectionalLight(0xe2a171,2.4);
   dawn.position.set(-12,10,-18);
   const lantern = new T.PointLight(0x769dc4,55,14,2);
@@ -1164,6 +1169,13 @@ function mountLandscape3D(canvas, T) {
     wake();
   }
   function resize() {
+    const mobile = innerWidth <= 768;
+    mobileLight.value = Number(mobile);
+    ambient.intensity = mobile ? 2.05 : 1.35;
+    ambient.groundColor.setHex(mobile ? 0x332014 : 0x191128);
+    dawn.intensity = mobile ? 3.05 : 2.4;
+    scene.fog.color.setHex(mobile ? 0x162436 : 0x111923);
+    scene.fog.density = mobile ? .029 : .027;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1,1.75));
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect = innerWidth / innerHeight;

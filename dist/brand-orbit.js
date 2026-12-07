@@ -168,9 +168,30 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     beacons.append(button);
     return {node,button,crystal,mineral,angle:center*Math.PI*2+.02,drift:0,speed:0};
   });
-  const fragments=new T.InstancedMesh(basalt,stone,72);
+  const fragments=new T.InstancedMesh(rock(1),stone,56);
   fragments.frustumCulled=false;
   scene.add(fragments);
+  const motesGeometry=new T.BufferGeometry();
+  const motePositions=[];
+  for(let i=0;i<96;i++){
+    const angle=i*2.39996,r=1+i%19*.30;
+    motePositions.push(Math.cos(angle)*r,Math.sin(i*5.83)*4.5,Math.sin(angle)*r);
+  }
+  motesGeometry.setAttribute('position',new T.Float32BufferAttribute(motePositions,3));
+  const moteMaterial=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{glow:{value:0},pixelRatio:{value:1}},
+    vertexShader:`uniform float pixelRatio;
+      void main(){vec4 p=modelViewMatrix*vec4(position,1.);
+      gl_PointSize=clamp(54./-p.z,1.,5.)*pixelRatio;gl_Position=projectionMatrix*p;}`,
+    fragmentShader:`uniform float glow;
+      void main(){float light=1.-smoothstep(.08,.50,length(gl_PointCoord-.5));
+      gl_FragColor=vec4(1.,.59,.21,light*glow);}`
+  });
+  const motes=new T.Points(motesGeometry,moteMaterial);
+  scene.add(motes);
+  const pulseMaterial=additive(0);
+  const pulse=mesh(new T.TorusGeometry(3.52,.022,6,100),pulseMaterial,halo);
   const instance=new T.Object3D();
   const cursor=new T.Vector2(),target=new T.Vector2(),cursorVelocity=new T.Vector2();
   const projected=vector(0,0,0);
@@ -192,6 +213,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     portrait=width<=768;
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,portrait?1.75:2.25));
     renderer.setSize(width,height,false);
+    moteMaterial.uniforms.pixelRatio.value=renderer.getPixelRatio();
     camera.aspect=width/height;
     camera.fov=portrait?49:42;
     camera.updateProjectionMatrix();
@@ -214,12 +236,22 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     const distance=(13.2-zoom*2.1)*portraitFit;
     camera.position.set(Math.sin(angle)*distance,3.45+cursor.y*.72,Math.cos(angle)*distance);
     camera.lookAt(0,portrait?-.25:-.1,0);
-    if(portrait)camera.translateY(-2.7);
+    if(portrait)camera.translateY(-2.7+finale*1.25);
     else camera.translateX(-1.35+3*T.MathUtils.smoothstep(progress,.045,.20)+.35*T.MathUtils.smoothstep(progress,.9,1));
     camera.updateMatrixWorld();
     group.position.y=Math.sin(time*.12)*.025;
     halo.position.y=.35+group.position.y;
     halo.rotation.set(Math.PI*.5-.419+cursor.y*.055,0,angle*.74+cursor.x*.045);
+    const finaleGlow=T.MathUtils.smoothstep(progress,.90,.96);
+    motes.visible=pulse.visible=finaleGlow>0;
+    if(motes.visible){
+      moteMaterial.uniforms.glow.value=finaleGlow*.65;
+      motes.rotation.y=time*.028;
+      motes.position.y=Math.sin(time*.19)*.35;
+      const breath=(Math.sin(time*.58)+1)*.5;
+      pulse.scale.setScalar(1+breath*.22);
+      pulseMaterial.opacity=finaleGlow*(1-breath)*.22;
+    }
     for(let i=0;i<heroes.length;i++){
       const hero=heroes[i];
       const selected=hovered===i||index===i+1;
@@ -240,7 +272,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
       const px=(1+projected.x)*width/2,py=(1-projected.y)*height/2;
       const safe=px>62&&px<width-62&&py>24&&py<height*(portrait?.56:.9)&&
         (portrait||index===0||px<width*.58);
-      hero.button.hidden=!safe;
+      if(hero.button.hidden===safe)hero.button.hidden=!safe;
       if(safe)hero.button.style.transform=`translate3d(${Math.round(px-22)}px,${Math.round(py-22)}px,0)`;
     }
     for(let i=0;i<fragments.count;i++){

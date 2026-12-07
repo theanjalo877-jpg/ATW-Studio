@@ -478,3 +478,10 @@ body :is(a[href],button,summary):focus-visible { outline:2px solid #e8bc83; outl
   .portfolio .brand-heading { grid-template-columns:minmax(0,1fr); gap:.5rem; padding-bottom:22px; }
   .brand-heading .brand-heading-art { width:min(100%,460px); justify-self:end; scale:none; }
 }
+@media(max-width:768px) {
+  body[data-portfolio-page="brand"]:has(> .quick-contact) { padding-bottom:0; }
+  body[data-portfolio-page="home"]:has(> .quick-contact) { padding-bottom:calc(115px + env(safe-area-inset-bottom,0px)); }
+  .portfolio > .quick-contact {
+    inset:auto auto calc(12px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
+  }
+}

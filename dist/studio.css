@@ -1902,3 +1902,64 @@ body[data-portfolio-page="brand"] .automotive-showcase { background:#070605; }
     max-height:var(--scene-height); overflow-y:auto; align-content:start;
   }
 }
+
+/* Feather the editorial photograph itself, so the fitted image has no matte. */
+.portal-gallery .portal-lysse .portal-media { background:none; mask-image:none; }
+.portal-gallery .portal-lysse .lysse-portrait {
+  position:static; display:block; margin:auto; width:auto; height:auto;
+  max-width:100%; max-height:100%; padding:0; border:0; box-shadow:none; background:none;
+  mask-image:radial-gradient(ellipse 78% 76% at 50% 50%,#000 58%,transparent 100%),
+    linear-gradient(to right,transparent,#000 9% 91%,transparent),
+    linear-gradient(to bottom,transparent,#000 9% 91%,transparent);
+  mask-composite:intersect;
+}
+.portal-gallery .portal-lysse .portal-media { display:grid; place-items:center; }
+body[data-portfolio-page="brand"] :is(.brand-heading p,.automotive-caption p,.orbit-copy p,.portal-title p,.portal-story p,.portal-link,.portal-reel-links a) {
+  font-family:var(--maison-serif); font-weight:600;
+}
+body[data-portfolio-page="brand"] :is(.orbit-intro .orbit-copy > p,.portal-lysse .portal-story > p:not(.portal-category)) {
+  font-style:italic; font-size:1.15rem;
+}
+.finale-word { display:inline-block; white-space:nowrap; }
+.finale-word > span { display:inline-block; }
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.motion-paused) .orbit-finale[data-portal-active] .finale-word > span {
+    animation:finale-glyph 1.45s cubic-bezier(.2,.65,.25,1) both;
+    animation-delay:calc(var(--glyph) * 34ms);
+  }
+  @keyframes finale-glyph {
+    0% { opacity:0; filter:blur(12px); color:#bb7837; transform:translateY(.14em) scaleX(1.17); }
+    46% { opacity:1; color:#f4c879; }
+    100% { opacity:1; filter:blur(0); color:#f5f0e8; transform:none; }
+  }
+}
+@media(max-width:768px) {
+  body[data-portfolio-page="home"] :is(.skills-showcase,.work-index,.hero-copy) { padding-bottom:max(115px,6vw); }
+  body[data-portfolio-page="home"] :is(.skills-lead,.skills-craft,.skills-pillar > p:not(.skills-index),.work-index-grid p) {
+    font-family:var(--maison-serif); font-weight:600;
+  }
+  body[data-portfolio-page="brand"] .automotive-showcase {
+    min-height:62svh; height:auto; display:grid; align-content:center;
+  }
+  body[data-portfolio-page="brand"] .automotive-showcase video {
+    position:relative; height:auto; aspect-ratio:16/9; object-fit:contain; object-position:34% center;
+    mask-image:linear-gradient(transparent,#000 13% 86%,transparent);
+  }
+  body[data-portfolio-page="brand"] .automotive-caption {
+    position:relative; inset:auto; margin:.15rem 1.25rem 1.5rem; z-index:2;
+  }
+  body[data-portfolio-page="brand"] .automotive-showcase::after { display:none; }
+  .portal-gallery .portal-scene {
+    padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
+  }
+  .portal-gallery .orbit-finale {
+    min-height:100dvh; align-items:center;
+    padding-top:35svh; padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
+  }
+  .portal-gallery .portal-fab .portal-scene {
+    padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
+    grid-template-rows:auto minmax(100px,1fr) auto; height:100%; align-content:stretch;
+  }
+  .portal-gallery .portal-fab .portal-aperture { height:100%; min-height:0; }
+}
+html:has(body[data-portfolio-page="brand"]) { scroll-behavior:auto; }
