@@ -7,7 +7,6 @@
     element,
     center: (index + 0.5) / all.length,
     scene: element.querySelector('.portal-scene'),
-    aperture: element.querySelector('.portal-aperture'),
     video: element.querySelector('video'),
     preview: element.querySelector('[data-portal-watch],[data-portal-flacon]'),
   }));
@@ -20,6 +19,7 @@
   let frame = 0;
   let staticWatch;
   let onScreen = false;
+  let previewTimer;
   const loaded = new WeakSet();
   const motionEnabled = () => !reduced.matches && !document.body.classList.contains('motion-paused');
 
@@ -45,11 +45,23 @@
     document.dispatchEvent(new Event('brand-portal-visibility'));
     syncMedia();
 
-    const preview = active?.preview;
-    if (preview && !loaded.has(preview)) {
-      loaded.add(preview);
-      loadWorld(preview).catch(() => { /* Keep the poster if WebGL is unavailable. */ });
-    }
+    queuePreview();
+  }
+
+  function queuePreview() {
+    clearTimeout(previewTimer);
+    const station = active;
+    if (!onScreen || !station?.preview || loaded.has(station.preview)) return;
+    previewTimer = setTimeout(async () => {
+      try {
+        const program = await loadPreviewRuntime();
+        if (!onScreen || active !== station || loaded.has(station.preview)) return;
+        loaded.add(station.preview);
+        mountWorld(station.preview, program);
+      } catch {
+        // Keep the poster if WebGL is unavailable.
+      }
+    }, 200);
   }
 
   function draw() {
@@ -62,7 +74,12 @@
       currentProgress += (targetProgress - currentProgress) * 0.08;
     }
 
-    const index = Math.min(stations.length - 1, Math.floor(currentProgress * stations.length));
+    const candidate = Math.min(stations.length - 1, Math.floor(currentProgress * stations.length));
+    // Ignore tiny direction reversals at a station boundary.
+    const band = 0.006;
+    const index = animated && active &&
+      Math.abs(currentProgress - active.center) <= 0.5 / stations.length + band
+      ? stations.indexOf(active) : candidate;
     const station = stations[index];
     select(Math.abs(currentProgress - station.center) <= 0.14 ? station : undefined);
     if (active) {
@@ -75,16 +92,6 @@
       const eased = animated ? phase * phase * (3 - 2 * phase) : 0;
       const style = station.element.style;
       if (station.scene) {
-        if (!station.edges) {
-          const scene = station.scene.getBoundingClientRect();
-          const aperture = station.aperture.getBoundingClientRect();
-          station.edges = [aperture.top - scene.top, scene.right - aperture.right,
-            scene.bottom - aperture.bottom, aperture.left - scene.left];
-        }
-        // Keep canvas backing stores stable and portrait media in its own row.
-        const expansion = station.preview || innerWidth <= 768 ? 0 : eased;
-        style.setProperty('--portal-inset', station.edges.map(edge => (-edge * expansion).toFixed(2) + 'px').join(' '));
-        style.setProperty('--frame-alpha', 1 - expansion);
         style.setProperty('--zoom', 1 + 0.75 * eased);
         style.setProperty('--photo-depth', (eased * 46).toFixed(2) + 'px');
         style.setProperty('--ambient-scale', 1 + 0.24 * eased);
@@ -122,13 +129,10 @@
   new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
     syncMedia();
+    queuePreview();
   }).observe(stage);
   addEventListener('scroll', updateTarget, {passive: true});
-  const layout = new ResizeObserver(() => {
-    for (const station of stations) station.edges = undefined;
-    updateTarget();
-  });
-  layout.observe(stage);
+  new ResizeObserver(updateTarget).observe(stage);
   document.fonts.ready.then(updateTarget);
   addEventListener('hashchange', () => jumpTo(location.hash));
   document.addEventListener('click', event => {
@@ -164,13 +168,12 @@
     }
     return staticWatch;
   }
-  async function loadWorld(target) {
+  function mountWorld(target, source) {
     if(target.hasAttribute('data-portal-watch')){
       const program=document.createElement('script');
-      program.textContent=await loadPreviewRuntime();
+      program.textContent=source;
       document.body.append(program);
     }else{
-      await loadPreviewRuntime();
       mountFragrancePreview(target,target.parentElement,{orbit:true});
     }
   }

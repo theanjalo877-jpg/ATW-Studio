@@ -1642,3 +1642,51 @@ body[data-portfolio-page="brand"] .brand-heading { background:#07080a; }
   .portal-lookbook img { max-height:7svh; }
   .portal-title h2 { font-size:clamp(1.95rem,7vw,3rem); }
 }
+
+/* Brand gallery typography and flush-mounted media. */
+.portal-gallery .portal-title { container-type:inline-size; }
+.portal-meridian .portal-title h2 .calderis-script {
+  display:inline-block; white-space:nowrap;
+  font-size:min(6.3rem,21cqi); line-height:1.18;
+}
+.portal-fab .portal-title h2 {
+  display:flex; flex-direction:column; align-items:flex-end; gap:.06em;
+  font-size:min(5.8rem,27cqi); line-height:.94;
+}
+.portal-fab .fab-monogram { letter-spacing:.12em; }
+.portal-fab .portal-title h2 .calderis-script {
+  white-space:nowrap; font-size:min(4.5rem,15cqi);
+}
+.portal-gallery .portal-frame {
+  inset:0; border-radius:clamp(7px,1vw,16px); overflow:hidden;
+  box-shadow:0 20px 52px #0007,0 0 0 1px var(--portal-edge);
+}
+.portal-gallery .portal-frame::after {
+  border:0; border-radius:inherit; opacity:1;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--portal-metal) 65%,transparent),
+    inset 0 2px 0 #fff2;
+}
+.portal-qame .portal-aperture,.portal-fab .portal-aperture {
+  min-height:0; height:auto; justify-self:center;
+}
+.portal-qame .portal-aperture { width:100%; aspect-ratio:16/9; }
+.portal-fab .portal-aperture { width:min(100%,31svh); aspect-ratio:9/16; }
+.portal-gallery :is(.portal-coffee,.portal-reel) { object-fit:cover; }
+@media(max-width:768px) {
+  .portal-meridian .portal-title h2 .calderis-script { font-size:min(4.7rem,17cqi); }
+  .portal-fab .portal-title h2 { align-items:center; font-size:min(3.5rem,13cqi); }
+  .portal-fab .portal-title h2 .calderis-script { font-size:min(2.6rem,10cqi); }
+  .portal-qame .portal-aperture { width:min(100%,64svh); }
+  .portal-fab .portal-aperture { width:min(100%,22svh); }
+}
+
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.motion-paused) .portal-stage > [data-portal-active]
+    :is(.portal-title,.portal-story,.portal-frame,.portal-finale h2) {
+    animation:portal-arrival 230ms cubic-bezier(.2,.7,.25,1) both;
+  }
+  @keyframes portal-arrival {
+    from { opacity:.8; translate:0 4px; }
+    to { opacity:1; translate:0 0; }
+  }
+}
