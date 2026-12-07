@@ -726,7 +726,7 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
 }
 
 {
-  const links = [...document.querySelectorAll('.showcase-projects > li > a')];
+  const links = [...document.querySelectorAll('.showcase-projects > li > a, .portal-link:has(> b)')];
   if (links.length && 'IntersectionObserver' in window && 'ResizeObserver' in window) {
     const cycle = 8500;
     const sweepDuration = 4800;
@@ -762,6 +762,7 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
       const rest = row.rest.getBoundingClientRect();
       row.y = rest.top - box.top + rest.height / 2;
       row.endX = rest.left - box.left;
+      row.maxX = Math.max(0, Math.min(box.right, innerWidth) - box.left - rest.width - 2);
       const lines = [];
       for (const letter of row.letters) {
         const rect = letter.getBoundingClientRect();
@@ -795,7 +796,7 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
     function animate(now) {
       frame = 0;
       for (const row of rows) {
-        if (!row.visible) continue;
+        if (!row.visible || row.link.closest('.brand-portal[inert]')) continue;
         const time = (now + cycle - row.index * 420) % cycle;
         if (time >= sweepDuration + landingDuration || !row.strokes.length) {
           settle(row);
@@ -807,7 +808,7 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
         const progress = 1 - (1 - landing) ** 2;
         const strokeX = stroke.first + travel - stroke.start;
         const strokeY = row.strokes.length === 1 ? row.y : stroke.baseline - 9;
-        const x = strokeX + (row.endX - strokeX) * progress;
+        const x = Math.min(row.maxX, strokeX + (row.endX - strokeX) * progress);
         const y = strokeY + (row.y - strokeY) * progress;
         row.arrow.hidden = false;
         row.link.classList.add('sweeping');
@@ -821,7 +822,7 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
     }
 
     function sync() {
-      if (canAnimate() && !document.hidden && rows.some(row => row.visible)) {
+      if (canAnimate() && !document.hidden && rows.some(row => row.visible && !row.link.closest('.brand-portal[inert]'))) {
         if (!frame) frame = requestAnimationFrame(animate);
       } else {
         cancelAnimationFrame(frame);
@@ -847,6 +848,13 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
       resize.observe(link);
     });
     document.fonts.ready.then(() => rows.filter(row => row.visible).forEach(measure));
+    document.addEventListener('brand-portal-visibility', () => {
+      for (const row of rows) {
+        if (row.link.closest('.brand-portal[inert]')) settle(row);
+        else if (row.visible) measure(row);
+      }
+      sync();
+    });
     document.addEventListener('studio-motion',sync);
     document.addEventListener('visibilitychange',sync);
     reduced.addEventListener('change',sync);
@@ -866,100 +874,342 @@ if ('ResizeObserver' in window) {
   }
 }
 
-{
-  const descent = document.querySelector('.home-descent');
-  if (descent) {
-    const viewport = descent.querySelector('.descent-viewport');
-    const landscape = descent.querySelector('.descent-landscape');
-    const [work, apps] = viewport.querySelectorAll('.studio-showcase');
-    const [sky, mountain, left, right, cliff, mist, ceiling, floor] =
-      landscape.querySelectorAll('.descent-plane');
-    const cavern = landscape.querySelector('.descent-cavern');
-    const compact = matchMedia('(max-width:768px)');
-    const short = matchMedia('(max-height:540px)');
-    const clamp = n => Math.max(0, Math.min(1, n));
-    const ease = n => { const t = clamp(n); return t * t * (3 - 2 * t); };
-    const tween = (a, b, t) => a + (b - a) * t;
-    const transform = (element, x, y, scale) => {
-      element.style.transform = `translate3d(${x}%,${y}%,0) scale(${scale})`;
-    };
+function mountLandscapeFallback(canvas) {
+  const context = canvas?.getContext('2d', {alpha:false});
+  if (context) {
+    const hero = document.querySelector('.hero');
+    const ecosystem = document.getElementById('ecosystem');
+    const categories = document.getElementById('categories');
+    const artwork = document.getElementById('home-landscape-art');
+    const clamp = n => Math.min(1, Math.max(0, n));
+    const smooth = n => { const t = clamp(n); return t * t * (3 - 2 * t); };
+    const planes = [...artwork.content.children].map(svg => {
+      const image = new Image();
+      const source = svg.cloneNode(true);
+      source.setAttribute('width', '1440');
+      source.setAttribute('height', '900');
+      image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(source));
+      return image.decode().then(async () => {
+        try { return await createImageBitmap(image); } catch { return image; }
+      }).catch(() => null);
+    });
+    const dust = Array.from({length:24}, (_, index) => ({
+      x: (index * .61803) % 1, y: (index * .41421) % 1, size: .45 + index % 4 * .22,
+    }));
 
-    let frame = 0;
+    let art;
+    let width, height, sky, mist, amber;
+    let anchors;
     let progress;
-    let painted;
-    let lastPoseTime;
-    let size = 0;
+    let frame = 0;
+    let lastTime;
+    let lastPainted;
+    let clock = 0;
 
-    function paint(now) {
+    function glow(x, y, rx, ry, stops) {
+      // Bake the soft lighting once per viewport size.
+      const bitmap = document.createElement('canvas');
+      bitmap.width = 320;
+      bitmap.height = 200;
+      const brush = bitmap.getContext('2d');
+      brush.scale(rx * bitmap.width, ry * bitmap.height);
+      const gradient = brush.createRadialGradient(x / rx, y / ry, 0, x / rx, y / ry, 1);
+      stops.forEach(([offset, color]) => gradient.addColorStop(offset, color));
+      brush.fillStyle = gradient;
+      brush.fillRect(0, 0, 1 / rx, 1 / ry);
+      return bitmap;
+    }
+
+    function measure() {
+      const y = scrollY;
+      // Align visual act breaks to the content even when the mobile sections wrap.
+      const top = element => element.getBoundingClientRect().top + y;
+      const start = top(hero) + hero.offsetHeight;
+      const end = document.documentElement.scrollHeight - innerHeight;
+      anchors = [start, top(ecosystem), top(categories), end];
+      wake();
+    }
+
+    function resize() {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      const ratio = Math.min(devicePixelRatio || 1, 1.75);
+      canvas.width = Math.floor(width * ratio);
+      canvas.height = Math.floor(height * ratio);
+      context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+      sky = glow(.52,.36,.58,.47,[[0,'#c87d4b'],[.34,'#77423b'],[.66,'#302432'],[1,'#05070a00']]);
+      mist = glow(.52,.49,.51,.7,[[0,'#4b6171'],[.38,'#263849'],[.64,'#152230'],[1,'#08101800']]);
+      amber = glow(.5,.82,.64,.46,[[0,'#442719'],[.42,'#1a1314'],[1,'#04060900']]);
+      lastPainted = undefined;
+      measure();
+    }
+
+    function depth(bitmap, scale, x = 0, y = 0, pin = .5) {
+      if (!bitmap) return;
+      const cover = Math.max(width / 1440, height / 900) * scale;
+      const w = 1440 * cover, h = 900 * cover;
+      context.drawImage(bitmap, (width - w) / 2 + x * width, (height - h) * pin + y * height, w, h);
+    }
+
+    function render(now) {
       frame = 0;
-      if (!descent.classList.contains('is-flying')) return;
-      const target = clamp(-descent.getBoundingClientRect().top / size);
-      progress ??= target;
-      const frames = lastPoseTime === undefined ? 1 : (now - lastPoseTime) / (1000 / 60);
-      lastPoseTime = now;
-      const weight = 1 - (1 - .08) ** Math.min(6, frames);
-      progress = Math.abs(target - progress) < .0005 ? target : progress + (target - progress) * weight;
-      if (painted === progress) {
-        lastPoseTime = undefined;
+      if (!art || !anchors || document.hidden) return;
+      const scroll = scrollY;
+      const visible = scroll + height > anchors[0];
+      canvas.classList.toggle('is-visible', visible);
+      if (!visible) {
+        progress = lastPainted = lastTime = undefined;
         return;
       }
-      painted = progress;
-      const mountainProgress = clamp(progress / .5);
-      const caveProgress = clamp((progress - .5) / .5);
-      const wipe = ease((progress - .40) / .19);
-      const spread = compact.matches ? 5 : 10;
+      const [start, cave, sanctuary, end] = anchors;
+      const segment = (a, b) => clamp((scroll - a) / Math.max(1, b - a));
+      const target = .35 * segment(start, cave) + .35 * segment(cave, sanctuary) + .3 * segment(sanctuary, end);
+      const motion = canAnimate();
+      const delta = lastTime === undefined ? 16.67 : Math.min(65, now - lastTime);
+      lastTime = now;
+      if (!motion || progress === undefined || Math.abs(target - progress) < .0005) progress = target;
+      else progress += (target - progress) * (1 - .92 ** (delta / 16.67));
+      const mountain = clamp(progress / .35);
+      const cavern = smooth((progress - .26) / .14);
+      const deep = clamp((progress - .35) / .35);
+      const closing = smooth((progress - .63) / .25);
+      const drifting = motion && closing > .02;
+      if (lastPainted === progress && !drifting) { lastTime = undefined; return; }
+      lastPainted = progress;
+      if (drifting) clock += delta;
 
-      transform(sky, 0, 0, tween(1, 1.18, mountainProgress));
-      transform(mountain, 0, 0, tween(1, 1.34, mountainProgress));
-      transform(left, -spread * mountainProgress, 2 * mountainProgress, tween(1, 1.65, mountainProgress));
-      transform(right, spread * mountainProgress, 2 * mountainProgress, tween(1, 1.65, mountainProgress));
-      transform(cliff, 0, tween(32, -35, mountainProgress), tween(.85, 2.85, mountainProgress));
-      cliff.style.opacity = 1 - ease((progress - .47) / .13);
-      cavern.style.opacity = wipe;
-      transform(mist, 0, 0, tween(1, 1.16, caveProgress));
-      transform(ceiling, 0, tween(4, -9, caveProgress), tween(.85, 1.45, caveProgress));
-      transform(floor, 0, tween(-8, 4, caveProgress), tween(1, 1.45, caveProgress));
-
-      const workOpacity = 1 - ease((progress - .40) / .13);
-      const appsReveal = ease((progress - .48) / .16);
-      work.hidden = workOpacity === 0;
-      apps.hidden = appsReveal === 0;
-      work.inert = progress >= .49;
-      apps.inert = progress < .54;
-      work.style.opacity = workOpacity;
-      apps.style.opacity = appsReveal;
-      transform(apps, 0, 0, tween(.92, 1, appsReveal));
-      apps.style.filter = appsReveal < 1 ? `blur(${8 * (1 - appsReveal)}px)` : '';
-      if (target !== progress) wake();
-      else lastPoseTime = undefined;
+      context.fillStyle = '#05070a';
+      context.fillRect(0, 0, width, height);
+      context.drawImage(sky, -.09 * width * mountain, -.06 * height * mountain, width * (1 + .18 * mountain), height * (1 + .12 * mountain));
+      const [peak, left, right, cliff, ceiling, floor] = art;
+      depth(peak, 1 + .36 * mountain);
+      depth(left, 1 + .75 * mountain, -.14 * mountain, 0, .59);
+      depth(right, 1 + .75 * mountain, .14 * mountain, 0, .59);
+      depth(cliff, .9 + 1.85 * mountain, 0, .25 - .58 * mountain, .75);
+      if (cavern > 0) {
+        context.globalAlpha = cavern;
+        context.fillStyle = '#081018';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(mist, 0, 0, width, height);
+        depth(ceiling, 1 + .42 * deep, 0, -.06 * deep, 0);
+        depth(floor, 1 + .22 * deep, 0, .06 * deep, 1);
+      }
+      if (closing > 0) {
+        context.globalAlpha = closing;
+        context.fillStyle = '#040609';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(amber, 0, 0, width, height);
+        context.fillStyle = '#d6ab77';
+        context.globalAlpha = .32 * closing;
+        for (const mote of dust) {
+          const x = (mote.x + clock * .000008) % 1;
+          const y = (mote.y + 1 - (clock * .000018) % 1) % 1;
+          context.fillRect(x * width, y * height, mote.size, mote.size);
+        }
+      }
+      context.globalAlpha = 1;
+      if ((motion && progress !== target) || drifting) wake();
+      else lastTime = undefined;
     }
 
     function wake() {
-      if (!frame && descent.classList.contains('is-flying')) frame = requestAnimationFrame(paint);
+      if (!frame && !document.hidden) frame = requestAnimationFrame(render);
     }
 
-    function configure() {
-      const enabled = canAnimate() && !short.matches;
-      descent.classList.toggle('is-flying', enabled);
-      size = Math.max(1, descent.offsetHeight - viewport.offsetHeight);
-      painted = lastPoseTime = undefined;
-      if (enabled) {
-        wake();
-      } else {
-        progress = undefined;
-        for (const act of [work, apps]) {
-          act.hidden = act.inert = false;
-          act.style.removeProperty('opacity');
-        }
-        apps.style.removeProperty('transform');
-        apps.style.removeProperty('filter');
-      }
-    }
-
+    Promise.all(planes).then(bitmaps => { art = bitmaps; resize(); });
     addEventListener('scroll', wake, {passive:true});
-    addEventListener('resize', configure, {passive:true});
-    reduced.addEventListener('change', configure);
-    document.addEventListener('studio-motion', configure);
-    configure();
+    addEventListener('resize', resize, {passive:true});
+    new ResizeObserver(measure).observe(document.body);
+    document.addEventListener('visibilitychange', wake);
+    document.addEventListener('studio-motion', wake);
+    reduced.addEventListener('change', wake);
   }
 }
+
+function mountLandscape3D(canvas, T) {
+  const renderer = new T.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'});
+  renderer.outputColorSpace = T.SRGBColorSpace;
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(54, 1, .12, 110);
+  scene.fog = new T.FogExp2(0x111923, .027);
+  const progressUniform = {value:0};
+  const atmosphere = new T.Mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
+    depthTest:false, depthWrite:false,
+    uniforms:{progress:progressUniform},
+    vertexShader:'varying vec2 vUv; void main(){vUv=uv; gl_Position=vec4(position.xy,1.,1.);}',
+    fragmentShader:`
+      varying vec2 vUv;
+      uniform float progress;
+      void main() {
+        vec2 uv = vUv;
+        float dawn = exp(-8. * length((uv-vec2(.53,.58))*vec2(.8,1.5)));
+        float shaft = exp(-5. * length((uv-vec2(.51,.5))*vec2(2.5,.45)));
+        float rim = exp(-5. * length((uv-vec2(.51,.15))*vec2(.8,1.7)));
+        vec3 dark = vec3(.016,.024,.035);
+        vec3 sky = dark + dawn * vec3(.60,.29,.13);
+        vec3 cave = vec3(.027,.051,.077) + shaft * vec3(.12,.19,.24);
+        vec3 closing = dark + rim * vec3(.13,.064,.028);
+        vec3 color = mix(sky,cave,smoothstep(.25,.43,progress));
+        color = mix(color,closing,smoothstep(.65,.87,progress));
+        color *= 1. - .48 * smoothstep(.18,.78,length(uv-.5));
+        gl_FragColor=vec4(color,1.);
+      }`,
+  }));
+  atmosphere.frustumCulled = false;
+  atmosphere.renderOrder = -100;
+  scene.add(atmosphere, new T.HemisphereLight(0x94abc9,0x191128,1.35));
+  const dawn = new T.DirectionalLight(0xe2a171,2.4);
+  dawn.position.set(-12,10,-18);
+  const lantern = new T.PointLight(0x769dc4,55,14,2);
+  scene.add(dawn, lantern);
+
+  const stone = new T.MeshStandardMaterial({color:0x222833, roughness:.75, flatShading:true});
+  const wetStone = new T.MeshStandardMaterial({color:0x26313a, roughness:.36, metalness:.13, flatShading:true});
+  const silhouette = new T.MeshBasicMaterial({color:0x040609,fog:false});
+  const rockGeometry = new T.IcosahedronGeometry(1,1);
+  const peakGeometry = new T.ConeGeometry(1,2,7,3);
+  const tips = peakGeometry.attributes.position;
+  for (let i=0; i<tips.count; i++) {
+    const x=tips.getX(i), y=tips.getY(i), z=tips.getZ(i);
+    const fracture=.12*Math.sin(x*19+y*13+z*22);
+    tips.setXYZ(i,x+fracture,y+.45*Math.sin(z*8+x*3),z-fracture);
+  }
+  peakGeometry.computeVertexNormals();
+
+  function mesh(geometry, material, position, scale, rotation = 0) {
+    const object = new T.Mesh(geometry,material);
+    object.position.set(...position);
+    object.scale.set(...scale);
+    object.rotation.y = rotation;
+    scene.add(object);
+    return object;
+  }
+
+  for (let i=0; i<13; i++) {
+    const side = i%2 ? -1 : 1;
+    mesh(peakGeometry, stone, [side*(4.2 + (i%5)*2.2),-3,-8-i*1.65],
+      [3.5+i%3,4.5+i%4,3+i%3], i*.69);
+  }
+  mesh(peakGeometry, stone, [1.8,-2.5,-27],[8,11,6],.24);
+  mesh(rockGeometry, stone, [-2,-2.8,-7],[4.7,1.6,4.2],.2);
+  mesh(rockGeometry, silhouette, [-1.7,-.78,-8.1],[.13,.16,.13]);
+  mesh(new T.CylinderGeometry(.11,.16,.52,6), silhouette, [-1.7,-1.11,-8.1],[1,1,1]);
+  for (const x of [-1.77,-1.63]) {
+    mesh(new T.CylinderGeometry(.045,.04,.34,5), silhouette, [x,-1.5,-8.1],[1,1,1]);
+  }
+
+  for (let i=0; i<14; i++) {
+    const side = i%2 ? -1 : 1;
+    const z = -28-i*4.1;
+    mesh(rockGeometry, stone, [side*(5.3+i%3),1,z],[3.4,6.7,5.1],i*.8);
+    mesh(rockGeometry, wetStone, [side*(2.9+i%4),-3.45,z],[2.6,1.65,3.4],i*.4);
+    const tooth = mesh(peakGeometry, stone, [side*(1.3+i%4),4.5,z-1.2],[.75+i%3*.4,1.5+i%4*.36,1.2],i*.5);
+    tooth.rotation.z = Math.PI + side*.18;
+    mesh(rockGeometry, stone, [0,6.7,z],[5.2,2.65,5.3],i*.7);
+  }
+
+  const positions = [];
+  for (let i=0;i<140;i++) positions.push(Math.sin(i*68.3)*5,Math.cos(i*29.9)*3,-5-i/140*80);
+  const dustGeometry = new T.BufferGeometry();
+  dustGeometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  const dust = new T.Points(dustGeometry,new T.PointsMaterial({
+    color:0xeac99b,size:.07,transparent:true,opacity:.29,depthWrite:false,blending:T.AdditiveBlending,
+  }));
+  scene.add(dust);
+
+  const hero = document.querySelector('.hero');
+  const chapters = ['ecosystem','categories'].map(id => document.getElementById(id));
+  const clamp = n => Math.max(0,Math.min(1,n));
+  let bounds, progress, frame, lastTime;
+  let pointerX=0, pointerY=0, aimX=0, aimY=0, clock=0;
+  let painted = false;
+
+  function measure() {
+    bounds = [hero.getBoundingClientRect().bottom + scrollY,
+      ...chapters.map(element=>element.getBoundingClientRect().top + scrollY),
+      document.documentElement.scrollHeight - innerHeight];
+    wake();
+  }
+  function resize() {
+    renderer.setPixelRatio(Math.min(devicePixelRatio || 1,1.75));
+    renderer.setSize(innerWidth,innerHeight,false);
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    measure();
+  }
+  function wake() {
+    if (!frame && !document.hidden) frame=requestAnimationFrame(draw);
+  }
+  function draw(now) {
+    frame=0;
+    const [start,cave,closing,end] = bounds;
+    const scroll = scrollY;
+    const visible = scroll + innerHeight > start;
+    canvas.classList.toggle('is-visible', visible && painted);
+    if (!visible) { progress=lastTime=undefined; return; }
+    const segment = (a,b)=>clamp((scroll-a)/Math.max(1,b-a));
+    const target = .35*segment(start,cave)+.35*segment(cave,closing)+.3*segment(closing,end);
+    const motion = canAnimate();
+    const delta = lastTime === undefined ? 16.67 : Math.min(65,now-lastTime);
+    const weight = 1-.92**(delta/16.67);
+    lastTime=now;
+    progress = !motion || progress === undefined || Math.abs(target-progress)<.0005
+      ? target : progress+(target-progress)*weight;
+    aimX += ((motion ? pointerX : 0)-aimX)*weight;
+    aimY += ((motion ? pointerY : 0)-aimY)*weight;
+    camera.position.set(aimX*.72, .45+aimY*.42, 4-84*progress);
+    camera.rotation.set(-.024+aimY*.045,-aimX*.065,-aimX*.012);
+    lantern.position.set(0,2.8,camera.position.z-4);
+    dawn.intensity=2.4*(1-clamp(progress/.5));
+    lantern.intensity=65*clamp(progress/.35)*(1-.7*clamp((progress-.7)/.3));
+    scene.fog.color.setRGB(.018,.026,.038);
+    scene.fog.density=.025+.065*clamp((progress-.66)/.34);
+    progressUniform.value=progress;
+    if (motion) clock += delta;
+    dust.position.x=.35*Math.sin(clock*.00022);
+    dust.position.y=.4*Math.sin(clock*.00017);
+    renderer.render(scene,camera);
+    painted=true;
+    canvas.classList.add('is-visible');
+    if (motion) wake();
+    else lastTime=undefined;
+  }
+
+  addEventListener('scroll',wake,{passive:true});
+  addEventListener('resize',resize,{passive:true});
+  addEventListener('pointermove',event=>{
+    pointerX=clamp(event.clientX/innerWidth)*2-1;
+    pointerY=1-clamp(event.clientY/innerHeight)*2;
+  },{passive:true});
+  document.addEventListener('pointerout',event=>{
+    if (!event.relatedTarget) pointerX=pointerY=0;
+  });
+  for (const event of ['pointerup','pointercancel']) addEventListener(event,e=>{
+    if(e.pointerType==='touch') pointerX=pointerY=0;
+  },{passive:true});
+  document.addEventListener('visibilitychange',wake);
+  document.addEventListener('studio-motion',wake);
+  reduced.addEventListener('change',wake);
+  new ResizeObserver(measure).observe(document.body);
+  resize();
+  canvas.dataset.renderer='webgl';
+}
+
+function initializeHomeLandscape() {
+  const canvas = document.querySelector('.home-landscape');
+  if (canvas) {
+    const context = canvas.getContext('webgl2', {antialias:false,powerPreference:'high-performance'});
+    if (context) {
+      loadPortfolioThree().then(T=>mountLandscape3D(canvas,T)).catch(()=>{
+        const replacement=canvas.cloneNode();
+        canvas.replaceWith(replacement);
+        mountLandscapeFallback(replacement);
+      });
+    } else {
+      mountLandscapeFallback(canvas);
+    }
+  }
+}
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initializeHomeLandscape, {once:true});
+else initializeHomeLandscape();

@@ -64,59 +64,39 @@
    </div>
   </div>
  </section>
- <div class="cinema-layer home-wallpaper" aria-hidden="true">
-  <video class="cinema-film" data-film="loop" data-source="home-wallpaper.mp4" muted playsinline loop preload="none"></video>
- </div>
- <div class="home-descent" id="work">
-  <div class="descent-viewport">
-   <div class="descent-landscape" aria-hidden="true">
-    <div class="descent-plane descent-sky"></div>
-    <div class="descent-plane descent-mountain">
-     <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+ <canvas class="home-landscape" aria-hidden="true"></canvas>
+ <template id="home-landscape-art">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
       <defs><linearGradient id="descent-summit" x2=".15" y2="1"><stop stop-color="#6f453d"/><stop offset="1" stop-color="#101219"/></linearGradient></defs>
       <path fill="url(#descent-summit)" d="M0 552 176 439l96 30 103-109 61 36 85-68 55 15 153-126 38 46 31 23 52 76 34-12 95 67 55-48 98 66 73-6 235 124v347H0Z"/>
       <path fill="#12131a" d="m729 217 38 46 31 23 52 76 34-12 95 67 55-48 98 66 73-6 235 124v347H476l124-377 135-165-56 13 35-66-15-8Z"/>
       <path fill="#b77a5c" opacity=".18" d="m729 217-31 82-98 70-74 20 80-55 30-10Z"/>
      </svg>
-    </div>
-    <div class="descent-plane descent-ridge descent-ridge-left">
-     <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
       <path fill="#0c1017" d="M0 351 120 371l58 47 70-42 91 69 65 5 75 63 54 13 165 105 122 47v222H0Z"/>
       <path fill="#161921" d="m0 351 120 20 58 47 70-42 91 69 65 5 75 63 54 13 165 105-219-78-77-56-112 14-93-69L0 466Z"/>
      </svg>
-    </div>
-    <div class="descent-plane descent-ridge descent-ridge-right">
-     <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
       <path fill="#070a0e" d="M1440 359 1290 425l-43-21-90 74-73 18-90 83-55 9-167 117v195h668Z"/>
       <path fill="#202027" opacity=".6" d="m1440 359-150 66-43-21-90 74-73 18-90 83 94-51 87-20 96-46 169-22Z"/>
      </svg>
-    </div>
-    <div class="descent-plane descent-cliff">
-     <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
       <path fill="#040609" d="M0 696 98 686l112-39 127-4 77-34 110-8 77 14 133-1 44 28-49 13-32 48 64 56 166 11 154 51 158 8 101 71H0Z"/>
       <path fill="#17181d" d="m0 696 98-10 112-39 127-4 77-34 110-8 77 14 133-1 44 28-45-9-114 2-110-17-91 11-117 40-176 18Z"/>
       <g fill="#040609" transform="translate(665 561)"><ellipse cx="8" cy="7" rx="6" ry="7"/><path d="m3 15 10-1 5 16-3 4-2-9 1 15 3 17h-5L8 40l-3 17H0l3-19-1-10-4 10-4-2 4-16Z"/></g>
      </svg>
-    </div>
-    <div class="descent-cavern">
-     <div class="descent-plane descent-mist"></div>
-     <div class="descent-plane descent-ceiling">
-      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
        <path fill="#05080c" d="M0 0h1440v295l-82-65-56 55-18-128-47 43-22-85-49 22-46 194-26-145-35-28-35-19-18-49-44 8-29 45-35-57-77 40-41 136-24-160-85-2-26 69-27-79-46 18-40 89-27-45-39 145-26-167-34-55-52 1-71 62-36 148-23-134-45 40-35 98L0 418Z"/>
        <path fill="#243440" opacity=".57" d="m0 418 67-210-13 84 41-50 45-40 23 134 12-29-24-132-71 56-16-34Zm455-138 44-151 28 45 39-89-35 125-30-49Zm645 51 43-218 49-22 22 85-18-42-37 19Z"/>
       </svg>
-     </div>
-     <div class="descent-plane descent-floor">
-      <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+  <svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
        <defs><linearGradient id="descent-basalt" x2=".1" y2="1"><stop stop-color="#34454e"/><stop offset=".54" stop-color="#101821"/><stop offset="1" stop-color="#040609"/></linearGradient></defs>
        <path fill="url(#descent-basalt)" d="M0 673 74 632l78 11 58 79 75-39 80 41 39 71 119-75 81 18 61 63 115-12 91 37 65-87 86-29 61 40 108-83 69 27 48-75 84 7 48-52v326H0Z"/>
        <path fill="#080e15" d="m74 632 29 92-103 62v-113Zm211 51 37 89-112-50Zm238 37 42 101-161-26Zm499-10 25 109-111-80Zm238-16 48-75 84 7-56 54-30 86Z"/>
        <path fill="none" stroke="#6c8794" stroke-opacity=".42" d="m20 666 57-31 68 9m78 72 60-28 71 34m162 5 83 14 46 52m307-53 64-24 68 38m189-66 41-65 56 5"/>
       </svg>
-     </div>
-    </div>
-    <div class="descent-vignette"></div>
-   </div>
+ </template>
+ <div class="home-descent" id="work">
  <section class="studio-showcase" data-film-preview id="studio-showcase" aria-labelledby="showcase-title">
   <div class="showcase-layout">
    <div class="showcase-copy">
@@ -137,7 +117,7 @@
    </div>
   </div>
  </section>
- <section class="studio-showcase cinema-systems-home" aria-labelledby="ecosystem-title">
+ <section class="studio-showcase cinema-systems-home" id="ecosystem" aria-labelledby="ecosystem-title">
   <div class="showcase-layout">
    <div class="showcase-copy"><h2 id="ecosystem-title">Apps &amp; Ecosystem</h2><ul class="showcase-projects">
      <li><a id="showcase-pulse" data-project="pulse" href="?work=pulse"><strong>PULSE ERP</strong><span>Invoicing, inventory and cash flow</span><b aria-hidden="true">↗</b></a></li>
@@ -146,7 +126,6 @@
    </ul></div>
   </div>
  </section>
-  </div>
  </div>
 <!-- /portfolio -->
 <!-- portfolio:home,skills -->
@@ -190,7 +169,7 @@
 <!-- /portfolio -->
 <!-- portfolio:home -->
  <section class="section work-index" id="work-index" aria-labelledby="work-index-heading">
-  <div class="section-heading"><h2 id="work-index-heading">Browse by category</h2></div>
+  <div class="section-heading" id="categories"><h2 id="work-index-heading">Browse by category</h2></div>
   <div class="work-map-branches" aria-hidden="true"><span></span><span></span><span></span></div>
   <div class="work-index-grid">
    <section><h3><a href="?work=brand"><span class="work-map-title">Brands &amp; Concepts</span><span class="work-map-arrow" aria-hidden="true">↗</span></a></h3><p>Step inside QAMÉ, Meridian, After Hours and more.</p></section>
@@ -369,8 +348,8 @@
   <div class="brand-heading-copy">
    <h1>Brands &amp; Concepts</h1>
    <p>Brand worlds, product design and fashion collaborations.</p>
-   <a class="portal-link" href="#after-hours-portal">Enter the gallery ↓</a>
-   <a class="portal-link portal-other" href="#qame">QAMÉ coffee concept ↓</a>
+   <a class="portal-link" href="#after-hours-portal"><span>Enter the gallery</span> <b aria-hidden="true">↓</b></a>
+   <a class="portal-link portal-other" href="#qame"><span>QAMÉ coffee concept</span> <b aria-hidden="true">↓</b></a>
   </div>
   <div class="cinema-layer brand-heading-art" aria-hidden="true">
    <img class="cinema-poster" src="brand-hand-poster.webp" alt="">
@@ -397,7 +376,7 @@
     <div class="portal-story">
      <p class="portal-category">Extrait de Parfum</p>
      <p>Blue-black crystal catches the last trace of light.</p>
-     <a class="portal-link" href="after-hours/">Explore After Hours →</a>
+     <a class="portal-link" href="after-hours/"><span>Explore After Hours</span> <b aria-hidden="true">→</b></a>
     </div>
    </div>
   </section>
@@ -419,7 +398,7 @@
     <div class="portal-story">
      <p class="portal-category">Haute Horlogerie</p>
      <p>From the steady sweep of the seconds hand to the engraving on the reverse.</p>
-     <a class="portal-link" href="meridian/">Explore L. Calderis →</a>
+     <a class="portal-link" href="meridian/"><span>Explore L. Calderis</span> <b aria-hidden="true">→</b></a>
     </div>
    </div>
   </section>
@@ -446,7 +425,7 @@
      <p class="portal-category">Slow Wardrobe</p>
      <p>Attention fades. Good fabric doesn’t.</p>
      <p>Nothing extra. Everything considered.</p>
-     <a class="portal-link" href="https://www.instagram.com/lysseatelier/" target="_blank" rel="noopener noreferrer">Explore @lysseatelier →</a>
+     <a class="portal-link" href="https://www.instagram.com/lysseatelier/" target="_blank" rel="noopener noreferrer"><span>Explore @lysseatelier</span> <b aria-hidden="true">→</b></a>
      <div class="portal-lookbook" aria-label="Lysse Atelier lookbook">
       <a href="https://www.instagram.com/p/DULdYzQD0U8/" target="_blank" rel="noopener noreferrer">
        <img src="lysse-attention.webp" alt="A man in a washed blue shirt against a plaster wall" loading="lazy"><span>Attention fades</span>
@@ -478,7 +457,7 @@
     <div class="portal-story">
      <p class="portal-category">Moonlit coffee ritual</p>
      <p>A small cup. A different mood.</p>
-     <a class="portal-link" href="qame/">Explore QAMÉ →</a>
+     <a class="portal-link" href="qame/"><span>Explore QAMÉ</span> <b aria-hidden="true">→</b></a>
     </div>
    </div>
   </section>
@@ -497,7 +476,7 @@
     <div class="portal-story">
      <p class="portal-category">Studio Reel</p>
      <p>From the first sketch to the final stitch.</p>
-     <a class="portal-link" href="https://www.instagram.com/_fab_designer_studio/reels/" target="_blank" rel="noopener noreferrer">Explore FAB Designer Studio →</a>
+     <a class="portal-link" href="https://www.instagram.com/_fab_designer_studio/reels/" target="_blank" rel="noopener noreferrer"><span>Explore FAB Designer Studio</span> <b aria-hidden="true">→</b></a>
      <nav class="portal-reel-links" aria-label="Individual FAB reels">
       <a href="https://www.instagram.com/reel/Df81BJ-zKjc/" target="_blank" rel="noopener noreferrer">From stitch to outfit ↗</a><a href="https://www.instagram.com/reel/Df6yWSMzmKA/" target="_blank" rel="noopener noreferrer">Rayon collection ↗</a><a href="https://www.instagram.com/reel/DfPthflTMrU/" target="_blank" rel="noopener noreferrer">Fashion training ↗</a><a href="https://www.instagram.com/reel/DfPHyL9zjRk/" target="_blank" rel="noopener noreferrer">The making process ↗</a><a href="https://www.instagram.com/reel/Df9TRSjAZ8h/" target="_blank" rel="noopener noreferrer">Children’s dresses ↗</a>
      </nav>
@@ -527,7 +506,7 @@
   <p class="closing-tease">Some things stay under wraps.</p>
   <p class="closing-soon gold-wave">Coming Soon</p>
  </div>
- <div class="closing-brand">
+ <div class="closing-brand" id="closing">
   <div class="closing-wordmark" aria-label="ATW. Studio"><strong>ATW.</strong><span>STUDIO</span></div>
   <div class="closing-contacts">
     <nav class="footer-links" aria-label="Contact links"><span class="closing-guide-slot" aria-hidden="true"><span class="contact-guide" aria-hidden="true"><img src="contact-look.webp" alt=""><img src="contact-email.webp" alt=""><img src="contact-whatsapp.webp" alt=""></span></span><a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com" target="_blank" rel="noopener noreferrer" aria-label="Email" title="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="m3 7 9 6 9-6"/></svg></a><a href="https://wa.me/971524381749" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.5L3.5 20.5l1.2-4.3a8.5 8.5 0 1 1 15.8-4.4Z"/><path d="M9 8.5c-.7 0-1.2.7-1 1.6.5 2.6 2.5 4.6 5.1 5.4 1 .3 2.1 0 2.7-1 .2-.4.2-.6-.2-.8l-1.8-.9c-.3-.1-.4 0-.6.2l-.6.7c-1.3-.6-2.4-1.7-2.9-3l.5-.5c.2-.2.2-.4.1-.6l-.7-1.5c-.1-.3-.3-.4-.6-.4Z" fill="currentColor" stroke="none"/></svg></a><a href="https://www.linkedin.com/in/anjalowilson" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10v9m5 0v-9m0 4a4 4 0 0 1 8 0v5"/><circle cx="5" cy="6" r="1" fill="currentColor" stroke="none"/></svg></a></nav>
