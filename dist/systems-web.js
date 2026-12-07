@@ -132,7 +132,21 @@
   }
 
   const dew=[];
-  const webCenters=[vector(2.3,.5,0),...hubs.map(hub=>hub.center),vector(2.1,0,-74)];
+  const finalCenter=vector(0,0,-74);
+  const finalThread=new T.LineCurve3(hubs.at(-1).center,finalCenter);
+  const finalSilk=silk([finalThread.getPoints(36)],.4,5).geometry;
+  const engaged=silk(Array.from({length:8},(_,i)=>{
+    const angle=i*Math.PI/4;
+    return new T.LineCurve3(finalCenter,vector(Math.cos(angle)*2.4,Math.sin(angle)*2.1,-74)).getPoints(12);
+  }),.24).geometry;
+  const centerGlow=new T.Mesh(new T.TorusGeometry(.55,.012,6,48),
+    new T.MeshBasicMaterial({color:teal,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  centerGlow.position.copy(finalCenter);
+  centerGlow.visible=false;
+  scene.add(centerGlow);
+  engaged.setDrawRange(0,0);
+  finalSilk.setDrawRange(0,0);
+  const webCenters=[vector(2.3,.5,0),...hubs.map(hub=>hub.center),finalCenter];
   webCenters.forEach((center,layer) => {
     const spokes=12, rings=8;
     const point=(ray,r) => {
@@ -210,8 +224,8 @@
   edgeLight.position.set(-3,7,8); scene.add(edgeLight);
   const rimLight=new T.DirectionalLight(0xffa86c,2.25);
   rimLight.position.set(5,-2,1); scene.add(rimLight);
-  const darkShell=new T.MeshStandardMaterial({color:0x161b22,metalness:.56,roughness:.27});
-  const copperShell=new T.MeshStandardMaterial({color:copper,metalness:.64,roughness:.36});
+  const darkShell=new T.MeshStandardMaterial({color:0x1c1a1b,metalness:.04,roughness:.88});
+  const copperShell=new T.MeshStandardMaterial({color:0x684332,metalness:.02,roughness:.91});
   const spider=new T.Group();
   scene.add(spider);
   const sphere=new T.SphereGeometry(1,20,12);
@@ -221,13 +235,62 @@
     part.position.set(x,y,z); part.scale.set(sx,sy,sz); spider.add(part);
     return part;
   }
-  joint(darkShell,-.25,0,0,.42,.29,.26);
-  joint(copperShell,-.33,0,.12,.30,.22,.18);
-  joint(darkShell,.27,0,0,.25,.19,.20);
-  const eyes=new T.MeshBasicMaterial({color:0xffd0a1});
+  const follicle=new T.ConeGeometry(1,1,3);
+  follicle.translate(0,.5,0);
+  const bristleMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:.9});
+  const shellMaterial=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,side:T.FrontSide,
+    vertexShader:`
+      varying vec3 furNormal; varying vec3 fuzz;
+      void main(){
+        fuzz=position*105.; furNormal=normalize(normalMatrix*normal);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`
+      varying vec3 furNormal; varying vec3 fuzz;
+      void main(){
+        float grain=fract(sin(dot(floor(fuzz),vec3(12.9898,78.233,35.37)))*43758.5453);
+        float rim=pow(1.-abs(furNormal.z),2.);
+        gl_FragColor=vec4(mix(vec3(.13,.08,.06),vec3(.55,.42,.32),rim),step(.71,grain)*(.16+rim*.31));
+        #include <colorspace_fragment>
+      }`,
+  });
+  const follicleTransform=new T.Object3D();
+  const follicleColor=new T.Color();
+  const direction=vector(0,0,0);
+  const noise=i=>{const v=Math.sin(i*127.18+19.73)*43758.5453;return v-Math.floor(v);};
+  function addBristles(parent,count,body){
+    const hairs=new T.InstancedMesh(follicle,bristleMaterial,count);
+    for(let i=0;i<count;i++){
+      const angle=i*2.399963;
+      const y=body ? 1-2*(i+.5)/count : -.45+.90*noise(i+6);
+      const r=body?Math.sqrt(1-y*y):.865+.27*y;
+      direction.set(Math.cos(angle)*r,body?y:.025,Math.sin(angle)*r);
+      follicleTransform.position.set(direction.x,y,direction.z);
+      direction.normalize();
+      follicleTransform.quaternion.setFromUnitVectors(up,direction);
+      const width=body?.009:.027;
+      follicleTransform.scale.set(width,(body?.08:.27)*(1+noise(i+8)),width);
+      follicleTransform.updateMatrix();
+      hairs.setMatrixAt(i,follicleTransform.matrix);
+      hairs.setColorAt(i,follicleColor.setHex(i%5===0?0x9b624a:i%3===0?0x533a34:0x282326));
+    }
+    parent.add(hairs);
+    if(body)for(const radius of [1.017,1.038]){
+      const shell=new T.Mesh(sphere,shellMaterial);
+      shell.scale.setScalar(radius);
+      parent.add(shell);
+    }
+  }
+  const abdomen=joint(darkShell,-.28,0,0,.47,.34,.30);
+  const thorax=joint(copperShell,.24,0,0,.29,.24,.22);
+  addBristles(abdomen,620,true);
+  addBristles(thorax,330,true);
+  const eyes=new T.MeshBasicMaterial({color:0xc29e85});
+  const palps=[];
   for(const side of [-1,1]) {
-    joint(eyes,.43,side*.068,.12,.027,.027,.027);
-    joint(copperShell,.50,side*.102,0,.095,.035,.047);
+    joint(eyes,.43,side*.055,.13,.019,.019,.019);
+    palps.push(joint(copperShell,.48,side*.13,.01,.116,.039,.052));
   }
   const legs=[];
   for(const side of [-1,1]) for(let i=0;i<4;i++){
@@ -235,6 +298,7 @@
     const upper=new T.Mesh(bone,copperShell), lower=new T.Mesh(bone,darkShell);
     const knee=joint(darkShell,0,0,0,.043,.043,.043);
     spider.add(lower,upper);
+    addBristles(upper,58,false); addBristles(lower,48,false);
     legs.push({side,i,hip,upper,lower,knee});
   }
 
@@ -245,12 +309,13 @@
     mesh.scale.set(radius,delta.length(),radius);
     mesh.quaternion.setFromUnitVectors(up,delta.normalize());
   }
-  function stepSpider(time) {
+  function stepSpider(time, weaving) {
     for(const leg of legs){
       const {side,i,hip,upper,lower,knee}=leg;
-      const phase=time*7+i*1.72+(side===1?Math.PI:0);
-      foot.set(hip.x+(.5-i*.29)+.23*Math.cos(phase),
-        side*(.83+.23*Math.sin((i+.35)*.8)),-.22+.23*Math.max(0,Math.sin(phase)));
+      const phase=time*(weaving?3.1:7)+i*1.72+(side===1?Math.PI:0);
+      const reach=weaving?(i<2?.13:.035):.23;
+      foot.set(hip.x+(.5-i*.29)+reach*Math.cos(phase),
+        side*(.83+.23*Math.sin((i+.35)*.8)),-.22+reach*Math.max(0,Math.sin(phase)));
       delta.subVectors(foot,hip);
       const distance=delta.length(), fore=.64, hind=.77;
       delta.multiplyScalar(1/distance);
@@ -275,8 +340,9 @@
 
   const stops=[0,.15,.32,.50,.68,.84,1];
   const cameraStops=[0,.235,.41,.59,.76,.92,1];
-  const route=new T.CatmullRomCurve3([vector(0,0,0), ...hubs.map(h=>h.center.clone()),vector(2.3,.05,-67)]);
+  const route=new T.CatmullRomCurve3([vector(0,0,0), ...hubs.map(h=>h.center.clone()),vector(0,0,-72)]);
   const screenPoint=vector(0,0,0), traveler=vector(0,0,0), aim=vector(0,0,0), projected=vector(0,0,0);
+  let heading=0, angularVelocity=0;
   let width=1,height=1,scrollEnd=1, progress=0, targetProgress=0;
   let hovered=-1,pinned=-1,selected=-1,frame=0,last=0,time=0,paused=false,contextLost=false;
   let previousPointerTime=-100;
@@ -351,6 +417,17 @@
     if(moving)time+=dt;
     uniforms.clock.value=time;
     progress=moving?progress+(targetProgress-progress)*(1-Math.pow(.94,dt*60)):targetProgress;
+    if(Math.abs(targetProgress-progress)<.0002)progress=targetProgress;
+    const approach=ease((progress-.85)/.15);
+    finalSilk.setDrawRange(0,2*Math.floor(36*approach));
+    engaged.setDrawRange(0,approach>.99?engaged.attributes.position.count:0);
+    centerGlow.visible=approach>.83;
+    centerGlow.material.opacity=ease((approach-.83)/.17)*(.32+.25*Math.sin(time*3.1)**2);
+    const tension=engaged.attributes.strength;
+    if(approach>.99){
+      tension.array.fill(.25+.13*Math.sin(time*3.1));
+      tension.needsUpdate=true;
+    }
     let index=0;
     while(index<5&&progress>cameraStops[index+1])index++;
     const segment=clamp((progress-cameraStops[index])/(cameraStops[index+1]-cameraStops[index]),0,1);
@@ -389,17 +466,32 @@
       const x=T.MathUtils.lerp(endpoint.x,next.x,across)+ (mobile?18:42);
       const y=T.MathUtils.lerp(endpoint.y,next.y,across)-openingOffset-(mobile?85:105);
       projectToSilk(x,y,1,traveler);
+    }else if(progress>=.85){
+      finalThread.getPoint(approach,traveler);
     }else{
       route.getPoint(Math.min(.997,path+.086),traveler);
       traveler.x+=mobile?.32:1.05;
       traveler.y+=mobile?.72:1.65;
       traveler.z+=1.25;
     }
+    const vx=traveler.x-spider.position.x,vy=traveler.y-spider.position.y;
+    if(vx*vx+vy*vy>.000006){
+      const turn=Math.atan2(vy,vx)-heading;
+      const error=Math.atan2(Math.sin(turn),Math.cos(turn));
+      angularVelocity+=(error*9-angularVelocity)*(1-Math.exp(-dt*11));
+    }else angularVelocity*=Math.exp(-dt*8);
+    if(moving)heading+=angularVelocity*dt;
     spider.position.lerp(traveler,moving?.19:1);
+    if(approach===1&&spider.position.distanceToSquared(finalCenter)<.000004)spider.position.copy(finalCenter);
     spider.scale.setScalar(mobile?.72:1);
     const tracking=Math.abs(pointer.x)<=1&&Math.abs(pointer.y)<=1;
-    spider.rotation.set(.13,tracking?-pointer.x*.12:0,-.22+(tracking?pointer.y*.25:0));
-    stepSpider(time);
+    projected.copy(spider.position).project(camera);
+    const cursorHeading=Math.atan2(pointer.y-projected.y,(pointer.x-projected.x)*camera.aspect)-heading;
+    const look=tracking?clamp(Math.sin(cursorHeading),-.7,.7):0;
+    spider.rotation.set(.13,0,heading);
+    thorax.rotation.z=look*.29;
+    palps.forEach((palp,i)=>{palp.rotation.z=look*.62+(i?1:-1)*Math.sin(time*3.1)*.16;});
+    stepSpider(time,approach>.98);
     let strands=0;
     for(let i=0;i<letters.length;i++){
       const p=ease((reveal-.48-i*.32)/.83);

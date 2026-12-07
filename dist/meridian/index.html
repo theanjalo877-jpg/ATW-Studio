@@ -219,6 +219,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const sections = [...document.querySelectorAll('.sequence')];
   const preview = document.querySelector('.collection-watch');
   const portal = preview?.closest('.brand-portal');
+  const previewPixelLimit=()=>portal?(innerWidth<=768?1.75:2.25):2.5;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
@@ -226,7 +227,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   if (!gl) return;
   const T = window.THREE;
   const render = new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
-  render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+  render.setPixelRatio(Math.min(window.devicePixelRatio || 1, previewPixelLimit()));
   render.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(36,1,.1,115);
@@ -840,7 +841,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       const {clientWidth:w,clientHeight:h}=preview;
       if(!w||!h||contextLost)return;
-      const nextRatio=Math.min(window.devicePixelRatio || 1, 2.5);
+      const nextRatio=Math.min(window.devicePixelRatio || 1, previewPixelLimit());
       if(w===width&&h===height&&ratio===nextRatio)return;
       width=w;height=h;ratio=nextRatio;
       camera.aspect=w/h;
@@ -867,21 +868,26 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       signatureAge+=delta/1000;
       last=now;
       draw();
-      frame=requestAnimationFrame(play);
+      if(!portal)frame=requestAnimationFrame(play);
     }
     function sync(){
       cancelAnimationFrame(frame);
       frame=0;
       last=0;
-      if(visible&&(!portal||portal.hasAttribute('data-portal-active'))&&!reduce.matches&&!contextLost&&!document.hidden&&!document.body.classList.contains('motion-paused')){
-        frame=requestAnimationFrame(play);
+      if(!portal&&visible&&!reduce.matches&&!contextLost&&!document.hidden&&!document.body.classList.contains('motion-paused')){
+        if(!portal)frame=requestAnimationFrame(play);
       }
     }
     new ResizeObserver(fit).observe(inspection ? preview : card);
     new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();}).observe(preview);
     reduce.addEventListener('change',sync);
     document.addEventListener('studio-motion',sync);
-    if(portal)document.addEventListener('brand-portal-visibility',sync);
+    if(portal){
+      document.addEventListener('brand-portal-visibility',sync);
+      portal.addEventListener('brand-portal-frame',event=>{
+        if(visible&&!contextLost&&portal.hasAttribute('data-portal-active'))play(event.detail.now);
+      });
+    }
     document.addEventListener('visibilitychange',sync);
     canvas.addEventListener('webglcontextlost',event=>{
       event.preventDefault();contextLost=true;delete preview.dataset.ready;sync();

@@ -284,7 +284,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const inspectionPreview = mount.hasAttribute('data-inspection');
   const floatingPreview = orbit || inspectionPreview;
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const pixelLimit = () => portal ? (innerWidth <= 768 ? 1.75 : 2.25) : 2;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelLimit()));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.18;
@@ -1070,7 +1071,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     if (!width || !height) return;
     const displayRatio = window.devicePixelRatio || 1;
     const minRatio = width > 768 && story ? 1.5 : 1;
-    const dpr = Math.min(2, Math.max(displayRatio, minRatio), 3840 / width, 2160 / height);
+    const dpr = Math.min(pixelLimit(), Math.max(displayRatio, minRatio), 3840 / width, 2160 / height);
     if (width === renderWidth && height === renderHeight && renderer.getPixelRatio() === dpr) return;
     renderWidth = width;
     renderHeight = height;
@@ -1221,7 +1222,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       inspectPointer();
     }
     render();
-    frame = requestAnimationFrame(update);
+    if (!portal) frame = requestAnimationFrame(update);
   }
 
   mount.append(renderer.domElement);
@@ -1238,9 +1239,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     visible = inViewport && (!portal || (portal.hasAttribute('data-portal-active') && !document.hidden));
     cancelAnimationFrame(frame);
     previous = 0;
-    if (visible && (!portal || (!reduced.matches && !document.body.classList.contains('motion-paused')))) {
-      frame = requestAnimationFrame(update);
-    } else storm?.clearFlash();
+    if (visible && !portal) frame = requestAnimationFrame(update);
+    else if (!visible) storm?.clearFlash();
   }
   const visibility = new IntersectionObserver(([entry]) => {
     inViewport = entry.isIntersecting && entry.intersectionRatio > 0;
@@ -1249,6 +1249,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   visibility.observe(orbit && !inspectionPreview ? interaction : mount);
   if (portal) {
     document.addEventListener('brand-portal-visibility', syncVisibility, options);
+    portal.addEventListener('brand-portal-frame', event => {
+      if(visible)update(event.detail.now);
+    }, options);
     document.addEventListener('visibilitychange', syncVisibility, options);
     document.addEventListener('studio-motion', syncVisibility, options);
     reduced.addEventListener('change', syncVisibility, options);

@@ -1563,7 +1563,7 @@ body[data-portfolio-page="brand"] .brand-heading { background:#07080a; }
 .portal-media .portal-poster { object-fit:contain; }
 .portal-media:has([data-ready]) .portal-poster { visibility:hidden; }
 .portal-media .collection-canvas { width:100%; height:100%; display:block; }
-.portal-media :is(.fragrance-preview,.collection-watch,.portal-poster) { transform:scale(calc(.82 + .18 * var(--zoom))); }
+.portal-media :is(.fragrance-preview,.collection-watch,.portal-poster) { transform:translate3d(0,0,0) scale(calc(.82 + .18 * var(--zoom))); }
 .portal-editorial {
   overflow:hidden; perspective:900px; isolation:isolate;
   background:radial-gradient(ellipse at 26% 19%,#ede6da,#887564 56%,#1c1915);
@@ -1571,11 +1571,11 @@ body[data-portfolio-page="brand"] .brand-heading { background:#07080a; }
 .portal-editorial :is(.portal-plaster,.portal-photo) { position:absolute; object-fit:cover; }
 .portal-plaster {
   inset:0; width:100%; height:100%; object-position:left center; opacity:.55;
-  transform:translateY(calc(-.15 * var(--photo-depth))) scale(1.12);
+  transform:translate3d(0,calc(-.15 * var(--photo-depth)),0) scale(1.12);
 }
 .portal-photo-primary {
   inset:8% 24%; width:52%; height:84%; object-position:51% 38%;
-  transform:translateZ(var(--photo-depth)) scale(calc(.47 + .53 * var(--zoom)));
+  transform:translate3d(0,0,var(--photo-depth)) scale(calc(.47 + .53 * var(--zoom)));
   box-shadow:0 14px 40px #1c191566;
 }
 .portal-photo-detail,.portal-photo-moment { width:32%; height:52%; opacity:.9; filter:blur(.8px); }
@@ -1731,3 +1731,47 @@ body.portfolio[data-portfolio-page="home"] :is(.home-descent,.studio-showcase,.s
 body.portfolio[data-portfolio-page="home"] .closing-film { margin-block-start:0!important; }
 html:has(body.portfolio[data-portfolio-page="home"]),
 body.portfolio[data-portfolio-page="home"] main { overflow-x:clip; }
+
+/* Pearl highlights keep every phase readable against the landscape. */
+body.portfolio[data-portfolio-page="home"] main :is(h1,h2,h3,.work-map-title) {
+  color:#f5f7fa;
+  background:none; -webkit-text-fill-color:currentColor;
+  text-shadow:0 2px 26px rgba(4,6,9,.96);
+}
+@media (prefers-reduced-motion:no-preference) {
+  body.portfolio[data-portfolio-page="home"]:not(.motion-paused) main :is(h2,h3,.work-map-title) {
+    animation:home-pearl-wave 9s ease-in-out infinite;
+  }
+  body.portfolio[data-portfolio-page="home"] main h3 { animation-delay:-2s!important; }
+  @keyframes home-pearl-wave {
+    0%,100% { color:#f5f7fa; text-shadow:0 2px 26px rgba(4,6,9,.96); }
+    25% { color:#fff; text-shadow:0 2px 26px rgba(4,6,9,.96),0 0 14px #ffffff33; }
+    50% { color:#dce6f2; text-shadow:0 2px 26px rgba(4,6,9,.96),0 0 14px #dce6f24a; }
+    75% { color:#e8c9a0; text-shadow:0 2px 26px rgba(4,6,9,.96),0 0 16px #e8c9a04a; }
+  }
+}
+
+.portal-gallery.is-choreographed .portal-stage > [data-portal-active] { will-change:opacity; }
+.portal-gallery [data-portal-active] :is(.portal-ambient,.portal-photo,.portal-frame,.portal-media > .collection-watch,.portal-media > .fragrance-preview) {
+  will-change:transform;
+  backface-visibility:hidden;
+}
+.portal-gallery .portal-ambient { transform:translate3d(0,0,0) scale(var(--ambient-scale)); }
+.portal-fab .portal-aperture {
+  width:min(440px,86vw,100%);
+  height:min(68vh,640px);
+  aspect-ratio:auto;
+}
+.portal-gallery .portal-fab .portal-reel { object-fit:contain; }
+@media(max-width:768px) {
+  .portal-fab .portal-aperture { height:min(68vh,640px,max(16svh,calc(100svh - 15.5rem))); }
+}
+body.portfolio[data-portfolio-page="home"] :is(.skills-letter,.work-map-title) {
+  background:none; color:inherit; -webkit-text-fill-color:currentColor;
+}
+@media(prefers-reduced-motion:no-preference) {
+  body.portfolio[data-portfolio-page="home"]:not(.motion-paused) .skills-showcase.is-visible .skills-letter {
+    animation:home-pearl-wave 9s ease-in-out infinite;
+    animation-delay:calc(var(--letter) * 74ms - 3s);
+  }
+}

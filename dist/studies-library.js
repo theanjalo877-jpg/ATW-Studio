@@ -47,23 +47,71 @@
   scene.add(corridor);
 
   const frame = new T.MeshStandardMaterial({color:0x65514c,metalness:.54,roughness:.48});
-  const book = new T.MeshStandardMaterial({color:0xffffff,metalness:.28,roughness:.54});
-  const foil = new T.MeshBasicMaterial({color:0xffffff});
   const glow = new T.MeshBasicMaterial({color:0x9c5b35});
   const box = new T.BoxGeometry();
   const color = new T.Color();
-  const bookColors = [0x3b2926,0x574033,0x423630,0x262e38,0x594239,0x54302b,0x293833,0x6a5142];
-  const foilColors = [0x79523d,0xaa704b,0x875638,0x665449,0x946943];
+  const bookColors=[0x231712,0x2e1416,0x121a26,0x181a1e];
+  const parchment=0xd8cfc0;
   const random = i => {
     const n = Math.sin(i*128.53+72.91)*42758.5453;
     return n-Math.floor(n);
   };
+  function bindingTexture(kind) {
+    const canvas=document.createElement('canvas');
+    canvas.width=256; canvas.height=512;
+    const ink=canvas.getContext('2d');
+    ink.fillStyle=kind==='pages'?'#e6e0d7':'#e3dbd4';
+    ink.fillRect(0,0,256,512);
+    if(kind==='catalog'||kind==='title'){
+      ink.fillStyle=kind==='catalog'?'#352a23':'#71502b';
+      ink.textAlign='center'; ink.textBaseline='middle';
+      ink.font=kind==='catalog'?'bold 58px Georgia':'bold 57px Georgia';
+      if(kind==='catalog'){
+        ink.strokeStyle='#968372'; ink.lineWidth=8; ink.strokeRect(14,14,228,484);
+        ['ATW','641.5','VOL. I'].forEach((word,i)=>ink.fillText(word,128,148+i*101));
+      }else{
+        ink.fillText('ARCHIVE',128,256,230);
+      }
+    }else if(kind==='pages'){
+      for(let y=0;y<512;y++){
+        ink.fillStyle=`rgba(65,40,27,${random(y)*.29})`;
+        ink.fillRect(0,y,256,1);
+      }
+    }else if(kind==='cloth'){
+      for(let x=0;x<256;x+=3){
+        ink.fillStyle=x%2?'#b9b2ab':'#f2eae3';
+        ink.fillRect(x,0,1,512);
+      }
+      for(let y=0;y<512;y+=3){
+        ink.fillStyle='rgba(64,48,40,.15)';
+        ink.fillRect(0,y,256,1);
+      }
+    }else{
+      for(let i=0;i<7500;i++){
+        ink.fillStyle=i%2?'#40322a24':'#fff9ee50';
+        const x=random(i)*256,y=random(i+6011)*512;
+        ink.fillRect(x,y,1+random(i+31)*3,1+random(i+23)*2);
+      }
+    }
+    const texture=new T.CanvasTexture(canvas);
+    texture.colorSpace=T.SRGBColorSpace;
+    texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    return texture;
+  }
+  const covers=['leather','cloth'].map(kind=>{
+    const map=bindingTexture(kind);
+    return new T.MeshStandardMaterial({color:0xffffff,map,bumpMap:map,bumpScale:.012,roughness:.82});
+  });
+  const paper=new T.MeshStandardMaterial({color:0xffffff,map:bindingTexture('pages'),roughness:.96});
+  const foil=new T.MeshStandardMaterial({color:0xc79a5a,map:bindingTexture('title'),metalness:.4,roughness:.58});
+  const labels=new T.MeshStandardMaterial({color:0xb8ac95,map:bindingTexture('catalog'),roughness:.9});
+  const tilt=new T.Quaternion(),unitX=new T.Vector3(1,0,0);
   function batch(parts,material) {
     const mesh = new T.InstancedMesh(box,material,parts.length);
-    parts.forEach(([x,y,z,w,h,d,angle,paint],i) => {
+    parts.forEach(([x,y,z,w,h,d,angle,paint,lean=0],i) => {
       position.set(x,y,z);
       scale.set(w,h,d);
-      rotation.setFromAxisAngle(unitZ,angle);
+      rotation.setFromAxisAngle(unitZ,angle).multiply(tilt.setFromAxisAngle(unitX,lean));
       transform.compose(position,rotation,scale);
       mesh.setMatrixAt(i,transform);
       if(paint!==undefined)mesh.setColorAt(i,color.setHex(paint));
@@ -139,12 +187,12 @@
   const loopSpan = span*count;
   function makeBay(index) {
     const bay = new T.Group();
-    const structure=[], books=[], trims=[], shelfLights=[], strings=[], along=[], tint=[];
+    const structure=[], bindings=[[],[]], pages=[], trims=[], catalog=[], shelfLights=[], strings=[], along=[], tint=[];
     // Four inward-facing bookshelf walls are assembled in the same local coordinates.
     for(let side=0;side<4;side++){
       const angle=side*Math.PI/2;
       const c=Math.cos(angle), s=Math.sin(angle);
-      const add=(parts,x,y,z,w,h,d,paint) => parts.push([x*c-y*s,x*s+y*c,z,w,h,d,angle,paint]);
+      const add=(parts,x,y,z,w,h,d,paint,lean) => parts.push([x*c-y*s,x*s+y*c,z,w,h,d,angle,paint,lean]);
       for(const boundary of [-5.3,5.3]){
         add(structure,5.06,boundary,0,.32,.29,span-.32);
         add(structure,5.01,0,boundary*1.28,.43,10.7,.28);
@@ -159,14 +207,24 @@
           if(random(seed+33)<.063)continue;
           const z=-6.55+i*.288, h=.44+random(seed)*.82, w=.106+random(seed+2)*.15;
           const front=4.94+random(seed+5)*.17;
-          add(books,front+.19,y+.058+h*.5,z,.38,h,w,bookColors[seed%bookColors.length]);
-          const finish=foilColors[seed%foilColors.length];
-          add(trims,front-.008,y+.13,z,.017,.026,w*.80,finish);
-          if(i%3!==0)add(trims,front-.008,y+h*.69,z,.017,.019,w*.65,finish);
+          const depth=.28+random(seed+15)*.21;
+          const lean=(random(seed+29)-.5)*.08;
+          const binding=bindings[seed%2], dye=bookColors[Math.floor(random(seed+2)*4)];
+          const part=(parts,x,cy,cz,dx,dy,dz,paint)=>
+            add(parts,front+x,y+.06+cy*Math.cos(lean)-cz*Math.sin(lean),
+              z+cy*Math.sin(lean)+cz*Math.cos(lean),dx,dy,dz,paint,lean);
+          part(binding,.025,h*.5,0,.05,h,w,dye);
+          for(const side of [-1,1])part(binding,depth*.5,h*.5,side*(w-.015)*.5,depth,h,.015,dye);
+          part(pages,depth*.5,h*.5,0,depth-.07,h-.036,w-.038,parchment);
+          for(const hub of [.16,.79])part(binding,-.004,h*hub,0,.019,.023,w*.94,dye);
+          part(trims,-.012,h*.59,0,.004,.032,w*.71);
+          part(trims,-.012,h*.64,0,.004,.010,w*.52);
+          if(seed%4===0)part(catalog,-.013,h*.09,0,.004,.04,w*.66);
         }
       }
     }
-    bay.add(batch(structure,frame),batch(books,book),batch(trims,foil),batch(shelfLights,glow));
+    bay.add(batch(structure,frame),batch(pages,paper),batch(trims,foil),batch(catalog,labels),batch(shelfLights,glow));
+    bindings.forEach((parts,i)=>bay.add(batch(parts,covers[i])));
     for(let corner=0;corner<4;corner++){
       const x=corner<2?-1:1, y=corner%2?-1:1;
       for(let thread=0;thread<4;thread++){

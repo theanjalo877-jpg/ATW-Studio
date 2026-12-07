@@ -1092,11 +1092,44 @@ function mountLandscape3D(canvas, T) {
   }
   mesh(peakGeometry, stone, [1.8,-2.5,-27],[8,11,6],.24);
   mesh(rockGeometry, stone, [-2,-2.8,-7],[4.7,1.6,4.2],.2);
-  mesh(rockGeometry, silhouette, [-1.7,-.78,-8.1],[.13,.16,.13]);
-  mesh(new T.CylinderGeometry(.11,.16,.52,6), silhouette, [-1.7,-1.11,-8.1],[1,1,1]);
-  for (const x of [-1.77,-1.63]) {
-    mesh(new T.CylinderGeometry(.045,.04,.34,5), silhouette, [x,-1.5,-8.1],[1,1,1]);
-  }
+  const lookout=new T.Shape();
+  lookout.moveTo(-.09,0);
+  lookout.lineTo(-.18,0); lookout.quadraticCurveTo(-.198,.021,-.157,.038);
+  lookout.lineTo(-.118,.069); lookout.lineTo(-.09,.42);
+  lookout.quadraticCurveTo(-.173,.398,-.199,.425);
+  lookout.quadraticCurveTo(-.142,.55,-.143,.65);
+  lookout.quadraticCurveTo(-.169,.563,-.206,.54);
+  lookout.quadraticCurveTo(-.246,.54,-.227,.591);
+  lookout.lineTo(-.188,.741);
+  lookout.quadraticCurveTo(-.163,.795,-.077,.817);
+  lookout.lineTo(-.048,.86);
+  lookout.quadraticCurveTo(-.115,.967,-.037,1.016);
+  lookout.quadraticCurveTo(.049,1.052,.086,.962);
+  lookout.lineTo(.105,.926); lookout.lineTo(.078,.918);
+  lookout.quadraticCurveTo(.09,.877,.04,.861);
+  lookout.lineTo(.047,.821);
+  lookout.quadraticCurveTo(.141,.8,.163,.721);
+  lookout.lineTo(.191,.617); lookout.quadraticCurveTo(.2,.581,.167,.572);
+  lookout.lineTo(.128,.62); lookout.quadraticCurveTo(.145,.51,.176,.48);
+  lookout.quadraticCurveTo(.13,.442,.085,.447);
+  lookout.lineTo(.105,.28); lookout.lineTo(.12,.058);
+  lookout.quadraticCurveTo(.199,.034,.185,.003);
+  lookout.lineTo(.084,.003); lookout.lineTo(.057,.035);
+  lookout.lineTo(.005,.404); lookout.lineTo(-.035,.244);
+  lookout.lineTo(-.069,.021); lookout.closePath();
+  const coatBreeze={value:0};
+  silhouette.onBeforeCompile=shader=>{
+    shader.uniforms.coatBreeze=coatBreeze;
+    shader.vertexShader='uniform float coatBreeze;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+      #include <begin_vertex>
+      float hem=smoothstep(.35,.43,position.y)*(1.-smoothstep(.47,.62,position.y));
+      float looseEdge=smoothstep(.075,.18,abs(position.x));
+      transformed.x+=hem*looseEdge*coatBreeze*.019;
+      transformed.z+=hem*looseEdge*coatBreeze*.012;
+    `);
+  };
+  const person=new T.ExtrudeGeometry(lookout,{depth:.058,bevelEnabled:true,bevelSize:.01,bevelThickness:.014,bevelSegments:2});
+  mesh(person,silhouette,[-1.7,-1.67,-8.1],[1,1,1],-.24);
 
   for (let i=0; i<14; i++) {
     const side = i%2 ? -1 : 1;
@@ -1166,6 +1199,7 @@ function mountLandscape3D(canvas, T) {
     scene.fog.density=.025+.065*clamp((progress-.66)/.34);
     progressUniform.value=progress;
     if (motion) clock += delta;
+    coatBreeze.value=Math.sin(clock*.0019)*.72+Math.sin(clock*.0031)*.28;
     dust.position.x=.35*Math.sin(clock*.00022);
     dust.position.y=.4*Math.sin(clock*.00017);
     renderer.render(scene,camera);

@@ -12,8 +12,10 @@
   }));
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = n => Math.min(1, Math.max(0, n));
+  const previewFrame = new CustomEvent('brand-portal-frame', {detail:{now:0}});
   let currentProgress;
   let targetProgress = 0;
+  let galleryStart=0, galleryTravel=1;
   let active;
   let focusStation;
   let frame = 0;
@@ -24,9 +26,10 @@
   const motionEnabled = () => !reduced.matches && !document.body.classList.contains('motion-paused');
 
   function syncMedia() {
+    for (const station of stations) if (station !== active) station.video?.pause();
     const video = active?.video;
     if (!video) return;
-    if (onScreen && !document.hidden && motionEnabled()) {
+    if (onScreen && !document.hidden) {
       video.play().catch(() => {});
     } else {
       video.pause();
@@ -58,13 +61,19 @@
         if (!onScreen || active !== station || loaded.has(station.preview)) return;
         loaded.add(station.preview);
         mountWorld(station.preview, program);
+        new MutationObserver((_,observer)=>{
+          if(!station.preview.hasAttribute('data-ready'))return;
+          observer.disconnect();
+          wake();
+        }).observe(station.preview,{attributes:true,attributeFilter:['data-ready']});
+        wake();
       } catch {
         // Keep the poster if WebGL is unavailable.
       }
     }, 200);
   }
 
-  function draw() {
+  function draw(now) {
     frame = 0;
     currentProgress ??= targetProgress;
     const animated = motionEnabled();
@@ -81,7 +90,7 @@
       Math.abs(currentProgress - active.center) <= 0.5 / stations.length + band
       ? stations.indexOf(active) : candidate;
     const station = stations[index];
-    select(Math.abs(currentProgress - station.center) <= 0.14 ? station : undefined);
+    select(onScreen && !document.hidden && Math.abs(currentProgress - station.center) <= 0.16 ? station : undefined);
     if (active) {
       if (focusStation === station) {
         const heading = station.element.querySelector('h2');
@@ -92,15 +101,23 @@
       const eased = animated ? phase * phase * (3 - 2 * phase) : 0;
       const style = station.element.style;
       if (station.scene) {
-        style.setProperty('--zoom', 1 + 0.75 * eased);
-        style.setProperty('--photo-depth', (eased * 46).toFixed(2) + 'px');
-        style.setProperty('--ambient-scale', 1 + 0.24 * eased);
+        if(station.eased!==eased){
+          station.eased=eased;
+          style.setProperty('--zoom', 1 + 0.75 * eased);
+          style.setProperty('--photo-depth', (eased * 46).toFixed(2) + 'px');
+          style.setProperty('--ambient-scale', 1 + 0.24 * eased);
+        }
       } else {
         style.setProperty('--quartet-scale', 1 + 0.035 * eased);
       }
     }
     focusStation = undefined;
-    if (targetProgress !== currentProgress) wake();
+    const rendering=animated&&active?.preview?.hasAttribute('data-ready');
+    if(rendering){
+      previewFrame.detail.now=now;
+      active.element.dispatchEvent(previewFrame);
+    }
+    if (targetProgress !== currentProgress || rendering) wake();
   }
 
   function wake() {
@@ -108,16 +125,20 @@
   }
 
   function updateTarget() {
-    const travel = Math.max(1, gallery.clientHeight - stage.clientHeight);
-    targetProgress = clamp(-gallery.getBoundingClientRect().top / travel);
+    targetProgress=clamp((scrollY-galleryStart)/galleryTravel);
     wake();
+  }
+
+  function measure() {
+    galleryStart=gallery.getBoundingClientRect().top+scrollY;
+    galleryTravel=Math.max(1,gallery.clientHeight-stage.clientHeight);
+    updateTarget();
   }
 
   function jumpTo(hash, focus = false) {
     const station = stations.find(item => '#' + item.element.id === hash);
     if (!station) return false;
-    const travel = gallery.clientHeight - stage.clientHeight;
-    scrollTo({top: scrollY + gallery.getBoundingClientRect().top + travel * station.center, behavior: 'instant'});
+    scrollTo({top:galleryStart+galleryTravel*station.center,behavior:'instant'});
     currentProgress = station.center;
     if (focus) focusStation = station;
     updateTarget();
@@ -125,22 +146,26 @@
   }
 
   gallery.classList.add('is-choreographed');
-  updateTarget();
+  measure();
   new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
     syncMedia();
     queuePreview();
+    wake();
   }).observe(stage);
   addEventListener('scroll', updateTarget, {passive: true});
-  new ResizeObserver(updateTarget).observe(stage);
-  document.fonts.ready.then(updateTarget);
+  const layout=new ResizeObserver(measure);
+  layout.observe(stage);
+  const heading=gallery.previousElementSibling;
+  if(heading)layout.observe(heading);
+  document.fonts.ready.then(measure);
   addEventListener('hashchange', () => jumpTo(location.hash));
   document.addEventListener('click', event => {
     const link = event.target.closest('.brand-heading a[href^="#"]');
     if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (jumpTo(link.hash, true)) event.preventDefault();
   }, {capture: true});
-  document.addEventListener('visibilitychange', syncMedia);
+  document.addEventListener('visibilitychange', () => { syncMedia(); wake(); });
   for (const [target, event] of [[reduced, 'change'], [document, 'studio-motion']]) {
     target.addEventListener(event, () => {
       syncMedia();
