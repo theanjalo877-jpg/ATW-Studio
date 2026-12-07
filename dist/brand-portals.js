@@ -1,118 +1,149 @@
-(async function mountBrandPortals() {
-  const gallery = document.querySelector('.portal-gallery');
+(function mountBrandPortals() {
+  const gallery = document.querySelector('body[data-portfolio-page="brand"] .portal-gallery');
   if (!gallery) return;
 
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const clamp = (n,min=0,max=1) => Math.min(max,Math.max(min,n));
-  const smooth = n => { const t=clamp(n); return t*t*(3-2*t); };
-  const portals = [...gallery.querySelectorAll('.brand-portal')].map(element=>({
-    element, scene:element.querySelector('.portal-scene'), aperture:element.querySelector('.portal-aperture'),
-    start:0, height:0, progress:0,
+  const stage = gallery.querySelector('.portal-stage');
+  const stations = [...stage.children].map((element, index, all) => ({
+    element,
+    center: (index + 0.5) / all.length,
+    scene: element.querySelector('.portal-scene'),
+    aperture: element.querySelector('.portal-aperture'),
+    video: element.querySelector('video'),
+    preview: element.querySelector('[data-portal-watch],[data-portal-flacon]'),
   }));
-  const finale = gallery.querySelector('.portal-finale');
-  const visible = new Set();
-  let active = null;
-  let frame = 0, last = 0, staticWatch, finaleTop = 0, finaleProgress = 1;
-  const choreographed = () => !reduced.matches && !document.body.classList.contains('motion-paused');
-  function synchronize() {
-    gallery.classList.toggle('is-choreographed',choreographed());
-    measure();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const clamp = n => Math.min(1, Math.max(0, n));
+  let currentProgress;
+  let targetProgress = 0;
+  let active;
+  let focusStation;
+  let frame = 0;
+  let staticWatch;
+  let onScreen = false;
+  const loaded = new WeakSet();
+  const motionEnabled = () => !reduced.matches && !document.body.classList.contains('motion-paused');
+
+  function syncMedia() {
+    const video = active?.video;
+    if (!video) return;
+    if (onScreen && !document.hidden && motionEnabled()) {
+      video.play().catch(() => {});
+    } else {
+      video.pause();
+    }
   }
 
-  function measure() {
-    const top=scrollY;
-    for(const portal of portals){
-      const rect=portal.element.getBoundingClientRect();
-      portal.start=rect.top+top;
-      portal.height=rect.height;
-      portal.sceneHeight=portal.scene.offsetHeight;
-      const sceneRect=portal.scene.getBoundingClientRect();
-      const aperture=portal.aperture.getBoundingClientRect();
-      portal.edges=[aperture.top-sceneRect.top,sceneRect.right-aperture.right,
-        sceneRect.bottom-aperture.bottom,aperture.left-sceneRect.left];
+  function select(station) {
+    if (active === station) return;
+    active?.video?.pause();
+    for (const item of stations) {
+      const selected = item === station;
+      item.element.toggleAttribute('data-portal-active', selected);
+      item.element.inert = !selected;
     }
-    finaleTop=finale.getBoundingClientRect().top+top;
-    wake();
-  }
-  function choose(top) {
-    let next=null;
-    let distance=Infinity;
-    for(const portal of visible){
-      const local=top-portal.start;
-      const overlap=portal.sceneHeight*(innerWidth<=768?.17:.22);
-      const followsPortal=portal.element.previousElementSibling?.classList.contains('brand-portal');
-      const crossfading=choreographed()&&followsPortal&&local<0&&local>=-overlap*.5;
-      const start=crossfading?top:Math.min(Math.max(portal.start,top),portal.start+portal.height-portal.sceneHeight);
-      const current=Math.abs(start+portal.sceneHeight/2-(top+innerHeight/2));
-      if(current<=distance){next=portal;distance=current;}
-    }
-    if(next===active)return;
-    active?.element.removeAttribute('data-portal-active');
-    active=next;
-    active?.element.setAttribute('data-portal-active','');
+    active = station;
     document.dispatchEvent(new Event('brand-portal-visibility'));
+    syncMedia();
+
+    const preview = active?.preview;
+    if (preview && !loaded.has(preview)) {
+      loaded.add(preview);
+      loadWorld(preview).catch(() => { /* Keep the poster if WebGL is unavailable. */ });
+    }
   }
-  function draw(now) {
-    frame=0;
-    const top=scrollY;
-    const animated=choreographed();
-    const delta=last?Math.min(now-last,66):16.67;
-    last=now;
-    const blend=1-Math.pow(.94,delta/16.67);
-    let settling=false;
-    choose(top);
-    for(const portal of visible){
-      const local=top-portal.start;
-      const distance=Math.max(1,Math.min(portal.height-portal.sceneHeight,portal.sceneHeight*.75));
-      const progress=animated?clamp(local/distance):0;
-      portal.progress+=(progress-portal.progress)*(animated?blend:1);
-      if(Math.abs(progress-portal.progress)>.00035)settling=true;
-      else portal.progress=progress;
-      const eased=smooth(portal.progress);
-      const portalStyle=portal.element.style;
-      const overlap=portal.sceneHeight*(innerWidth<=768?.17:.22);
-      const overlapsPrevious=portal.element.previousElementSibling?.classList.contains('brand-portal');
-      const overlapsNext=portal.element.nextElementSibling?.classList.contains('brand-portal');
-      const entry=overlapsPrevious?smooth((local+overlap)/overlap):1;
-      const exit=overlapsNext?smooth((portal.height-local)/portal.sceneHeight):1;
-      const shift=animated&&overlapsPrevious?clamp(local,-overlap,0):0;
-      portalStyle.setProperty('--portal-shift',shift.toFixed(2)+'px');
-      portalStyle.setProperty('--zoom',(1+1.4*eased).toFixed(4));
-      portalStyle.setProperty('--portal-inset',portal.edges.map(edge=>`${(-edge*eased).toFixed(2)}px`).join(' '));
-      portalStyle.setProperty('--frame-alpha',(1-eased).toFixed(4));
-      portalStyle.setProperty('--photo-depth',`${(eased*70).toFixed(2)}px`);
-      portalStyle.setProperty('--story-lift',`${(-eased*14).toFixed(2)}px`);
-      portalStyle.setProperty('--ambient-scale',(1+.24*eased).toFixed(4));
-      portalStyle.setProperty('--depth',(Math.min(innerWidth<=768?20:45,portal.sceneHeight*.045)*eased).toFixed(2)+'px');
-      portalStyle.setProperty('--portal-alpha',animated?(entry*exit).toFixed(4):'1');
-      if(portal.element.classList.contains('portal-fab')){
-        portalStyle.setProperty('--reel-scale',(1+eased*(innerWidth<=768?.035:.38)).toFixed(4));
+
+  function draw() {
+    frame = 0;
+    currentProgress ??= targetProgress;
+    const animated = motionEnabled();
+    if (!animated || Math.abs(targetProgress - currentProgress) < 0.0004) {
+      currentProgress = targetProgress;
+    } else {
+      currentProgress += (targetProgress - currentProgress) * 0.08;
+    }
+
+    const index = Math.min(stations.length - 1, Math.floor(currentProgress * stations.length));
+    const station = stations[index];
+    select(Math.abs(currentProgress - station.center) <= 0.14 ? station : undefined);
+    if (active) {
+      if (focusStation === station) {
+        const heading = station.element.querySelector('h2');
+        heading.tabIndex = -1;
+        heading.focus({preventScroll: true});
+      }
+      const phase = clamp(currentProgress * stations.length - index);
+      const eased = animated ? phase * phase * (3 - 2 * phase) : 0;
+      const style = station.element.style;
+      if (station.scene) {
+        if (!station.edges) {
+          const scene = station.scene.getBoundingClientRect();
+          const aperture = station.aperture.getBoundingClientRect();
+          station.edges = [aperture.top - scene.top, scene.right - aperture.right,
+            scene.bottom - aperture.bottom, aperture.left - scene.left];
+        }
+        // Keep canvas backing stores stable and portrait media in its own row.
+        const expansion = station.preview || innerWidth <= 768 ? 0 : eased;
+        style.setProperty('--portal-inset', station.edges.map(edge => (-edge * expansion).toFixed(2) + 'px').join(' '));
+        style.setProperty('--frame-alpha', 1 - expansion);
+        style.setProperty('--zoom', 1 + 0.75 * eased);
+        style.setProperty('--photo-depth', (eased * 46).toFixed(2) + 'px');
+        style.setProperty('--ambient-scale', 1 + 0.24 * eased);
+      } else {
+        style.setProperty('--quartet-scale', 1 + 0.035 * eased);
       }
     }
-    const pullback=animated?clamp((top+innerHeight-finaleTop)/(innerHeight*.73)):1;
-    finaleProgress+=(pullback-finaleProgress)*(animated?blend:1);
-    if(Math.abs(pullback-finaleProgress)>.00035)settling=true;
-    else finaleProgress=pullback;
-    finale.style.setProperty('--quartet-scale',(1+.13*(1-smooth(finaleProgress))).toFixed(4));
-    if(settling)wake();
+    focusStation = undefined;
+    if (targetProgress !== currentProgress) wake();
   }
-  function wake() { if(!frame)frame=requestAnimationFrame(draw); }
-  const visibility=new IntersectionObserver(entries=>{
-    for(const entry of entries){
-      const portal=portals.find(item=>item.element===entry.target);
-      if(entry.isIntersecting)visible.add(portal);
-      else visible.delete(portal);
-    }
+
+  function wake() {
+    if (!frame) frame = requestAnimationFrame(draw);
+  }
+
+  function updateTarget() {
+    const travel = Math.max(1, gallery.clientHeight - stage.clientHeight);
+    targetProgress = clamp(-gallery.getBoundingClientRect().top / travel);
     wake();
+  }
+
+  function jumpTo(hash, focus = false) {
+    const station = stations.find(item => '#' + item.element.id === hash);
+    if (!station) return false;
+    const travel = gallery.clientHeight - stage.clientHeight;
+    scrollTo({top: scrollY + gallery.getBoundingClientRect().top + travel * station.center, behavior: 'instant'});
+    currentProgress = station.center;
+    if (focus) focusStation = station;
+    updateTarget();
+    return true;
+  }
+
+  gallery.classList.add('is-choreographed');
+  updateTarget();
+  new IntersectionObserver(([entry]) => {
+    onScreen = entry.isIntersecting;
+    syncMedia();
+  }).observe(stage);
+  addEventListener('scroll', updateTarget, {passive: true});
+  const layout = new ResizeObserver(() => {
+    for (const station of stations) station.edges = undefined;
+    updateTarget();
   });
-  portals.forEach(portal=>visibility.observe(portal.element));
-  addEventListener('scroll',wake,{passive:true});
-  addEventListener('resize',measure,{passive:true});
-  reduced.addEventListener('change',synchronize);
-  document.addEventListener('studio-motion',synchronize);
-  document.fonts.ready.then(measure);
-  new ResizeObserver(measure).observe(gallery);
-  synchronize();
+  layout.observe(stage);
+  document.fonts.ready.then(updateTarget);
+  addEventListener('hashchange', () => jumpTo(location.hash));
+  document.addEventListener('click', event => {
+    const link = event.target.closest('.brand-heading a[href^="#"]');
+    if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (jumpTo(link.hash, true)) event.preventDefault();
+  }, {capture: true});
+  document.addEventListener('visibilitychange', syncMedia);
+  for (const [target, event] of [[reduced, 'change'], [document, 'studio-motion']]) {
+    target.addEventListener(event, () => {
+      syncMedia();
+      wake();
+    });
+  }
+  if (location.hash) document.fonts.ready.then(() => jumpTo(location.hash));
 
   async function loadPreviewRuntime() {
     const embedded=document.getElementById('watch-renderer');
@@ -133,15 +164,6 @@
     }
     return staticWatch;
   }
-  const loaders=new IntersectionObserver(entries=>{
-    for(const {target,isIntersecting} of entries){
-      if(!isIntersecting)continue;
-      loaders.unobserve(target);
-      loadWorld(target).catch(()=>{ /* The artwork remains visible if WebGL is unavailable. */ });
-    }
-  });
-  gallery.querySelectorAll('[data-portal-watch],[data-portal-flacon]')
-    .forEach(target=>loaders.observe(target));
   async function loadWorld(target) {
     if(target.hasAttribute('data-portal-watch')){
       const program=document.createElement('script');
@@ -152,5 +174,4 @@
       mountFragrancePreview(target,target.parentElement,{orbit:true});
     }
   }
-
 })();
