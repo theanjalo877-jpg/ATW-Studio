@@ -152,70 +152,76 @@
     return;
   }
 
-  const chapters=[...document.querySelectorAll('.chapter')];
-  const opening=document.querySelector('.opening');
-  const cut=[0,.20,.45,.70,.90,1];
+  const tracks=[...document.querySelectorAll('.scene-track')];
   const clamp=n=>Math.min(1,Math.max(0,n));
-  let positionsY=[], frame=0, progress, lastTime, time=0, stress=.5;
+  let frame=0, phase=-1, progress=0, lastTime=0, time=0, stress=.5;
+  let width=0,height=0;
   function request() {
     if(!frame&&!document.hidden) frame=requestAnimationFrame(draw);
   }
-  function size() {
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2.25,2100/innerWidth,1400/innerHeight));
-    renderer.setSize(innerWidth,innerHeight,false);
-    camera.aspect=innerWidth/innerHeight;
-    camera.updateProjectionMatrix();
-    positionsY=chapters.map(section=>section.getBoundingClientRect().top+scrollY-innerHeight*.42);
-    positionsY[0]=0;
-    positionsY.push(Math.max(positionsY.at(-1)+1,document.documentElement.scrollHeight-innerHeight));
-    request();
-  }
   function draw(now) {
     frame=0;
-    const index=positionsY.slice(1).findIndex(boundary=>scrollY<boundary);
-    const current=index<0?4:index;
-    const target=cut[current]+(cut[current+1]-cut[current])*clamp(
-      (scrollY-positionsY[current])/Math.max(1,positionsY[current+1]-positionsY[current]));
+    const current=tracks.findIndex(track=>{
+      const rect=track.getBoundingClientRect();
+      return rect.top<innerHeight*.75&&rect.bottom>innerHeight*.25;
+    });
+    if(current<0){canvas.hidden=true;lastTime=0;return;}
+    const track=tracks[current];
+    const pane=track.querySelector('.chapter-scene');
+    const {top,height:travel}=track.getBoundingClientRect();
+    const target=clamp(-top/Math.max(1,travel-pane.offsetHeight));
+    if(phase!==current){
+      phase=current;
+      pane.querySelector('.scene-art').append(canvas);
+      canvas.hidden=false;
+      progress=target;
+    }
+    const {clientWidth:w,clientHeight:h}=pane;
+    if(w!==width||h!==height){
+      width=w;height=h;
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,2.25,2100/w,1400/h));
+      renderer.setSize(w,h,false);
+      camera.aspect=w/h;
+      camera.updateProjectionMatrix();
+    }
     const delta=lastTime?Math.min(65,now-lastTime):16.67;
     lastTime=now;
-    progress=reduced.matches||progress===undefined?target:progress+(target-progress)*(1-.94**(delta/16.67));
-    if(!reduced.matches) time+=delta;
-    const phase=Math.max(0,cut.findLastIndex(value=>value<=progress&&value<1));
-    const local=(progress-cut[phase])/(cut[phase+1]-cut[phase]);
-    for(let i=0;i<groups.length;i++){
-      const group=groups[i];
-      const outgoing=i===phase&&local>.88&&i<4;
-      const incoming=i===phase+1&&local>.88;
-      group.visible=i===phase||incoming;
-      const blend=clamp((local-.88)/.12);
-      group.scale.setScalar(outgoing?1-.32*blend:incoming?.68+.32*blend:1);
-      group.position.set((innerWidth<768?.5:1.45)+(incoming?3.5*(1-blend):outgoing?-3.5*blend:0),0,0);
-      group.rotation.y=Math.sin(time*.00028)*.32;
-    }
+    const motion=!reduced.matches;
+    progress=motion?progress+(target-progress)*(1-.94**(delta/16.67)):target;
+    if(motion)time+=delta;
+    const zoom=motion?progress:0;
+    const outfit=groups[phase];
+    groups.forEach((group,i)=>{group.visible=i===phase;});
+    outfit.scale.setScalar(1);
+    outfit.position.set(w<768?0:.95, w<768?-.68:0,0);
+    outfit.rotation.y=motion?Math.sin(time*.00028)*.32:0;
     pool.scale.set(1.6+Math.sin(time*.003)*.08,1,.8);
     ring.rotation.set(.12+Math.sin(time*.00034)*.35,time*.00029,0);
     halo.scale.setScalar(1+stress*.17);
-    if(groups[1].visible){
+    if(phase===1){
       for(let i=0;i<80;i++){
         const p=(i*.137+time*.00047)%1;
         positions.set([Math.sin(i*2.4)*p*.9,p*1.7-.45,Math.cos(i*2.4)*p*.7],i*3);
       }
       sparks.attributes.position.needsUpdate=true;
     }
-    opening.style.setProperty('--price-progress',clamp(progress/.20));
-    camera.position.z=8-progress*1.1;
+    const distance=(w<768?9.8:8)/(1+1.2*zoom);
+    camera.position.set(outfit.position.x*zoom,1.6,distance);
+    camera.lookAt(outfit.position.x*zoom,outfit.position.y*zoom,0);
+    pane.style.setProperty('--price-fill',((motion?clamp((progress-.33)/.52):1)*100)+'%');
+    pane.style.setProperty('--price-rise',motion?(1-progress)*26+'px':'0px');
+    pane.style.setProperty('--price-opacity',motion?clamp((progress-.12)/.28):1);
     renderer.render(scene,camera);
-    if(!reduced.matches) request();
+    if(motion)request();
   }
   addEventListener('scroll',request,{passive:true});
-  addEventListener('resize',size,{passive:true});
+  addEventListener('resize',request,{passive:true});
   document.addEventListener('visibilitychange',()=>{
     lastTime=0;
     if(document.hidden){cancelAnimationFrame(frame);frame=0;}else request();
   });
   document.addEventListener('safe-havens-stress',event=>{stress=Math.min(1,event.detail.ratio/1.4);request();});
   reduced.addEventListener('change',request);
-  new ResizeObserver(size).observe(document.body);
-  size();
   canvas.dataset.renderer='webgl';
+  request();
 })().catch(()=>{});

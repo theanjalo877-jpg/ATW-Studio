@@ -64,6 +64,14 @@
   ]),{symmetric:true,digits:2});
 
   const form = get('stress-form');
+  const stressMode={open:false};
+  const stressTable=get('stress-table');
+  stressTable.addEventListener('click',()=>{
+    stressMode.open=!stressMode.open;
+    stressTable.setAttribute('aria-pressed',String(stressMode.open));
+    stressTable.textContent=stressMode.open?'Show readout cards':'Show data table';
+    calculate();
+  });
   const fields = form.elements;
   const bands = data.regulatory_parameters.ltv_bands;
   const bandLabels = ['≤ ₹2.5 lakh','Over ₹2.5 lakh to ₹5 lakh','Over ₹5 lakh'];
@@ -101,15 +109,26 @@
       (mismatched ? ' The initial principal falls outside the selected loan band.' : '');
     gauge.hidden = false;
     output.dataset.valid = 'true';
-    get('stress-meter').value = Math.min(2,stressed/cap);
-    output.innerHTML = [
+    get('collateral-original').textContent=rupees.format(value);
+    get('collateral-after').textContent=rupees.format(recognised);
+    gauge.style.setProperty('--used',Math.min(100,stressed*100)+'%');
+    gauge.style.setProperty('--cap',(cap*100)+'%');
+    get('ceiling-label').textContent=number(cap*100)+'% ceiling';
+    get('gauge-balance').textContent='Debt at maturity '+rupees.format(debt)+' · Recognised collateral '+rupees.format(recognised);
+    const buffer=cap-stressed;
+    const rows = [
       ['Post-shock LTV',percent(stressed)],
       ['Maximum immediate fall before breach',percent(Math.max(0,1-ltv/cap))],
       ['Prudent initial principal LTV',percent(cap*(1+shock)/(1+rate))],
       ['Cash cure required',rupees.format(cash)],
+      ['Safe LTV buffer',signed(buffer*100,2)+' pp'],
       ['Additional collateral required',rupees.format(Math.max(0,debt/cap-recognised))],
       ['FX-only local-price sensitivity',percent(fx)],
-    ].map(([label,value])=>`<div>${label}<strong>${value}</strong></div>`).join('');
+    ];
+    output.innerHTML = stressMode.open
+      ? '<div class="table-scroll"><table><thead><tr><th>Scenario metric</th><th>Value</th></tr></thead><tbody>'+
+        rows.map(([label,value])=>`<tr><th>${label}</th><td><strong>${value}</strong></td></tr>`).join('')+'</tbody></table></div>'
+      : rows.map(([label,value])=>`<div>${label}<strong>${value}</strong></div>`).join('');
     document.dispatchEvent(new CustomEvent('safe-havens-stress',{detail:{ratio:stressed/cap,cap,stressed,recognised,debt}}));
   }
   form.addEventListener('input',calculate);
@@ -195,7 +214,7 @@ function installResearchCharts(T, data, form) {
     const exact=document.getElementById(id);
     const fig=document.createElement('figure');
     fig.className='research-3d';
-    fig.innerHTML='<canvas aria-hidden="true"></canvas><figcaption></figcaption><output class="chart-hint" aria-hidden="true" hidden></output>';
+    fig.innerHTML='<div class="chart-scroll" tabindex="0" role="region" aria-label="Scrollable 3D chart"><div class="chart-frame"><canvas aria-hidden="true"></canvas><div class="chart-labels" aria-hidden="true"></div></div></div><figcaption></figcaption><output class="chart-hint" aria-hidden="true" hidden></output>';
     fig.querySelector('figcaption').textContent=description;
     const caption=fig.querySelector('figcaption');
     const canvas=fig.querySelector('canvas');
@@ -207,9 +226,34 @@ function installResearchCharts(T, data, form) {
     const lamp=new T.DirectionalLight(0xffd291,3);
     lamp.position.set(1,6,4);
     scene.add(lamp);
-    const entry={fig,canvas,hint,caption,scene,camera,items,visible:false,angle:0,target:0,dirty:true};
+    const entry={fig,canvas,hint,caption,scene,camera,items,visible:false,angle:0,target:0,dirty:true,labels:[]};
+    const labelLayer=fig.querySelector('.chart-labels');
+    const leaders=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    leaders.setAttribute('viewBox','0 0 100 100');
+    leaders.setAttribute('preserveAspectRatio','none');
+    leaders.setAttribute('aria-hidden','true');
+    leaders.classList.add('chart-leaders');
+    labelLayer.before(leaders);
+    entry.label=(text,x,y,z,style='',lead=false)=>{
+      const label=document.createElement('span');
+      label.className='chart-label '+style;
+      label.textContent=text;
+      labelLayer.append(label);
+      const item={label,point:new T.Vector3(x,y,z)};
+      if(lead){
+        item.line=document.createElementNS('http://www.w3.org/2000/svg','line');
+        item.line.setAttribute('stroke','#d8a657');
+        item.line.setAttribute('stroke-width','1');
+        item.line.setAttribute('vector-effect','non-scaling-stroke');
+        leaders.append(item.line);
+        item.anchor=new T.Vector3();
+      }
+      entry.labels.push(item);
+      return item;
+    };
     charts.push(entry);
     build(entry);
+    if(entry.plotWidth)fig.style.setProperty('--plot-width',entry.plotWidth+'px');
     const toggle=existingToggle||document.createElement('button');
     toggle.type='button';
     if(!existingToggle) exact.before(toggle);
@@ -260,7 +304,8 @@ function installResearchCharts(T, data, form) {
     current.target=reduced.matches?0:view*.5;
     current.angle+=(current.target-current.angle)*ease;
     const settling=current.update?.(ease)||false;
-    camera.position.set(Math.sin(current.angle)*3,3.2,8.6);
+    const distance=current.distance||6.7;
+    camera.position.set(Math.sin(current.angle)*1.2,current.eye||2,distance);
     camera.aspect=rect.width/rect.height;
     camera.lookAt(0,current.centreY||0,0);
     camera.updateProjectionMatrix();
@@ -269,6 +314,18 @@ function installResearchCharts(T, data, form) {
     if(surface.width!==w||surface.height!==h) renderer.setSize(w,h,false);
     if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
     renderer.render(scene,camera);
+    for(const {label,point,anchor,line} of current.labels){
+      const projected=point.clone().project(camera);
+      label.style.left=((projected.x+1)*50)+'%';
+      label.style.top=((1-projected.y)*50)+'%';
+      if(line){
+        const from=anchor.clone().project(camera);
+        line.setAttribute('x1',(from.x+1)*50);
+        line.setAttribute('y1',(1-from.y)*50);
+        line.setAttribute('x2',(projected.x+1)*50);
+        line.setAttribute('y2',(1-projected.y)*50);
+      }
+    }
     const display=canvas.getContext('2d');
     display.clearRect(0,0,w,h);
     display.drawImage(surface,0,0);
@@ -291,21 +348,28 @@ function installResearchCharts(T, data, form) {
   const demand=document.getElementById('demand-period');
   const demandToggle=document.getElementById('demand-view');
   const demandChart=chart('demand-display','Clockwise from the top: jewellery, central banks, investment and technology. Signed ETF columns use a separate scale.',entry=>{
-    const segments=colours.map(color=>{
+    entry.plotWidth=560;
+    entry.distance=6.0;
+    entry.eye=.7;
+    const segments=colours.map((color,i)=>{
       const geometry=new T.TorusGeometry(1.05,.24,10,40);
       const mesh=new T.Mesh(geometry,material(color));
       mesh.position.set(-1.27,0,0);
       entry.items.add(mesh);
-      return {mesh,start:0,end:0};
+      return {mesh,start:0,end:0,callout:entry.label('',-1.27,0,.36,'demand-callout',true)};
     });
     const etfs=observed.gold_demand.map((row,i)=>{
       const value=row.investment_components.etfs_and_similar_tonnes;
       const mesh=bar(entry, .62+i*.72,.04,.43,.5,value<0?0x14b8a6:0xf5b841,row.period+' ETF flow: '+fmt(value)+'t');
-      setHeight(mesh,value/Math.max(...observed.gold_demand.map(item=>Math.abs(item.investment_components.etfs_and_similar_tonnes)))*1.65);
+      const height=value/Math.max(...observed.gold_demand.map(item=>Math.abs(item.investment_components.etfs_and_similar_tonnes)))*1.35;
+      setHeight(mesh,height);
+      entry.label((value>0?'+':'')+fmt(value)+'t',mesh.position.x,Math.max(0,height)+.12,.3);
+      entry.label(row.period,mesh.position.x,-.23,.3,'period');
       return mesh;
     });
     const baseline=bar(entry,1.34,.04,2.18,.024,0xd8a657,'ETF zero baseline');
     setHeight(baseline,.012);
+    entry.label('0t',.3,.01,.2,'axis');
     entry.update=ease=>{
       const row=observed.gold_demand[Number(demand.value)];
       const tonnes=Object.values(row.categories);
@@ -329,7 +393,12 @@ function installResearchCharts(T, data, form) {
         geometry.attributes.normal.needsUpdate=true;
         geometry.computeBoundingSphere();
         arc.mesh.material.side=T.DoubleSide;
-        arc.mesh.userData.title=demandLabels[index]+': '+fmt(tonnes[index])+'t';
+        const share=fmt(tonnes[index]/row.four_sector_total_tonnes*100,2)+'%';
+        arc.mesh.userData.title=demandLabels[index]+': '+fmt(tonnes[index])+'t · '+share;
+        const angle=(arc.start+arc.end)/2;
+        arc.callout.label.textContent=share;
+        arc.callout.point.set(-1.27+Math.cos(angle)*1.53,Math.sin(angle)*1.53,.37);
+        arc.callout.anchor.set(-1.27+Math.cos(angle)*1.2,Math.sin(angle)*1.2,.22);
         start=end;
       });
       etfs.forEach((mesh,i)=>{mesh.material.emissive.setHex(i===Number(demand.value)?0x62360b:0);});
@@ -339,9 +408,14 @@ function installResearchCharts(T, data, form) {
   const total=document.createElement('p');
   total.className='chart-total';
   demandChart.fig.before(total);
+  const demandLegend=document.createElement('ul');
+  demandLegend.className='chart-values';
+  demandChart.fig.append(demandLegend);
   function updateTotal(){
     const row=observed.gold_demand[Number(demand.value)];
-    total.textContent=row.period+' · four-sector denominator '+fmt(row.four_sector_total_tonnes)+'t';
+    total.textContent=row.period+' · '+fmt(row.four_sector_total_tonnes)+'t excluding OTC and other demand';
+    demandLegend.innerHTML=Object.values(row.categories).map((value,i)=>
+      `<li style="--mark:#${colours[i].toString(16)}">${demandLabels[i]}<strong>${fmt(value/row.four_sector_total_tonnes*100,2)}% · ${fmt(value)}t</strong></li>`).join('');
     demandChart.dirty=true;
     wake();
   }
@@ -358,25 +432,48 @@ function installResearchCharts(T, data, form) {
     exact.className='table-scroll';
     exact.append(table);
     host.replaceChildren(exact);
-    return chart(id,caption,entry=>{
+    const entry=chart(id,caption,entry=>{
       const max=Math.max(...rows.map(row=>Math.abs(row.value)),1);
       const count=Math.max(...series.map(group=>group.values.length));
+      const span=5.75, magnitude=signed?1.23:2.05;
+      entry.plotWidth=Math.max(605,count*75);
+      entry.distance=6.5;
+      entry.eye=1.6;
       series.forEach((group,index)=>{
         group.values.forEach(([label,value],i)=>{
-          const x=(i-(count-1)/2)*(4.6/count);
-          const mesh=bar(entry,x,index*.48-.3,Math.min(.45,3.5/count),.33,group.color??colours[index],
-            group.label+' · '+label+': '+format(value));
-          setHeight(mesh,value/max*(signed?1.5:2.1));
+          const x=(i-(count-1)/2)*(span/count);
+          const z=index*.48-.3;
+          const height=value/max*magnitude;
+          const mesh=bar(entry,x,z,Math.min(.38,4.2/count),.31,group.color??colours[index],
+            group.label+' · '+label+': '+format(value)+(group.change?.(i)??''));
+          setHeight(mesh,height);
+          if(series.length===1){
+            const callout=entry.label(format(value).replace(/^US\$/,'$'),x,height+.13+(i%2)*.14,z+.14,'',true);
+            callout.anchor.set(x,height,z+.14);
+          }
+          if(index===0) entry.label(label.replace(/(\d{4})-Q(\d)/,'Q$2 $1'),x,signed?-1.55:-.13,.45,'period');
         });
       });
-      const zero=bar(entry,0,(series.length-2)*.24,4.85,Math.max(.62,series.length*.48),0x3f3426,'Zero baseline');
+      const zero=bar(entry,0,(series.length-2)*.24,span,Math.max(.62,series.length*.48),0x3f3426,'Zero baseline');
       setHeight(zero,.018);
-      entry.centreY=signed?0:.65;
+      const ticks=signed?[-1,0,1]:[0,.5,1];
+      for(const tick of ticks) {
+        entry.label(format(max*tick),-span/2-.1,tick*magnitude,.32,'axis');
+      }
+      entry.centreY=signed?0:.82;
     });
+    if(series.length>1){
+      const values=document.createElement('ul');
+      values.className='chart-values';
+      values.innerHTML=rows.map(row=>`<li>${row.group} · ${row.label}<strong>${format(row.value)}</strong></li>`).join('');
+      entry.fig.append(values);
+    }
+    return entry;
   }
 
   columns('price-chart','LBMA PM quarterly average · US$/troy ounce, Q1 2024 to Q3 2026.',[
-    {label:'LBMA Gold Price PM',values:observed.gold_quarterly_price.map(row=>[row.period,row.value])},
+    {label:'LBMA Gold Price PM',values:observed.gold_quarterly_price.map(row=>[row.period,row.value]),
+      change:i=>i?' · '+fmt((observed.gold_quarterly_price[i].value/observed.gold_quarterly_price[i-1].value-1)*100,2)+'% QoQ':''},
   ],value=>'US$'+fmt(value));
   columns('credit-chart','Banks and NBFCs are separate series. Reporting dates differ; observations are ordered within each series.',[
     ...[['Banks','banks_retail_gold_jewellery'],['NBFCs','nbfc_advances_to_individuals_against_gold']].map(([label,sector])=>({
@@ -389,41 +486,5 @@ function installResearchCharts(T, data, form) {
     ])})),
   ],value=>(value>0?'+':'')+fmt(value,2)+'%',true);
 
-  const gaugeChart=chart('stress-output','Gold column: stressed LTV. Illuminated ring: ceiling for the selected consumption-loan band. Exact cash cures appear below.',entry=>{
-    const debt=bar(entry,0,0,.68,.68,0xf5b841,'Stressed LTV');
-    const ceiling=new T.Mesh(new T.TorusGeometry(.7,.033,10,48),material(0x14b8a6));
-    ceiling.rotation.x=Math.PI/2;
-    entry.items.add(ceiling);
-    entry.centreY=.8;
-    let height=0;
-    entry.update=ease=>{
-      const target=Math.min(stress.stressed,2)*1.18;
-      height+=(target-height)*ease;
-      setHeight(debt,height);
-      ceiling.position.y=stress.cap*1.18;
-      debt.userData.title='Stressed LTV: '+fmt(stress.stressed*100,2)+'%';
-      ceiling.userData.title='Regulatory ceiling: '+fmt(stress.cap*100,0)+'%';
-      return Math.abs(height-target)>.002;
-    };
-  });
-  const readouts=document.getElementById('stress-output');
-  const exact=document.createElement('div');
-  exact.className='readouts';
-  exact.id='stress-exact-summary';
-  gaugeChart.fig.after(exact);
-  document.addEventListener('safe-havens-stress',event=>{
-    stress=event.detail;
-    gaugeChart.dirty=true;
-    const output=readouts.querySelectorAll('strong');
-    exact.textContent=output.length?'Cash cure '+output[3].textContent+' · Additional collateral '+output[4].textContent:'';
-    wake();
-  });
-  form.addEventListener('input',()=>{
-    if(!form.checkValidity()){
-      exact.textContent='';
-      stress={ratio:0,cap:.75,stressed:0,recognised:0,debt:0};
-      gaugeChart.dirty=true;
-      wake();
-    }
-  });
+  // The reading section uses the full-width collateral gauge and exact outputs.
 }
