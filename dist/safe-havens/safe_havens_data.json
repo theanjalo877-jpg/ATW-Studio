@@ -1,0 +1,905 @@
+{
+  "title": "Safe Havens Under Pressure",
+  "research_cutoff": "2026-12-08",
+  "sources": {
+    "WGC2023": {
+      "author_date": "World Gold Council (2023)",
+      "title": "Gold in the financial system",
+      "url": "https://www.gold.org/goldhub/research/india-gold-market-series-gold-investment-market-and-financialisation/18073",
+      "accessed": "2026-12-08"
+    },
+    "WGC2024a": {
+      "author_date": "World Gold Council (2024a)",
+      "title": "Gold Demand Trends Q3 2024",
+      "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2024",
+      "accessed": "2026-12-08"
+    },
+    "WGC2024b": {
+      "author_date": "World Gold Council (2024b)",
+      "title": "Gold Market Commentary: Higher-for-longer, Inflation not growth",
+      "url": "https://www.gold.org/goldhub/research/gold-market-commentary-april-2024",
+      "accessed": "2026-12-08"
+    },
+    "WGC2025": {
+      "author_date": "World Gold Council (2025)",
+      "title": "Gold Demand Trends: Q2 2025",
+      "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q2-2025",
+      "accessed": "2026-12-08"
+    },
+    "WGC2026a": {
+      "author_date": "World Gold Council (2026a)",
+      "title": "Gold Demand Trends: Q4 and Full Year 2025, Table 1, 29 January",
+      "url": "https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025",
+      "accessed": "2026-12-08"
+    },
+    "WGC2026b": {
+      "author_date": "World Gold Council (2026b)",
+      "title": "Gold Demand Trends: Q3 2026, Table 1, 3 November",
+      "url": "https://www.gold.org/sites/default/files/downloads/2026-11/Gold-Demand-Trends-Q3-2026.pdf",
+      "accessed": "2026-12-08"
+    },
+    "WGC2026c": {
+      "author_date": "World Gold Council (2026c)",
+      "title": "Gold Market Commentary: The return of transitory, 7 May",
+      "url": "https://www.gold.org/goldhub/research/gold-market-commentary-april-2026",
+      "accessed": "2026-12-08"
+    },
+    "RBI2025a": {
+      "author_date": "Reserve Bank of India (2025a)",
+      "title": "Lending Against Gold and Silver Collateral Directions, 6 June, updated 29 September",
+      "url": "https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12859&Mode=0",
+      "accessed": "2026-12-08"
+    },
+    "RBI2025b": {
+      "author_date": "Reserve Bank of India (2025b)",
+      "title": "Report on Trend and Progress of Banking in India 2024–25, Chapter IV, Table IV.16",
+      "url": "https://www.rbi.org.in/scripts/PublicationsView.aspx?id=23639",
+      "accessed": "2026-12-08"
+    },
+    "RBI2025c": {
+      "author_date": "Reserve Bank of India (2025c)",
+      "title": "Report on Trend and Progress of Banking in India 2024–25, Chapter VI, Table VI.6",
+      "url": "https://www.rbi.org.in/scripts/PublicationsView.aspx?Id=23641",
+      "accessed": "2026-12-08"
+    },
+    "RBI2026a": {
+      "author_date": "Reserve Bank of India (2026a)",
+      "title": "Deployment of Gross Bank Credit by Major Sectors, 25 September",
+      "url": "https://www.rbi.org.in/Scripts/BS_ViewBulletin.aspx?Id=24464",
+      "accessed": "2026-12-08"
+    },
+    "RBI2026b": {
+      "author_date": "Reserve Bank of India (2026b)",
+      "title": "Clarification on gold holdings, 3 June",
+      "url": "https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=62854",
+      "accessed": "2026-12-08"
+    },
+    "RBISGB": {
+      "author_date": "Reserve Bank of India (n.d.)",
+      "title": "Sovereign Gold Bond Scheme: Frequently asked questions",
+      "url": "https://www.rbi.org.in/commonman/English/Scripts/FAQs.aspx?Id=1658",
+      "accessed": "2026-12-08"
+    },
+    "MUTHOOT": {
+      "author_date": "Muthoot Finance (2025)",
+      "title": "Q2 FY2026 investor presentation, Gold Loan AUM, 13 November",
+      "url": "https://cdn.muthootfinance.com/sites/default/files/files/2026-05/MFIN-BM-OUTCOME-13-11-2025.pdf",
+      "accessed": "2026-12-08"
+    },
+    "MANAPPURAM": {
+      "author_date": "Manappuram Finance (2025)",
+      "title": "Annual Report 2024–25, Management Discussion and Analysis",
+      "url": "https://www.manappuram.com/sites/default/files/2025-07/NoticeARfinal.pdf",
+      "accessed": "2026-12-08"
+    },
+    "IIFL2025": {
+      "author_date": "IIFL Finance (2025)",
+      "title": "Annual Report 2024–25, Key developments",
+      "url": "https://storage.googleapis.com/iifl-finance-storage/files/investor/financials/Annual_Report_2024-2025.pdf",
+      "accessed": "2026-12-08"
+    },
+    "IIFL2026": {
+      "author_date": "IIFL Finance (2026)",
+      "title": "Integrated Annual Report 2025–26, Gold loans",
+      "url": "https://storage.googleapis.com/iifl-finance-storage/files/investor/financials/Annual_Report_with_Notice_2025-2026.pdf",
+      "accessed": "2026-12-08"
+    },
+    "IEA2025": {
+      "author_date": "International Energy Agency (2025)",
+      "title": "Global Critical Minerals Outlook 2025: Overview of outlook for key minerals",
+      "url": "https://www.iea.org/reports/global-critical-minerals-outlook-2025/overview-of-outlook-for-key-minerals",
+      "accessed": "2026-12-08"
+    },
+    "IEA2026a": {
+      "author_date": "International Energy Agency (2026a)",
+      "title": "Global Critical Minerals Outlook 2026: Executive summary and Outlook",
+      "url": "https://www.iea.org/reports/global-critical-minerals-outlook-2026/outlook",
+      "accessed": "2026-12-08"
+    },
+    "IEA2026b": {
+      "author_date": "International Energy Agency (2026b)",
+      "title": "Key Questions on Energy and AI: Executive summary",
+      "url": "https://www.iea.org/reports/key-questions-on-energy-and-ai/executive-summary",
+      "accessed": "2026-12-08"
+    },
+    "USGS2026": {
+      "author_date": "U.S. Geological Survey (2026)",
+      "title": "Mineral Commodity Summaries 2026, February edition, Silver, Lithium, Phosphate Rock and Sulfur chapters",
+      "url": "https://pubs.usgs.gov/periodicals/mcs2026/mcs2026.pdf",
+      "accessed": "2026-12-08"
+    },
+    "SILVER2025": {
+      "author_date": "Silver Institute (2025)",
+      "title": "Silver industrial demand reached a record 680.5 Moz in 2024, 16 April; research by Metals Focus",
+      "url": "https://silverinstitute.org/silver-industrial-demand-reached-a-record-680-5-moz-in-2024/",
+      "accessed": "2026-12-08"
+    },
+    "WB2026a": {
+      "author_date": "World Bank (2026a)",
+      "title": "Commodity Price Data (The Pink Sheet), 2 December",
+      "url": "https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Pink-Sheet-December-2026.pdf",
+      "accessed": "2026-12-08"
+    },
+    "WB2026b": {
+      "author_date": "World Bank (2026b)",
+      "title": "Commodity Markets Outlook, October: Forecasts, Table 1",
+      "url": "https://thedocs.worldbank.org/en/doc/2ac43f46629cf90c2ea5b8929a343593-0050012026/related/CMO-October-2026-Forecasts.pdf",
+      "accessed": "2026-12-08"
+    },
+    "WB2026c": {
+      "author_date": "World Bank (2026c)",
+      "title": "Fertilizer prices surge as Strait of Hormuz disruptions tighten supplies",
+      "url": "https://blogs.worldbank.org/en/opendata/fertilizer-prices-surge-as-strait-of-hormuz-disruptions-tighten-",
+      "accessed": "2026-12-08"
+    },
+    "FAO2026": {
+      "author_date": "Food and Agriculture Organization of the United Nations (2026)",
+      "title": "FAO Food Price Index, 4 December release",
+      "url": "https://www.fao.org/worldfoodsituation/foodpricesindex",
+      "accessed": "2026-12-08"
+    },
+    "REUTERS2025": {
+      "author_date": "Reuters (2025)",
+      "title": "Gold falls 2% as Iran-Israel ceasefire weighs on safe-haven appeal, 24 June",
+      "url": "https://www.reuters.com/world/india/gold-near-2-week-low-after-trump-announces-israel-iran-ceasefire-2025-06-24/",
+      "accessed": "2026-12-08"
+    },
+    "IT2026": {
+      "author_date": "Income Tax Department, Government of India (2026)",
+      "title": "FAQs: Budget 2026, section XXXVIII, Sovereign Gold Bonds",
+      "url": "https://www.incometaxindia.gov.in/documents/20117/15766092/FAQs-Budget-2026.pdf/ff3d0e10-88a0-b11f-3c27-b58375974227?download=true&t=1770036575267&version=1.0",
+      "accessed": "2026-12-08"
+    }
+  },
+  "observed_and_estimated": {
+    "gold_demand": [
+      {
+        "period": "2024",
+        "status": "institutional_estimate",
+        "unit": "tonnes",
+        "source_id": "WGC2026a",
+        "vintage": "2026-01-29",
+        "categories": {
+          "jewellery_fabrication": 2026.6,
+          "central_banks_and_other_institutions": 1092.4,
+          "investment_including_etfs": 1185.4,
+          "technology": 326.2
+        },
+        "four_sector_total_tonnes": 4630.6,
+        "otc_and_other_tonnes": 331.3,
+        "investment_components": {
+          "bars_and_coins_tonnes": 1188.3,
+          "etfs_and_similar_tonnes": -2.9
+        }
+      },
+      {
+        "period": "2025",
+        "status": "institutional_estimate",
+        "unit": "tonnes",
+        "source_id": "WGC2026a",
+        "vintage": "2026-01-29",
+        "categories": {
+          "jewellery_fabrication": 1638,
+          "central_banks_and_other_institutions": 863.3,
+          "investment_including_etfs": 2175.3,
+          "technology": 322.8
+        },
+        "four_sector_total_tonnes": 4999.4,
+        "otc_and_other_tonnes": 2.9,
+        "investment_components": {
+          "bars_and_coins_tonnes": 1374.1,
+          "etfs_and_similar_tonnes": 801.2
+        }
+      },
+      {
+        "period": "2026-Q3",
+        "status": "institutional_estimate",
+        "unit": "tonnes",
+        "source_id": "WGC2026b",
+        "vintage": "2026-11-03",
+        "categories": {
+          "jewellery_fabrication": 340.1,
+          "central_banks_and_other_institutions": 321.2,
+          "investment_including_etfs": 479,
+          "technology": 84.8
+        },
+        "four_sector_total_tonnes": 1225.1,
+        "otc_and_other_tonnes": 143.5,
+        "investment_components": {
+          "bars_and_coins_tonnes": 267.8,
+          "etfs_and_similar_tonnes": 211.2
+        }
+      }
+    ],
+    "gold_quarterly_price": [
+      {
+        "period": "2024-Q1",
+        "value": 2069.8,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2024a"
+      },
+      {
+        "period": "2024-Q2",
+        "value": 2338.2,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2024a"
+      },
+      {
+        "period": "2024-Q3",
+        "value": 2474.3,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2024a"
+      },
+      {
+        "period": "2024-Q4",
+        "value": 2663.4,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2025"
+      },
+      {
+        "period": "2025-Q1",
+        "value": 2859.6,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2025"
+      },
+      {
+        "period": "2025-Q2",
+        "value": 3280.4,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2025"
+      },
+      {
+        "period": "2025-Q3",
+        "value": 3456.5,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2026b"
+      },
+      {
+        "period": "2025-Q4",
+        "value": 4135.2,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2026b"
+      },
+      {
+        "period": "2026-Q1",
+        "value": 4872.9,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2026b"
+      },
+      {
+        "period": "2026-Q2",
+        "value": 4506.3,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2026b"
+      },
+      {
+        "period": "2026-Q3",
+        "value": 4262.2,
+        "unit": "USD_per_troy_ounce",
+        "benchmark": "LBMA_PM_quarterly_average",
+        "status": "observed",
+        "source_id": "WGC2026b"
+      }
+    ],
+    "india_credit": [
+      {
+        "sector": "banks_retail_gold_jewellery",
+        "date": "2024-03",
+        "value": 93301,
+        "unit": "INR_crore",
+        "status": "provisional",
+        "source_id": "RBI2025b"
+      },
+      {
+        "sector": "banks_retail_gold_jewellery",
+        "date": "2025-03",
+        "value": 206284,
+        "unit": "INR_crore",
+        "status": "provisional",
+        "source_id": "RBI2025b"
+      },
+      {
+        "sector": "banks_retail_gold_jewellery",
+        "date": "2026-03-31",
+        "value": 461373,
+        "unit": "INR_crore",
+        "status": "provisional",
+        "source_id": "RBI2026a"
+      },
+      {
+        "sector": "banks_retail_gold_jewellery",
+        "date": "2026-07-31",
+        "value": 552261,
+        "unit": "INR_crore",
+        "status": "provisional",
+        "source_id": "RBI2026a"
+      },
+      {
+        "sector": "nbfc_advances_to_individuals_against_gold",
+        "date": "2024-03",
+        "value": 154315,
+        "unit": "INR_crore",
+        "status": "provisional",
+        "source_id": "RBI2025c"
+      },
+      {
+        "sector": "nbfc_advances_to_individuals_against_gold",
+        "date": "2025-03",
+        "value": 208482,
+        "unit": "INR_crore",
+        "status": "provisional",
+        "source_id": "RBI2025c"
+      },
+      {
+        "sector": "nbfc_advances_to_individuals_against_gold",
+        "date": "2025-09",
+        "value": 261728,
+        "unit": "INR_crore",
+        "status": "provisional",
+        "source_id": "RBI2025c"
+      }
+    ],
+    "company_gold_aum": [
+      {
+        "company": "Muthoot Finance",
+        "earlier_date": "2024-09-30",
+        "earlier_value": 86164,
+        "later_date": "2025-09-30",
+        "later_value": 124918,
+        "unit": "INR_crore",
+        "status": "company_reported",
+        "source_id": "MUTHOOT",
+        "not_additive_to_rbi_aggregates": true
+      },
+      {
+        "company": "Manappuram Finance",
+        "earlier_date": "2024-03-31",
+        "earlier_value": 21561,
+        "later_date": "2025-03-31",
+        "later_value": 25586,
+        "unit": "INR_crore",
+        "status": "company_reported",
+        "source_id": "MANAPPURAM",
+        "not_additive_to_rbi_aggregates": true
+      },
+      {
+        "company": "IIFL Finance",
+        "earlier_date": "2025-03-31",
+        "earlier_value": 21022,
+        "later_date": "2026-03-31",
+        "later_value": 52581,
+        "unit": "INR_crore",
+        "status": "company_reported",
+        "source_id": "IIFL2026",
+        "not_additive_to_rbi_aggregates": true
+      }
+    ],
+    "household_gold": {
+      "country": "India",
+      "lower": 23000,
+      "upper": 25000,
+      "unit": "tonnes",
+      "status": "historical_stock_estimate_not_current_census",
+      "source_id": "WGC2023"
+    },
+    "rbi_gold_reserves": {
+      "date": "2026-06-03",
+      "value": 880.52,
+      "unit": "tonnes",
+      "source_id": "RBI2026b"
+    },
+    "commodity_prices": [
+      {
+        "commodity": "gold",
+        "unit": "USD_per_troy_ounce",
+        "periods": [
+          "2026-Q1",
+          "2026-Q2",
+          "2026-Q3"
+        ],
+        "values": [
+          4876,
+          4512,
+          4268
+        ],
+        "status": "observed_quarterly_averages",
+        "source_id": "WB2026a"
+      },
+      {
+        "commodity": "silver",
+        "unit": "USD_per_troy_ounce",
+        "periods": [
+          "2026-Q1",
+          "2026-Q2",
+          "2026-Q3"
+        ],
+        "values": [
+          84,
+          73.5,
+          62.9
+        ],
+        "status": "observed_quarterly_averages",
+        "source_id": "WB2026a"
+      },
+      {
+        "commodity": "copper",
+        "unit": "USD_per_tonne",
+        "periods": [
+          "2026-Q1",
+          "2026-Q2",
+          "2026-Q3"
+        ],
+        "values": [
+          12831,
+          13349,
+          14114
+        ],
+        "status": "observed_quarterly_averages",
+        "source_id": "WB2026a"
+      },
+      {
+        "commodity": "DAP",
+        "unit": "USD_per_tonne",
+        "periods": [
+          "2026-Q1",
+          "2026-Q2",
+          "2026-Q3"
+        ],
+        "values": [
+          634.7,
+          759.5,
+          791.8
+        ],
+        "status": "observed_quarterly_averages",
+        "source_id": "WB2026a"
+      },
+      {
+        "commodity": "phosphate_rock",
+        "unit": "USD_per_tonne",
+        "periods": [
+          "2026-Q1",
+          "2026-Q2",
+          "2026-Q3"
+        ],
+        "values": [
+          152.5,
+          154,
+          170
+        ],
+        "status": "observed_quarterly_averages",
+        "source_id": "WB2026a"
+      },
+      {
+        "commodity": "potassium_chloride",
+        "unit": "USD_per_tonne",
+        "periods": [
+          "2026-Q1",
+          "2026-Q2",
+          "2026-Q3"
+        ],
+        "values": [
+          373,
+          402.9,
+          383.6
+        ],
+        "status": "observed_quarterly_averages",
+        "source_id": "WB2026a"
+      },
+      {
+        "commodity": "urea_eastern_europe",
+        "unit": "USD_per_tonne",
+        "periods": [
+          "2026-Q1",
+          "2026-Q2",
+          "2026-Q3"
+        ],
+        "values": [
+          537.7,
+          693.5,
+          399.2
+        ],
+        "status": "observed_quarterly_averages",
+        "source_id": "WB2026a"
+      }
+    ],
+    "food_indices": [
+      {
+        "metric": "food_price_index",
+        "period": "2026-11",
+        "value": 132,
+        "unit": "index_2014_2016_100",
+        "source_id": "FAO2026"
+      },
+      {
+        "metric": "cereal_price_index",
+        "period": "2026-11",
+        "value": 113.6,
+        "unit": "index_2014_2016_100",
+        "source_id": "FAO2026"
+      }
+    ],
+    "mineral_metrics": [
+      {
+        "metric": "silver_industrial_demand",
+        "period": "2024",
+        "value": 680.5,
+        "unit": "million_troy_ounces",
+        "status": "institutional_estimate",
+        "source_id": "SILVER2025"
+      },
+      {
+        "metric": "silver_market_deficit",
+        "period": "2024",
+        "value": 148.9,
+        "unit": "million_troy_ounces",
+        "status": "institutional_estimate",
+        "source_id": "SILVER2025"
+      },
+      {
+        "metric": "silver_mine_production",
+        "period": "2025",
+        "value": 26000,
+        "unit": "tonnes",
+        "status": "institutional_estimate",
+        "source_id": "USGS2026"
+      },
+      {
+        "metric": "lithium_mine_production_excluding_US",
+        "period": "2025",
+        "value": 290000,
+        "unit": "tonnes_lithium_content",
+        "status": "institutional_estimate",
+        "source_id": "USGS2026"
+      },
+      {
+        "metric": "lithium_consumption",
+        "period": "2025",
+        "value": 263000,
+        "unit": "tonnes_lithium_content",
+        "status": "institutional_estimate",
+        "source_id": "USGS2026"
+      },
+      {
+        "metric": "sulphur_world_production_all_forms",
+        "period": "2025",
+        "value": 84000000,
+        "unit": "tonnes_sulphur_content",
+        "status": "institutional_estimate",
+        "source_id": "USGS2026"
+      },
+      {
+        "metric": "data_centre_electricity_consumption",
+        "period": "2025",
+        "value": 485,
+        "unit": "TWh",
+        "status": "institutional_estimate",
+        "source_id": "IEA2026b"
+      }
+    ]
+  },
+  "institutional_projections": [
+    {
+      "metric": "copper_primary_supply_gap",
+      "target_period": "2035",
+      "value": 30,
+      "unit": "percent_of_primary_supply_requirements",
+      "scenario": "STEPS_2025_vintage",
+      "source_id": "IEA2025"
+    },
+    {
+      "metric": "copper_primary_supply_gap",
+      "target_period": "2035",
+      "value": 25,
+      "unit": "percent_of_primary_supply_requirements",
+      "scenario": "STEPS_2026_vintage",
+      "source_id": "IEA2026a"
+    },
+    {
+      "metric": "lithium_primary_supply_gap",
+      "target_period": "2035",
+      "value": 40,
+      "unit": "percent_of_primary_supply_requirements",
+      "scenario": "STEPS_2025_vintage_not_latest",
+      "source_id": "IEA2025"
+    },
+    {
+      "metric": "data_centre_electricity_consumption",
+      "target_period": "2030",
+      "value": 950,
+      "unit": "TWh",
+      "scenario": "central_projection_2026",
+      "source_id": "IEA2026b"
+    },
+    {
+      "metric": "fertiliser_price_index_change",
+      "target_period": "2026",
+      "value": 14.3,
+      "unit": "percent_yoy",
+      "scenario": "October_2026_forecast",
+      "source_id": "WB2026b"
+    },
+    {
+      "metric": "fertiliser_price_index_change",
+      "target_period": "2027",
+      "value": -12.4,
+      "unit": "percent_yoy",
+      "scenario": "October_2026_forecast",
+      "source_id": "WB2026b"
+    }
+  ],
+  "regulatory_parameters": {
+    "source_id": "RBI2025a",
+    "adoption_deadline": "2026-04-01",
+    "scope": "consumption_loans_under_new_framework; pre_adoption_loans_follow_prior_rules; income_generating_loans_require_separate_classification",
+    "ltv_bands": [
+      {
+        "loan_inr_min_exclusive": null,
+        "loan_inr_max_inclusive": 250000,
+        "maximum_ltv": 0.85
+      },
+      {
+        "loan_inr_min_exclusive": 250000,
+        "loan_inr_max_inclusive": 500000,
+        "maximum_ltv": 0.8
+      },
+      {
+        "loan_inr_min_exclusive": 500000,
+        "loan_inr_max_inclusive": null,
+        "maximum_ltv": 0.75
+      }
+    ],
+    "valuation": "purity_adjusted_eligible_metal_weight * min(previous_30_day_average_price,previous_day_close)",
+    "bullet_numerator": "total_repayable_at_maturity",
+    "automatic_auction_on_breach": false
+  },
+  "derived": {
+    "gold_demand_shares": [
+      {
+        "period": "2024",
+        "source_id": "WGC2026a",
+        "denominator": "four_sector_total_tonnes_excluding_otc",
+        "formula": "category_tonnes / four_sector_total_tonnes * 100",
+        "shares_pct": {
+          "jewellery_fabrication": 43.765387,
+          "central_banks_and_other_institutions": 23.590895,
+          "investment_including_etfs": 25.599274,
+          "technology": 7.044443
+        }
+      },
+      {
+        "period": "2025",
+        "source_id": "WGC2026a",
+        "denominator": "four_sector_total_tonnes_excluding_otc",
+        "formula": "category_tonnes / four_sector_total_tonnes * 100",
+        "shares_pct": {
+          "jewellery_fabrication": 32.763932,
+          "central_banks_and_other_institutions": 17.268072,
+          "investment_including_etfs": 43.511221,
+          "technology": 6.456775
+        }
+      },
+      {
+        "period": "2026-Q3",
+        "source_id": "WGC2026b",
+        "denominator": "four_sector_total_tonnes_excluding_otc",
+        "formula": "category_tonnes / four_sector_total_tonnes * 100",
+        "shares_pct": {
+          "jewellery_fabrication": 27.760999,
+          "central_banks_and_other_institutions": 26.218268,
+          "investment_including_etfs": 39.098849,
+          "technology": 6.921884
+        }
+      }
+    ],
+    "gold_qoq_average_price_changes": [
+      {
+        "period": "2024-Q2",
+        "value_pct": 12.967436,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2024-Q3",
+        "value_pct": 5.820717,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2024-Q4",
+        "value_pct": 7.642566,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2025-Q1",
+        "value_pct": 7.366524,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2025-Q2",
+        "value_pct": 14.715345,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2025-Q3",
+        "value_pct": 5.368248,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2025-Q4",
+        "value_pct": 19.635469,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2026-Q1",
+        "value_pct": 17.839524,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2026-Q2",
+        "value_pct": -7.523241,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      },
+      {
+        "period": "2026-Q3",
+        "value_pct": -5.416861,
+        "status": "calculated_from_published_averages_not_holding_period_return"
+      }
+    ]
+  },
+  "hypothetical_scenarios": {
+    "label": "SIMULATED — NOT HISTORICAL LOANS OR PRICE FORECASTS",
+    "interest_and_fees_in_base_case": 0,
+    "stress_rows": [
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.55,
+        "collateral_value_fall": 0,
+        "debt_inr": 550000.0,
+        "post_shock_ltv": 0.55,
+        "cash_repayment_to_75pct_inr": 0,
+        "additional_collateral_value_to_75pct_inr": 0
+      },
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.55,
+        "collateral_value_fall": 0.12,
+        "debt_inr": 550000.0,
+        "post_shock_ltv": 0.625,
+        "cash_repayment_to_75pct_inr": 0,
+        "additional_collateral_value_to_75pct_inr": 0
+      },
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.55,
+        "collateral_value_fall": 0.2,
+        "debt_inr": 550000.0,
+        "post_shock_ltv": 0.6875,
+        "cash_repayment_to_75pct_inr": 0,
+        "additional_collateral_value_to_75pct_inr": 0
+      },
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.6,
+        "collateral_value_fall": 0,
+        "debt_inr": 600000.0,
+        "post_shock_ltv": 0.6,
+        "cash_repayment_to_75pct_inr": 0,
+        "additional_collateral_value_to_75pct_inr": 0
+      },
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.6,
+        "collateral_value_fall": 0.12,
+        "debt_inr": 600000.0,
+        "post_shock_ltv": 0.6818181818181818,
+        "cash_repayment_to_75pct_inr": 0,
+        "additional_collateral_value_to_75pct_inr": 0
+      },
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.6,
+        "collateral_value_fall": 0.2,
+        "debt_inr": 600000.0,
+        "post_shock_ltv": 0.75,
+        "cash_repayment_to_75pct_inr": 0,
+        "additional_collateral_value_to_75pct_inr": 0
+      },
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.75,
+        "collateral_value_fall": 0,
+        "debt_inr": 750000.0,
+        "post_shock_ltv": 0.75,
+        "cash_repayment_to_75pct_inr": 0,
+        "additional_collateral_value_to_75pct_inr": 0
+      },
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.75,
+        "collateral_value_fall": 0.12,
+        "debt_inr": 750000.0,
+        "post_shock_ltv": 0.8522727272727273,
+        "cash_repayment_to_75pct_inr": 90000.0,
+        "additional_collateral_value_to_75pct_inr": 120000.0
+      },
+      {
+        "initial_collateral_inr": 1000000,
+        "initial_ltv": 0.75,
+        "collateral_value_fall": 0.2,
+        "debt_inr": 750000.0,
+        "post_shock_ltv": 0.9375,
+        "cash_repayment_to_75pct_inr": 150000.0,
+        "additional_collateral_value_to_75pct_inr": 200000.0
+      }
+    ],
+    "formulae": {
+      "ltv": "D / V",
+      "cash_cure": "max(0,D-cap*V)",
+      "collateral_cure": "max(0,D/cap-V)",
+      "maximum_value_fall_before_breach": "1-initial_ltv/cap",
+      "prudent_initial_principal_ltv_simple_interest": "cap*(1-stress_drop)/(1+annual_rate*years)"
+    },
+    "interest_example": {
+      "initial_collateral_inr": 1000000,
+      "initial_principal_ltv": 0.6,
+      "annual_simple_interest": 0.12,
+      "years": 1,
+      "value_fall": 0.2,
+      "total_due_inr": 672000,
+      "stressed_ltv": 0.84,
+      "cash_cure_at_75pct_inr": 72000
+    }
+  },
+  "data_quality": {
+    "full_year_2026_available": false,
+    "annualised_volatility": null,
+    "annualised_volatility_reason": "Matched monthly or daily benchmark series not retrieved; do not infer volatility from quarterly averages.",
+    "gold_annual_data_vintage": "2026-01-29; not claimed as latest revised full history",
+    "gold_2026_vintage": "2026-11-03",
+    "credit_breaks": [
+      "May 2024 bank agricultural loan reclassification",
+      "December 2025 reporting-date definition change"
+    ],
+    "copyright": "Limited extracts for attributed research commentary; public interactive redistribution requires source-specific permissions review.",
+    "rounding": "Compute shares from source tonnes, display 2 decimals; tolerate 0.1 tonne source rounding.",
+    "geopolitical_model": "No calibrated causal price elasticities or event probabilities supplied; scenario shocks are user assumptions."
+  }
+}

@@ -1,0 +1,646 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Safe Havens Under Pressure · ATW.Analytics</title><link rel="stylesheet" href="safe-havens.css"></head>
+<body><canvas id="molten-stage" aria-hidden="true"></canvas>
+<header class="masthead"><a class="wordmark" href="/?work=studies" target="_top">ATW<span>.Analytics</span></a><a href="/?work=studies#safe-havens-study" target="_top">← Case Studies</a></header>
+<main>
+<header class="opening"><div class="price-imprint" aria-hidden="true"><span data-price-high>4,872.9</span><span data-price-low>4,262.2</span></div><p class="kicker">ATW.Analytics · Research dossier</p><h1>Safe Havens<br>Under Pressure</h1>
+<p>Gold price whipsaws, household gold-loan vulnerability in India, and the changing exposures of industrial and fertiliser minerals.</p><p class="kicker">Evidence cut-off · 8 December 2026</p>
+<nav aria-label="Research chapters"><a href="#crucible">Gold demand</a><a href="#pour">Gold credit</a><a href="#ingot">Minerals</a><a href="#ring">Stress simulator</a><a href="#references">Sources</a></nav></header>
+
+<section class="chapter" id="crucible"><p class="kicker">I · The Crucible</p><h2>When the haven whipsaws</h2><h3 id="research-conclusion">Research conclusion</h3>
+<p>Gold can protect wealth against some geopolitical and monetary risks while creating immediate liquidity pressure when pledged against debt. These functions are compatible: a household may remain solvent in net-wealth terms yet lack the cash required to restore its loan’s collateral coverage. Industrial metals and fertiliser inputs introduce different exposures, shaped by production capacity, processing requirements, shipping routes and demand destruction.</p>
+<p>Three corrections are essential. First, 75% is not a universal current Indian gold-loan ceiling: the new consumption-loan framework has 85%, 80% and 75% bands. Secondly, a projected mineral supply gap is conditional on policies and announced projects; it is not an assured investment return. Thirdly, fertiliser inflation does not pass into food prices at a fixed rate or after a universal six-to-nine-month delay.</p>
+<p>This dossier distinguishes <strong>reported observations</strong>, <strong>institutional estimates</strong>, <strong>conditional institutional projections</strong>, <strong>author calculations</strong>, and <strong>hypothetical stress tests</strong>. Full-year 2026 outcomes are unavailable at the cut-off. Retrieved releases have different reference dates; none is silently treated as a December spot observation.</p>
+
+<div class="charts">
+ <section class="instrument"><h3>Four-sector gold demand</h3><div class="controls"><label>Reporting period <select id="demand-period"></select></label><button id="demand-view" type="button" aria-pressed="false">Show data table</button></div><div id="demand-display"></div><p id="demand-etf"></p></section>
+ <section class="instrument"><h3>LBMA Gold Price PM</h3><p>Quarterly averages · US$/troy ounce</p><div id="price-chart"></div></section>
+</div><h3 id="1-global-gold-demand-and-geopolitical-whipsaws">1. Global gold demand and geopolitical whipsaws</h3>
+<h3 id="11-a-defensible-demand-allocation">1.1 A defensible demand allocation</h3>
+<p>The requested four-sector allocation requires an explicit denominator. Here, jewellery means <strong>fabrication</strong>, including inventory changes; investment includes <strong>bars, coins and ETFs/similar products</strong>. OTC and other demand are excluded from this four-sector denominator. Bars and coins are a component of investment, not an additional slice.</p>
+<p><strong>Table 1. Gold demand: reported tonnes and calculated shares of four-sector demand</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Sector</th>
+<th style="text-align: right;">2024 tonnes</th>
+<th style="text-align: right;">2024 share</th>
+<th style="text-align: right;">2025 tonnes</th>
+<th style="text-align: right;">2025 share</th>
+<th style="text-align: right;">Q3 2026 tonnes</th>
+<th style="text-align: right;">Q3 2026 share</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Jewellery fabrication</td>
+<td style="text-align: right;">2,026.6</td>
+<td style="text-align: right;">43.77%</td>
+<td style="text-align: right;">1,638.0</td>
+<td style="text-align: right;">32.76%</td>
+<td style="text-align: right;">340.1</td>
+<td style="text-align: right;">27.76%</td>
+</tr>
+<tr class="even">
+<td>Central banks and other institutions</td>
+<td style="text-align: right;">1,092.4</td>
+<td style="text-align: right;">23.59%</td>
+<td style="text-align: right;">863.3</td>
+<td style="text-align: right;">17.27%</td>
+<td style="text-align: right;">321.2</td>
+<td style="text-align: right;">26.22%</td>
+</tr>
+<tr class="odd">
+<td>Investment, including ETFs</td>
+<td style="text-align: right;">1,185.4</td>
+<td style="text-align: right;">25.60%</td>
+<td style="text-align: right;">2,175.3</td>
+<td style="text-align: right;">43.51%</td>
+<td style="text-align: right;">479.0</td>
+<td style="text-align: right;">39.10%</td>
+</tr>
+<tr class="even">
+<td>Technology</td>
+<td style="text-align: right;">326.2</td>
+<td style="text-align: right;">7.04%</td>
+<td style="text-align: right;">322.8</td>
+<td style="text-align: right;">6.46%</td>
+<td style="text-align: right;">84.8</td>
+<td style="text-align: right;">6.92%</td>
+</tr>
+<tr class="odd">
+<td><strong>Denominator</strong></td>
+<td style="text-align: right;"><strong>4,630.6</strong></td>
+<td style="text-align: right;"><strong>100.00%</strong></td>
+<td style="text-align: right;"><strong>4,999.4</strong></td>
+<td style="text-align: right;"><strong>100.00%</strong></td>
+<td style="text-align: right;"><strong>1,225.1</strong></td>
+<td style="text-align: right;"><strong>100.00%</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Source: World Gold Council (2026a; 2026b), underlying research by Metals Focus. Shares are author calculations: sector tonnes ÷ denominator × 100, rounded to two decimals. Annual figures use the January 2026 publication vintage; Q3 2026 uses November 2026. These are not presented as a single latest-revised historical dataset.</p>
+<p>Investment contains 1,188.3t of bars/coins and −2.9t of ETF flows in 2024; 1,374.1t and 801.2t respectively in 2025; and 267.8t and 211.2t in Q3 2026. OTC/other demand was 331.3t, 2.9t and 143.5t respectively (World Gold Council, 2026a; 2026b).</p>
+<p>For an all-demand chart, add OTC/other and recalculate every percentage. Do not substitute jewellery consumption for fabrication without also accounting for inventories. Negative net ETF flows cannot be represented faithfully as a positive pie slice; use a signed bar chart for component flows.</p>
+<h3 id="12-the-quarterly-evidence">1.2 The quarterly evidence</h3>
+<p><strong>Table 2. LBMA Gold Price PM: quarterly averages, US dollars per troy ounce</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Quarter</th>
+<th style="text-align: right;">Average</th>
+<th style="text-align: right;">Change from preceding quarterly average</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Q1 2024</td>
+<td style="text-align: right;">2,069.8</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="even">
+<td>Q2 2024</td>
+<td style="text-align: right;">2,338.2</td>
+<td style="text-align: right;">+12.97%</td>
+</tr>
+<tr class="odd">
+<td>Q3 2024</td>
+<td style="text-align: right;">2,474.3</td>
+<td style="text-align: right;">+5.82%</td>
+</tr>
+<tr class="even">
+<td>Q4 2024</td>
+<td style="text-align: right;">2,663.4</td>
+<td style="text-align: right;">+7.64%</td>
+</tr>
+<tr class="odd">
+<td>Q1 2025</td>
+<td style="text-align: right;">2,859.6</td>
+<td style="text-align: right;">+7.37%</td>
+</tr>
+<tr class="even">
+<td>Q2 2025</td>
+<td style="text-align: right;">3,280.4</td>
+<td style="text-align: right;">+14.72%</td>
+</tr>
+<tr class="odd">
+<td>Q3 2025</td>
+<td style="text-align: right;">3,456.5</td>
+<td style="text-align: right;">+5.37%</td>
+</tr>
+<tr class="even">
+<td>Q4 2025</td>
+<td style="text-align: right;">4,135.2</td>
+<td style="text-align: right;">+19.64%</td>
+</tr>
+<tr class="odd">
+<td>Q1 2026</td>
+<td style="text-align: right;">4,872.9</td>
+<td style="text-align: right;">+17.84%</td>
+</tr>
+<tr class="even">
+<td>Q2 2026</td>
+<td style="text-align: right;">4,506.3</td>
+<td style="text-align: right;">−7.52%</td>
+</tr>
+<tr class="odd">
+<td>Q3 2026</td>
+<td style="text-align: right;">4,262.2</td>
+<td style="text-align: right;">−5.42%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sources: World Gold Council (2024a), Q1–Q3 2024; World Gold Council (2025), Q4 2024–Q2 2025; World Gold Council (2026b), subsequent quarters. Changes are author calculations from published rounded averages. <strong>These are not quarter-end investment returns or measures of realised volatility.</strong></p>
+<p>The Q3 2026 average was 12.53% below Q1’s average. Strong official-sector buying therefore does not establish a price floor. Central-bank purchases are flows; reserve holdings are stocks; a higher dollar valuation of reserves need not represent additional tonnes purchased. RBI explicitly reported an unchanged physical holding of <strong>880.52t on 3 June 2026</strong> while rejecting reports of gold sales (Reserve Bank of India, 2026b).</p>
+<h3 id="13-why-conflict-can-produce-both-rallies-and-corrections">1.3 Why conflict can produce both rallies and corrections</h3>
+<p>The economic mechanism is a competition between risk insurance, opportunity cost and liquidity:</p>
+<ol type="1">
+<li><strong>Escalation:</strong> uncertainty about military spillovers, energy supply and financial stability raises willingness to hold bullion. Positioning and momentum can amplify an initial move.</li>
+<li><strong>Negotiations or ceasefire:</strong> the probability-weighted cost of extreme outcomes may fall. Some insurance demand reverses and profitable positions are reduced.</li>
+<li><strong>Real yields and the dollar:</strong> higher inflation-adjusted Treasury yields increase the opportunity cost of an asset without contractual income. Dollar appreciation can restrain non-US buying. Neither relationship is mechanically stable.</li>
+<li><strong>Cash demands:</strong> during disorderly markets, investors can sell liquid gold to finance losses elsewhere. Conflict may also lift energy inflation and expected policy rates, creating opposing influences on bullion.</li>
+</ol>
+<p>The observations support a multi-factor explanation, rather than a claim that every move is caused by conflict. In April 2024 gold gained <strong>4.2%</strong>, ending at **US<span class="math inline">2, 307/<em>o</em><em>z</em> * *, <em>d</em><em>e</em><em>s</em><em>p</em><em>i</em><em>t</em><em>e</em><em>r</em><em>e</em><em>t</em><em>r</em><em>e</em><em>a</em><em>t</em><em>i</em><em>n</em><em>g</em><em>f</em><em>r</em><em>o</em><em>m</em><em>i</em><em>t</em><em>s</em><em>i</em><em>n</em><em>t</em><em>r</em><em>a</em> − <em>m</em><em>o</em><em>n</em><em>t</em><em>h</em><em>h</em><em>i</em><em>g</em><em>h</em>; <em>W</em><em>G</em><em>C</em><em>i</em><em>d</em><em>e</em><em>n</em><em>t</em><em>i</em><em>f</em><em>i</em><em>e</em><em>d</em><em>C</em><em>h</em><em>i</em><em>n</em><em>e</em><em>s</em><em>e</em><em>a</em><em>c</em><em>t</em><em>i</em><em>v</em><em>i</em><em>t</em><em>y</em>, <em>o</em><em>f</em><em>f</em><em>i</em><em>c</em><em>i</em><em>a</em><em>l</em><em>b</em><em>u</em><em>y</em><em>i</em><em>n</em><em>g</em><em>a</em><em>n</em><em>d</em><em>p</em><em>r</em><em>o</em><em>f</em><em>i</em><em>t</em> − <em>t</em><em>a</em><em>k</em><em>i</em><em>n</em><em>g</em><em>a</em><em>l</em><em>o</em><em>n</em><em>g</em><em>s</em><em>i</em><em>d</em><em>e</em><em>g</em><em>e</em><em>o</em><em>p</em><em>o</em><em>l</em><em>i</em><em>t</em><em>i</em><em>c</em><em>a</em><em>l</em><em>r</em><em>i</em><em>s</em><em>k</em>(<em>W</em><em>o</em><em>r</em><em>l</em><em>d</em><em>G</em><em>o</em><em>l</em><em>d</em><em>C</em><em>o</em><em>u</em><em>n</em><em>c</em><em>i</em><em>l</em>, 2024<em>b</em>).<em>O</em><em>n</em> * *24<em>J</em><em>u</em><em>n</em><em>e</em>2025 * *, <em>f</em><em>o</em><em>l</em><em>l</em><em>o</em><em>w</em><em>i</em><em>n</em><em>g</em><em>t</em><em>h</em><em>e</em><em>I</em><em>r</em><em>a</em><em>n</em>–<em>I</em><em>s</em><em>r</em><em>a</em><em>e</em><em>l</em><em>c</em><em>e</em><em>a</em><em>s</em><em>e</em><em>f</em><em>i</em><em>r</em><em>e</em><em>a</em><em>n</em><em>n</em><em>o</em><em>u</em><em>n</em><em>c</em><em>e</em><em>m</em><em>e</em><em>n</em><em>t</em>, <em>s</em><em>p</em><em>o</em><em>t</em><em>g</em><em>o</em><em>l</em><em>d</em><em>f</em><em>e</em><em>l</em><em>l</em><em>m</em><em>o</em><em>r</em><em>e</em><em>t</em><em>h</em><em>a</em><em>n</em>2</span>3,319.96 at 17:46 GMT (Reuters, 2025).</p>
+<p>In April 2026, WGC’s attribution model identified returning risk appetite as a drag, counterbalanced by ETF inflows and a weaker dollar; gold finished near US$4,611/oz (World Gold Council, 2026c). These episodes establish plausible channels and timing, not an independently estimated causal conflict coefficient.</p>
+<p>For causal research, estimate daily returns against changes in real yields, a dollar index, ETF flows and event indicators, with pre-specified event windows and robustness checks. Quarterly averages alone cannot isolate a diplomatic announcement from simultaneous macroeconomic news.</p>
+</section>
+<section class="chapter" id="pour"><p class="kicker">II · The Pour</p><h2>Gold wealth meets credit risk</h2><section class="instrument"><h3>Organised gold credit in India</h3><p>Selected reported observations · ₹ crore. Reporting dates differ, and the bank series is affected by reclassification.</p><div id="credit-chart"></div></section><h3 id="2-india-gold-wealth-credit-expansion-and-collateral-risk">2. India: gold wealth, credit expansion and collateral risk</h3>
+<h3 id="21-household-holdings-and-the-organised-credit-perimeter">2.1 Household holdings and the organised credit perimeter</h3>
+<p>WGC’s documented estimate is <strong>23,000–25,000 tonnes</strong> of household gold. It is a historical estimate, not an audited 2026 census. A current “25,000+ tonnes” claim cannot be established from that source alone. Jewellery’s social significance also means that market value and willingness to sell are not equivalent (World Gold Council, 2023).</p>
+<p><strong>Table 3. Selected RBI gold-backed credit series, ₹ crore</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Reference date</th>
+<th style="text-align: right;">Banks: retail loans against gold jewellery</th>
+<th style="text-align: right;">NBFCs: advances to individuals against gold</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>March 2024</td>
+<td style="text-align: right;">93,301</td>
+<td style="text-align: right;">1,54,315</td>
+</tr>
+<tr class="even">
+<td>March 2025</td>
+<td style="text-align: right;">2,06,284</td>
+<td style="text-align: right;">2,08,482</td>
+</tr>
+<tr class="odd">
+<td>September 2025</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">2,61,728</td>
+</tr>
+<tr class="even">
+<td>31 March 2026</td>
+<td style="text-align: right;">4,61,373</td>
+<td style="text-align: right;">—</td>
+</tr>
+<tr class="odd">
+<td>31 July 2026</td>
+<td style="text-align: right;">5,52,261</td>
+<td style="text-align: right;">—</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sources: Reserve Bank of India (2025b; 2025c; 2026a). Data are provisional; a dash means no matching observation included, not zero. One crore equals ₹10 million.</p>
+<p>The March 2024–March 2025 increases were approximately <strong>121.1% for the bank series</strong> and <strong>35.1% for the NBFC series</strong>. Their selected-category sum rose from ₹2,47,616 crore to ₹4,14,766 crore, or <strong>67.5%</strong> (author calculations). This sum is not a census of all organised gold credit: agricultural classifications and other institutional categories require reconciliation.</p>
+<p>RBI flags a bank’s reclassification of agricultural loans into retail gold loans from May 2024, and a reporting-date change from December 2025. Accordingly, reported growth combines borrowing, collateral revaluation and statistical effects; it cannot be attributed entirely to household distress (Reserve Bank of India, 2026a).</p>
+<h3 id="22-company-evidence-complements-rbi-aggregates">2.2 Company evidence complements RBI aggregates</h3>
+<p><strong>Table 4. Company-reported gold-loan AUM; comparisons within each row</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Lender</th>
+<th>Earlier observation</th>
+<th>Later observation</th>
+<th style="text-align: right;">Reported growth</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Muthoot Finance</td>
+<td>₹86,164 crore, September 2024</td>
+<td>₹1,24,918 crore, September 2025</td>
+<td style="text-align: right;">45%</td>
+<td>Muthoot Finance (2025)</td>
+</tr>
+<tr class="even">
+<td>Manappuram Finance</td>
+<td>₹21,561 crore, March 2024</td>
+<td>₹25,586 crore, March 2025</td>
+<td style="text-align: right;">18.7%</td>
+<td>Manappuram Finance (2025)</td>
+</tr>
+<tr class="odd">
+<td>IIFL Finance</td>
+<td>₹21,022 crore, March 2025</td>
+<td>₹52,581 crore, March 2026</td>
+<td style="text-align: right;">About 150%</td>
+<td>IIFL Finance (2026)</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are company disclosures, <strong>not RBI-published lender-level AUM</strong>. They cover different comparison dates and may include managed/off-balance-sheet exposures. They must not be added to RBI totals or used for a cross-company market-share pie without reconciling date and perimeter.</p>
+<p>Manappuram reported <strong>57% portfolio LTV in March 2025</strong>, illustrating that a regulatory maximum need not equal an actual portfolio average (Manappuram Finance, 2025). IIFL’s subsequent expansion also reflects recovery after restrictions on new gold lending were lifted in September 2024; its growth is not a clean proxy for aggregate demand (IIFL Finance, 2025).</p>
+<h3 id="23-the-regulation-correct-the-universal-75-premise">2.3 The regulation: correct the universal 75% premise</h3>
+<p><strong>Table 5. Maximum LTV for consumption loans under the revised framework</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Total consumption loan amount per borrower</th>
+<th style="text-align: right;">Maximum LTV</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Up to ₹2.5 lakh</td>
+<td style="text-align: right;">85%</td>
+</tr>
+<tr class="even">
+<td>Above ₹2.5 lakh, up to ₹5 lakh</td>
+<td style="text-align: right;">80%</td>
+</tr>
+<tr class="odd">
+<td>Above ₹5 lakh</td>
+<td style="text-align: right;">75%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The adoption deadline was <strong>1 April 2026</strong>; pre-adoption loans remain subject to their previous rules. The table concerns consumption loans, not an automatic classification of every SME or farm loan. The prescribed LTV must be maintained throughout the loan (Reserve Bank of India, 2025a).</p>
+<p>Valuation uses eligible metal content and purity, excluding stones and making charges, with the lower of the preceding 30-day average or preceding-day closing reference price. Bullet-loan LTV includes the total repayable at maturity. Therefore, a transient intraday spike does not automatically translate into an equally high lendable value. A breach requires action under lender policy and contract; it is not an automatic same-day auction. Notice and auction safeguards apply (Reserve Bank of India, 2025a).</p>
+<h3 id="24-hypothetical-stress-model--not-observed-lending-data">2.4 Hypothetical stress model — not observed lending data</h3>
+<p>Assume eligible collateral initially valued at <strong>₹10,00,000</strong> and a <strong>75% applicable ceiling</strong>. The following price shocks represent changes in the <strong>lender’s recognised collateral value</strong>, not necessarily equal changes in international spot gold. No interest, fees or repayments are included in this base case.</p>
+<p>Let debt be D, initial collateral value V₀, recognised value fall d and ceiling c:</p>
+<p><strong>Post-shock LTV = D / [V₀ × (1 − d)]</strong></p>
+<p><strong>Cash repayment needed = max[0, D − c × V₀ × (1 − d)]</strong></p>
+<p><strong>Additional eligible collateral value needed = max[0, D/c − V₀ × (1 − d)]</strong></p>
+<p><strong>Table 6. Simulated LTV stress: cash cure to restore 75%</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Initial LTV</th>
+<th style="text-align: right;">Initial debt</th>
+<th style="text-align: right;">Recognised value falls 12%: LTV</th>
+<th style="text-align: right;">Cash cure</th>
+<th style="text-align: right;">Recognised value falls 20%: LTV</th>
+<th style="text-align: right;">Cash cure</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>55%</td>
+<td style="text-align: right;">₹5,50,000</td>
+<td style="text-align: right;">62.50%</td>
+<td style="text-align: right;">₹0</td>
+<td style="text-align: right;">68.75%</td>
+<td style="text-align: right;">₹0</td>
+</tr>
+<tr class="even">
+<td>60%</td>
+<td style="text-align: right;">₹6,00,000</td>
+<td style="text-align: right;">68.18%</td>
+<td style="text-align: right;">₹0</td>
+<td style="text-align: right;">75.00%</td>
+<td style="text-align: right;">₹0</td>
+</tr>
+<tr class="odd">
+<td>75%</td>
+<td style="text-align: right;">₹7,50,000</td>
+<td style="text-align: right;">85.23%</td>
+<td style="text-align: right;">₹90,000</td>
+<td style="text-align: right;">93.75%</td>
+<td style="text-align: right;">₹1,50,000</td>
+</tr>
+</tbody>
+</table></div>
+<p>At 75% initial LTV, a 12% fall leaves collateral worth ₹8,80,000 and allowable debt of ₹6,60,000. The borrower must repay ₹90,000 or, if the lender permits, provide additional eligible collateral worth ₹1,20,000 at the new valuation. A 20% fall requires ₹1,50,000 repayment or ₹2,00,000 additional collateral. These alternatives are not equal because new collateral itself supports borrowing only at the applicable LTV.</p>
+<p><strong>Interest sensitivity.</strong> In a separate hypothetical one-year bullet loan, ₹6,00,000 principal plus 12% simple interest produces ₹6,72,000 due. Following a 20% value decline, LTV is <strong>84%</strong>, and the cash cure to reach 75% is <strong>₹72,000</strong>. At origination, the maturity-based LTV would be 67.2%, not 60%.</p>
+<p>For a planned 20% stress, 75% ceiling and 12% one-year simple interest, the maximum initial principal-to-value ratio is:</p>
+<p><strong>0.75 × 0.80 ÷ 1.12 = 53.57%.</strong></p>
+<p>Thus 55%–60% is a useful preliminary borrowing range, not a universal safety guarantee. At zero interest, 55% allows a 26.67% fall before reaching 75%; 60% allows 20%. Accrued debt, charges and valuation deductions reduce that headroom.</p>
+<p>For smaller consumption loans, use the actual 80% or 85% band. A loan originated at its own maximum has no initial valuation buffer: after a 20% fall, unchanged debt at 80% initial LTV becomes 100%, and at 85% becomes 106.25%. Inability to restore coverage can threaten both jewellery ownership and business continuity, but borrower-level default or auction probabilities cannot be inferred from these identities.</p>
+</section>
+<section class="chapter" id="ingot"><p class="kicker">III · The Ingot</p><h2>From bullion to industrial inputs</h2><section class="instrument"><h3>Commodity benchmark changes</h3><p>Q1 to Q3 2026 quarterly averages · per cent. Each benchmark is compared with its own starting value.</p><div id="commodity-chart"></div></section><h3 id="3-industrial-transition-minerals-and-food-security-inputs">3. Industrial transition minerals and food-security inputs</h3>
+<h3 id="31-demand-growth-is-not-the-same-as-an-investable-shortage">3.1 Demand growth is not the same as an investable shortage</h3>
+<p><strong>Table 7. Verified industrial evidence and conditional projections</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Mineral/channel</th>
+<th>Evidence</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Silver</td>
+<td>2024 industrial demand 680.5 million oz; market deficit 148.9 million oz</td>
+<td>Observed-estimate deficit, financed through above-ground stocks; not a price guarantee</td>
+</tr>
+<tr class="even">
+<td>Copper</td>
+<td>IEA projected 2035 primary-supply gap: 30% in its 2025 outlook, revised to 25% in 2026</td>
+<td>Conditional project-pipeline gap; new projects can change it</td>
+</tr>
+<tr class="odd">
+<td>Lithium</td>
+<td>IEA’s 2025 outlook projected a 40% gap in 2035; 2026 outlook reports improvement and demand rising more than threefold to 2040</td>
+<td>Do not label the old 40% estimate as the latest forecast</td>
+</tr>
+<tr class="even">
+<td>Data-centre electricity</td>
+<td>IEA 2026 estimate: 485 TWh in 2025; central projection 950 TWh in 2030</td>
+<td>Supports grid investment, but is not a direct copper-tonnage conversion</td>
+</tr>
+</tbody>
+</table></div>
+<p>Sources: Silver Institute (2025), research by Metals Focus; International Energy Agency (2025; 2026a; 2026b). IEA supply gaps relate to primary requirements after secondary supply and refining adjustments, not simply total final demand.</p>
+<p>USGS estimated 2025 silver mine output at <strong>26,000t</strong>, lithium production excluding the United States at <strong>290,000t</strong>, and global lithium consumption at <strong>263,000t</strong>. It describes near-term lithium oversupply and lower silver loadings in solar cells. Mine output alone is not total metal supply: recycling, inventories and product specifications matter (U.S. Geological Survey, 2026).</p>
+<p>Silver therefore combines monetary demand with cyclical manufacturing exposure. Copper depends on construction, grids, manufacturing and the pace of new mine development. Lithium is especially sensitive to project additions, battery chemistry and conversion capacity. A copper shortage projection cannot be transferred to lithium, and solar deployment cannot be assumed to increase silver demand proportionately if manufacturers reduce silver use per cell.</p>
+<p>Hormuz is not the main export passage for all these ores. Exposure can instead arise through energy, freight, insurance and chemical inputs. Mine geography, refining geography and shipping geography should be separate simulator layers.</p>
+<h3 id="32-return-and-volatility-comparison-what-the-data-support">3.2 Return and volatility comparison: what the data support</h3>
+<p><strong>Table 8. Comparable World Bank quarterly average prices</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Commodity</th>
+<th>Unit</th>
+<th style="text-align: right;">Q1 2026</th>
+<th style="text-align: right;">Q2 2026</th>
+<th style="text-align: right;">Q3 2026</th>
+<th style="text-align: right;">Q1-to-Q3 average-price change</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Gold</td>
+<td>US$/troy oz</td>
+<td style="text-align: right;">4,876</td>
+<td style="text-align: right;">4,512</td>
+<td style="text-align: right;">4,268</td>
+<td style="text-align: right;">−12.47%</td>
+</tr>
+<tr class="even">
+<td>Silver</td>
+<td>US$/troy oz</td>
+<td style="text-align: right;">84.0</td>
+<td style="text-align: right;">73.5</td>
+<td style="text-align: right;">62.9</td>
+<td style="text-align: right;">−25.12%</td>
+</tr>
+<tr class="odd">
+<td>Copper</td>
+<td>US$/tonne</td>
+<td style="text-align: right;">12,831</td>
+<td style="text-align: right;">13,349</td>
+<td style="text-align: right;">14,114</td>
+<td style="text-align: right;">+10.00%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Source: World Bank (2026a); percentage changes calculated by the author. World Bank spot averages differ from WGC’s LBMA PM benchmark; do not splice them into one price series.</p>
+<p>Silver’s larger decline in this interval demonstrates materially greater downside in this episode. It does <strong>not</strong> establish an unconditional volatility ranking. Copper’s positive move demonstrates the inadequacy of treating every metal as one geopolitical trade.</p>
+<p>No annualised volatility, Sharpe ratio or cross-metal correlation is fabricated here. A matched monthly/daily series was not retrieved, so those fields are null in the dataset. To calculate them, use identical dates, currency and benchmark conventions; compute log returns and annualise their sample standard deviation by √12 for monthly observations or √252 for daily observations. Monthly-average prices smooth within-month movements and must be labelled accordingly. Futures returns additionally include roll and collateral effects; mining-equity returns include operating and balance-sheet risks.</p>
+<p>The lithium figures are physical-market estimates, not a standardised liquid investor-return series. Its growth thesis should be tested against entry valuation, production cost, financing needs and excess-capacity risk rather than assigned a synthetic return history.</p>
+<h3 id="33-phosphate-potash-and-sulphur-different-vulnerabilities">3.3 Phosphate, potash and sulphur: different vulnerabilities</h3>
+<p>USGS estimates world sulphur production at <strong>84 million tonnes in 2025</strong>. Much sulphur is recovered during oil/gas processing; it is not simply mined fertiliser. Phosphate processing consumes sulphuric acid. USGS also states that phosphorus has no agricultural substitute and that phosphate rock faces no imminent geological shortage (U.S. Geological Survey, 2026).</p>
+<p>Consequently, a fertiliser crisis can reflect inaccessible inputs and processing bottlenecks even when the geological resource is abundant. The World Bank documents Hormuz-related interruptions to sulphur, ammonia and urea, including production outages. Potash is less directly exposed to Gulf production and has a distinct supply base; applying one Gulf shock coefficient to every fertiliser is unjustified (World Bank, 2026c).</p>
+<p><strong>Table 9. Fertiliser-related benchmark prices, US$/tonne</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Commodity</th>
+<th style="text-align: right;">Q1 2026</th>
+<th style="text-align: right;">Q2 2026</th>
+<th style="text-align: right;">Q3 2026</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Phosphate rock</td>
+<td style="text-align: right;">152.5</td>
+<td style="text-align: right;">154.0</td>
+<td style="text-align: right;">170.0</td>
+</tr>
+<tr class="even">
+<td>DAP</td>
+<td style="text-align: right;">634.7</td>
+<td style="text-align: right;">759.5</td>
+<td style="text-align: right;">791.8</td>
+</tr>
+<tr class="odd">
+<td>Potassium chloride</td>
+<td style="text-align: right;">373.0</td>
+<td style="text-align: right;">402.9</td>
+<td style="text-align: right;">383.6</td>
+</tr>
+<tr class="even">
+<td>Urea, Eastern Europe</td>
+<td style="text-align: right;">537.7</td>
+<td style="text-align: right;">693.5</td>
+<td style="text-align: right;">399.2</td>
+</tr>
+</tbody>
+</table></div>
+<p>Source: World Bank (2026a). DAP is diammonium phosphate. Quotes concern different products and delivery conventions, not equal nutrient content. Sulphur is not represented by DAP’s price.</p>
+<p>The October outlook forecast fertiliser prices rising <strong>14.3% in 2026</strong>, then falling <strong>12.4% in 2027</strong>. These are forecasts, not completed annual outcomes (World Bank, 2026b). Their revision from earlier expectations illustrates why forecast vintage must remain attached to every plotted point.</p>
+<h3 id="34-transmission-into-food-prices">3.4 Transmission into food prices</h3>
+<p>The causal sequence has several stages: disrupted trade raises delivered inputs and working-capital needs; farmers alter application rates or planting decisions; yields and marketable output respond; stocks, trade policy and exchange rates affect wholesale prices; retail distribution and subsidies then shape household food costs. Futures can react immediately to expected shortages, while physical yield effects depend on planting and harvest calendars.</p>
+<p>The <strong>FAO Food Price Index was 132.0 in November 2026</strong>, down 1.3% month on month but up 5.4% year on year. The cereal index was <strong>113.6</strong>, down 2.8% monthly and up 7.6% annually; both use 2014–2016=100 (Food and Agriculture Organization, 2026). Falling monthly food prices can therefore coexist with elevated input risk.</p>
+<p>The FAO index measures international food commodity prices, not household food CPI and not fertiliser prices. The fertiliser benchmark in this dossier is the World Bank series. A six-to-nine-month lag can be a user-selected scenario assumption, but is not an established universal FAO result. No food-price elasticity is supplied without estimation and crop-specific validation.</p>
+</section>
+<section class="chapter" id="ring"><p class="kicker">IV · The Ring</p><h2>Model the collateral squeeze</h2>
+<section class="instrument simulator" aria-labelledby="sim-title"><h3 id="sim-title">RBI consumption-loan stress simulator</h3><p>Simulated — hypothetical stress and scenario model. Select the band applicable to the loan amount. FX is a separate sensitivity and is excluded from recognised collateral unless explicitly included in that shock.</p>
+<form id="stress-form"><div class="controls stress-presets" aria-label="Dossier scenario presets"><button type="button" data-scenario="fall12">75% LTV · 12% fall</button><button type="button" data-scenario="fall20">75% LTV · 20% fall</button><button type="button" data-scenario="bullet">60% LTV · 12% interest</button></div><div class="controls">
+<label>Initial collateral (₹)<input name="collateral" type="number" min="1" max="1000000000000" required value="1000000"></label>
+<label>Consumption-loan band<select name="band" required></select></label>
+<label>Initial principal LTV (%)<input name="ltv" type="number" min="0" max="100" step=".1" required value="65"></label>
+<label>Recognised collateral shock<select name="preset"><option value="-12">−12%</option><option value="-20">−20%</option><option value="custom">Custom</option></select></label>
+<label>Custom collateral change (%)<input name="shock" type="number" min="-99" max="1000" step=".1" required value="-12" disabled></label>
+<label>One-year bullet simple interest (%)<input name="interest" type="number" min="0" max="100" step=".1" required value="10"></label>
+<label>USD/INR change (%)<input name="fx" type="number" min="-99" max="1000" step=".1" required value="0"></label>
+</div></form><p id="stress-status" role="status"></p><div class="gauge" id="stress-gauge" hidden><span>Stress relative to the selected ceiling</span><meter id="stress-meter" min="0" max="2" low=".7" high="1" optimum=".55" aria-label="Stressed LTV divided by the selected ceiling"></meter></div><div class="readouts" id="stress-output"></div></section><h3 id="4-strategic-alternatives-and-decision-framework">4. Strategic alternatives and decision framework</h3>
+<p>These are research-based decision rules, not personalised allocation advice.</p>
+<p><strong>Table 10. Decisions by exposure</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Decision-maker</th>
+<th>Practical rule</th>
+<th>Reason and monitoring variable</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Household borrower</td>
+<td>Size debt against stressed recognised collateral value and total repayment, not the maximum available principal</td>
+<td>Track actual LTV, interest due, applicable band and contractual cure notice</td>
+</tr>
+<tr class="even">
+<td>Household borrower</td>
+<td>Hold a liquid repayment reserve separate from pledged jewellery</td>
+<td>Wealth in collateral cannot itself meet a cash call without sale or refinancing</td>
+</tr>
+<tr class="odd">
+<td>SME borrower</td>
+<td>Match loan repayment to operating cash flow; avoid financing long-lived investment with repeatedly renewed short gold loans</td>
+<td>Test delayed receipts alongside collateral falls, rather than price risk alone</td>
+</tr>
+<tr class="even">
+<td>Farmer/input distributor</td>
+<td>Diversify suppliers and delivery routes; align inventory with planting requirements and confirmed demand</td>
+<td>Monitor delivered nutrient cost, lead time, storage losses and working capital</td>
+</tr>
+<tr class="odd">
+<td>Long-term investor</td>
+<td>Separate gold’s insurance role from copper/silver’s industrial exposure</td>
+<td>Rebalance against an explicit risk budget; do not assume all commodities hedge recession</td>
+</tr>
+<tr class="even">
+<td>Investor needing near-term cash</td>
+<td>Match short-duration sovereign bills to liability currency and dates</td>
+<td>A yield in US dollars does not remove rupee or other currency risk</td>
+</tr>
+<tr class="odd">
+<td>Gold buyer</td>
+<td>Stagger unborrowed purchases and consider spreads, custody and liquidity</td>
+<td>Tranches reduce dependence on one entry date; they do not eliminate loss risk</td>
+</tr>
+</tbody>
+</table></div>
+<p>For gold loans, a useful sizing equation is <strong>initial principal ≤ ceiling × stressed collateral value ÷ interest-accumulation factor</strong>, less an allowance for fees. Apply a stricter limit if household income and collateral are likely to weaken together. Do not borrow against gold to speculate on further gold appreciation.</p>
+<p><strong>Sovereign Gold Bonds require a separate instrument assessment.</strong> RBI describes a 2.50% annual coupon on original investment, with an eight-year tenor and specified early-redemption arrangements. Secondary-market price, remaining maturity, eligibility and available liquidity determine the actual investment proposition; the coupon is not 2.50% of the prevailing gold value. This dossier assumes no future issue calendar (Reserve Bank of India, n.d.).</p>
+<p>Tax benefits must not be assumed for every SGB purchase. The Income Tax Department’s Budget 2026 FAQ describes maturity exemption conditions tied to original subscription and continuous holding, excluding secondary purchases and premature redemption. Verify the applicable enacted rules for the particular investor and transaction before execution (Income Tax Department, 2026).</p>
+<p>A portfolio allocation pie is intentionally not prescribed: weights require the investor’s liabilities, residence, income stability and capacity for loss. Gold-demand shares are market statistics, not recommended portfolio weights.</p>
+<h3 id="5-engineering-specification-and-json-ready-baseline">5. Engineering specification and JSON-ready baseline</h3>
+<p>The accompanying <strong>safe_havens_data.json</strong> separates source observations and estimates from projections, derived calculations, regulatory parameters and hypothetical scenarios. Every source has a URL and access date. Amounts are numeric; units, reference periods and relevant vintages are explicit.</p>
+<p><strong>Table 11. Selected baseline records — matching the machine-readable dataset</strong></p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Research data table"><table>
+<thead>
+<tr class="header">
+<th>Metric</th>
+<th>Period</th>
+<th style="text-align: right;">Value</th>
+<th>Unit</th>
+<th>Classification</th>
+<th>Source ID</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Gold four-sector demand</td>
+<td>2025</td>
+<td style="text-align: right;">4,999.4</td>
+<td>tonnes</td>
+<td>Institutional estimate</td>
+<td>WGC2026a</td>
+</tr>
+<tr class="even">
+<td>LBMA PM gold average</td>
+<td>Q3 2026</td>
+<td style="text-align: right;">4,262.2</td>
+<td>US$/troy oz</td>
+<td>Observed average</td>
+<td>WGC2026b</td>
+</tr>
+<tr class="odd">
+<td>Bank retail gold-jewellery loans</td>
+<td>31 July 2026</td>
+<td style="text-align: right;">552261</td>
+<td>₹ crore</td>
+<td>Provisional</td>
+<td>RBI2026a</td>
+</tr>
+<tr class="even">
+<td>NBFC advances to individuals against gold</td>
+<td>March 2025</td>
+<td style="text-align: right;">208482</td>
+<td>₹ crore</td>
+<td>Provisional</td>
+<td>RBI2025c</td>
+</tr>
+<tr class="odd">
+<td>Copper primary-supply gap</td>
+<td>2035</td>
+<td style="text-align: right;">25</td>
+<td>% of primary requirements</td>
+<td>IEA 2026 conditional projection</td>
+<td>IEA2026a</td>
+</tr>
+<tr class="even">
+<td>Silver market deficit</td>
+<td>2024</td>
+<td style="text-align: right;">148.9</td>
+<td>million troy oz</td>
+<td>Institutional estimate</td>
+<td>SILVER2025</td>
+</tr>
+<tr class="odd">
+<td>FAO Food Price Index</td>
+<td>November 2026</td>
+<td style="text-align: right;">132.0</td>
+<td>2014–2016=100</td>
+<td>Published index</td>
+<td>FAO2026</td>
+</tr>
+<tr class="even">
+<td>Fertiliser price change</td>
+<td>2026</td>
+<td style="text-align: right;">14.3</td>
+<td>% year on year</td>
+<td>October forecast</td>
+<td>WB2026b</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="simulator-rules">Simulator rules</h3>
+<ul>
+<li><strong>Collateral model:</strong> accept recognised INR value changes, debt, interest, fees and the applicable contractual/regulatory ceiling. A richer daily implementation must compute the prescribed reference-price rule rather than apply a USD spot shock directly.</li>
+<li><strong>Currency decomposition:</strong> if international gold and USD/INR move separately, the approximate local-price factor is (1 + gold return in USD) × (1 + USD/INR change), before duties, premiums and valuation rules. A rupee depreciation partly offsets a dollar-gold decline.</li>
+<li><strong>Geopolitical model:</strong> allow independent shocks to gold, industrial demand, energy, freight and delivery delays. Do not hard-code “war means gold rises” or assign unestimated probabilities.</li>
+<li><strong>Food channel:</strong> user-controlled pass-through and harvest lag must remain visibly labelled as assumptions. Without estimated coefficients, show conditional input-cost exposure rather than a purported food-CPI forecast.</li>
+<li><strong>Charts:</strong> demand donuts must show their denominator; negative flows require signed bars. Keep annual and quarterly volumes distinct. A 3D view should retain exact labels, a zero baseline, a readable table and a 2D option to avoid perspective distortion.</li>
+<li><strong>Validation:</strong> reject missing values masquerading as zero, mixed units, overlapping allocation categories and scenarios plotted as historical observations.</li>
+</ul>
+<h3 id="evidence-and-reuse-limitations">Evidence and reuse limitations</h3>
+<p>This is a documented research baseline, not a complete econometric back-test. It does not estimate borrower default probabilities, causal event betas or annualised commodity volatility. It uses selected comparable historical observations rather than claiming every retrieved series is the latest release.</p>
+<p>Public availability does not confer unrestricted redistribution rights. WGC permits limited attributed extracts for review/commentary and identifies third-party rights in benchmark data. IEA labels the cited reports CC BY 4.0. The tables here use original presentation and limited factual extracts; a public data product should check each provider’s conditions before redistributing full histories or proprietary charts (World Gold Council, 2026a; International Energy Agency, 2026a).</p>
+</section>
+<section class="chapter" id="references"><p class="kicker">V · Sources</p><h2>Safe Havens Under Pressure</h2><p><a href="/?work=studies#safe-havens-study" target="_top">← Back to Case Studies</a></p><p>References</p>
+<p>All sources accessed on 8 December 2026. Publication years identify the source vintage, which can differ from the observation year. References follow below.</p>
+<ul>
+<li><p>Food and Agriculture Organization of the United Nations (2026) <em>FAO Food Price Index, 4 December release</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.fao.org/worldfoodsituation/foodpricesindex">FAO Food Price Index, 4 December release</a> (Accessed: 8 December 2026).</p></li>
+<li><p>IIFL Finance (2025) <em>Annual Report 2024–25, Key developments</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://storage.googleapis.com/iifl-finance-storage/files/investor/financials/Annual_Report_2024-2025.pdf">Annual Report 2024–25, Key developments</a> (Accessed: 8 December 2026).</p></li>
+<li><p>IIFL Finance (2026) <em>Integrated Annual Report 2025–26, Gold loans</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://storage.googleapis.com/iifl-finance-storage/files/investor/financials/Annual_Report_with_Notice_2025-2026.pdf">Integrated Annual Report 2025–26, Gold loans</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Income Tax Department, Government of India (2026) <em>FAQs: Budget 2026, section XXXVIII, Sovereign Gold Bonds</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.incometaxindia.gov.in/documents/20117/15766092/FAQs-Budget-2026.pdf/ff3d0e10-88a0-b11f-3c27-b58375974227?download=true&amp;t=1770036575267&amp;version=1.0">FAQs: Budget 2026, section XXXVIII, Sovereign Gold Bonds</a> (Accessed: 8 December 2026).</p></li>
+<li><p>International Energy Agency (2025) <em>Global Critical Minerals Outlook 2025: Overview of outlook for key minerals</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.iea.org/reports/global-critical-minerals-outlook-2025/overview-of-outlook-for-key-minerals">Global Critical Minerals Outlook 2025: Overview of outlook for key minerals</a> (Accessed: 8 December 2026).</p></li>
+<li><p>International Energy Agency (2026a) <em>Global Critical Minerals Outlook 2026: Executive summary and Outlook</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.iea.org/reports/global-critical-minerals-outlook-2026/outlook">Global Critical Minerals Outlook 2026: Executive summary and Outlook</a> (Accessed: 8 December 2026).</p></li>
+<li><p>International Energy Agency (2026b) <em>Key Questions on Energy and AI: Executive summary</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.iea.org/reports/key-questions-on-energy-and-ai/executive-summary">Key Questions on Energy and AI: Executive summary</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Manappuram Finance (2025) <em>Annual Report 2024–25, Management Discussion and Analysis</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.manappuram.com/sites/default/files/2025-07/NoticeARfinal.pdf">Annual Report 2024–25, Management Discussion and Analysis</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Muthoot Finance (2025) <em>Q2 FY2026 investor presentation, Gold Loan AUM, 13 November</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://cdn.muthootfinance.com/sites/default/files/files/2026-05/MFIN-BM-OUTCOME-13-11-2025.pdf">Q2 FY2026 investor presentation, Gold Loan AUM, 13 November</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Reserve Bank of India (2025a) <em>Lending Against Gold and Silver Collateral Directions, 6 June, updated 29 September</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.rbi.org.in/Scripts/NotificationUser.aspx?Id=12859&amp;Mode=0">Lending Against Gold and Silver Collateral Directions, 6 June, updated 29 September</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Reserve Bank of India (2025b) <em>Report on Trend and Progress of Banking in India 2024–25, Chapter IV, Table IV.16</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.rbi.org.in/scripts/PublicationsView.aspx?id=23639">Report on Trend and Progress of Banking in India 2024–25, Chapter IV, Table IV.16</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Reserve Bank of India (2025c) <em>Report on Trend and Progress of Banking in India 2024–25, Chapter VI, Table VI.6</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.rbi.org.in/scripts/PublicationsView.aspx?Id=23641">Report on Trend and Progress of Banking in India 2024–25, Chapter VI, Table VI.6</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Reserve Bank of India (2026a) <em>Deployment of Gross Bank Credit by Major Sectors, 25 September</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.rbi.org.in/Scripts/BS_ViewBulletin.aspx?Id=24464">Deployment of Gross Bank Credit by Major Sectors, 25 September</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Reserve Bank of India (2026b) <em>Clarification on gold holdings, 3 June</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://rbi.org.in/Scripts/BS_PressReleaseDisplay.aspx?prid=62854">Clarification on gold holdings, 3 June</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Reserve Bank of India (n.d.) <em>Sovereign Gold Bond Scheme: Frequently asked questions</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.rbi.org.in/commonman/English/Scripts/FAQs.aspx?Id=1658">Sovereign Gold Bond Scheme: Frequently asked questions</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Reuters (2025) <em>Gold falls 2% as Iran-Israel ceasefire weighs on safe-haven appeal, 24 June</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.reuters.com/world/india/gold-near-2-week-low-after-trump-announces-israel-iran-ceasefire-2025-06-24/">Gold falls 2% as Iran-Israel ceasefire weighs on safe-haven appeal, 24 June</a> (Accessed: 8 December 2026).</p></li>
+<li><p>Silver Institute (2025) <em>Silver industrial demand reached a record 680.5 Moz in 2024, 16 April; research by Metals Focus</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://silverinstitute.org/silver-industrial-demand-reached-a-record-680-5-moz-in-2024/">Silver industrial demand reached a record 680.5 Moz in 2024, 16 April; research by Metals Focus</a> (Accessed: 8 December 2026).</p></li>
+<li><p>U.S. Geological Survey (2026) <em>Mineral Commodity Summaries 2026, February edition, Silver, Lithium, Phosphate Rock and Sulfur chapters</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://pubs.usgs.gov/periodicals/mcs2026/mcs2026.pdf">Mineral Commodity Summaries 2026, February edition, Silver, Lithium, Phosphate Rock and Sulfur chapters</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Bank (2026a) <em>Commodity Price Data (The Pink Sheet), 2 December</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://thedocs.worldbank.org/en/doc/74e8be41ceb20fa0da750cda2f6b9e4e-0050012026/related/CMO-Pink-Sheet-December-2026.pdf">Commodity Price Data (The Pink Sheet), 2 December</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Bank (2026b) <em>Commodity Markets Outlook, October: Forecasts, Table 1</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://thedocs.worldbank.org/en/doc/2ac43f46629cf90c2ea5b8929a343593-0050012026/related/CMO-October-2026-Forecasts.pdf">Commodity Markets Outlook, October: Forecasts, Table 1</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Bank (2026c) <em>Fertilizer prices surge as Strait of Hormuz disruptions tighten supplies</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://blogs.worldbank.org/en/opendata/fertilizer-prices-surge-as-strait-of-hormuz-disruptions-tighten-">Fertilizer prices surge as Strait of Hormuz disruptions tighten supplies</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Gold Council (2023) <em>Gold in the financial system</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.gold.org/goldhub/research/india-gold-market-series-gold-investment-market-and-financialisation/18073">Gold in the financial system</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Gold Council (2024a) <em>Gold Demand Trends Q3 2024</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q3-2024">Gold Demand Trends Q3 2024</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Gold Council (2024b) <em>Gold Market Commentary: Higher-for-longer, Inflation not growth</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.gold.org/goldhub/research/gold-market-commentary-april-2024">Gold Market Commentary: Higher-for-longer, Inflation not growth</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Gold Council (2025) <em>Gold Demand Trends: Q2 2025</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-q2-2025">Gold Demand Trends: Q2 2025</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Gold Council (2026a) <em>Gold Demand Trends: Q4 and Full Year 2025, Table 1, 29 January</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.gold.org/goldhub/research/gold-demand-trends/gold-demand-trends-full-year-2025">Gold Demand Trends: Q4 and Full Year 2025, Table 1, 29 January</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Gold Council (2026b) <em>Gold Demand Trends: Q3 2026, Table 1, 3 November</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.gold.org/sites/default/files/downloads/2026-11/Gold-Demand-Trends-Q3-2026.pdf">Gold Demand Trends: Q3 2026, Table 1, 3 November</a> (Accessed: 8 December 2026).</p></li>
+<li><p>World Gold Council (2026c) <em>Gold Market Commentary: The return of transitory, 7 May</em>. Available at: <a target="_blank" rel="noopener noreferrer" href="https://www.gold.org/goldhub/research/gold-market-commentary-april-2026">Gold Market Commentary: The return of transitory, 7 May</a> (Accessed: 8 December 2026).</p></li>
+</ul>
+</section>
+</main><footer><span class="wordmark">ATW<span>.Analytics</span></span><a href="/?work=studies" target="_top">← Case Studies</a></footer>
+<script src="molten-stage.js" defer></script><script src="safe-havens.js" defer></script></body></html>

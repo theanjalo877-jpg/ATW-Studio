@@ -89,6 +89,7 @@ def portfolio_html(revision, view="home"):
     page = page.replace('<script src="studio.js" defer></script>', "")
     page = page.replace('<script src="brand-portals.js" defer></script>', "")
     page = page.replace('<script src="brand-orbit.js" defer></script>', "")
+    page = page.replace('<script src="safe-havens/molten-stage.js" defer></script>', "")
     scene_scripts = {"web": "systems-web.js", "studies": "studies-library.js"}
     for name in scene_scripts.values():
         page = page.replace(f'<script src="{name}" defer></script>', "")
@@ -110,6 +111,9 @@ def portfolio_html(revision, view="home"):
     scripts = f"<script>{routes}</script><script>{script}</script><script>{scenes}</script>"
     if view in scene_scripts:
         scene_script = (ASSETS / scene_scripts[view]).read_text(encoding="utf-8")
+        if view == "studies":
+            crucible = (ASSETS / "safe-havens" / "molten-stage.js").read_text(encoding="utf-8")
+            scripts += f"<script>{crucible}</script>"
         return page.replace("</body>", f"{runtime_script}{scripts}<script>{scene_script}</script></body>")
     if view not in {"brand", "home"}:
         return page.replace("</body>", f"{scripts}</body>")
@@ -229,7 +233,7 @@ def experience_revisions():
                         ASSETS / "studio.js", ASSETS / "systems-web.js", ASSETS / "studies-library.js",
                         ASSETS / "brand-portals.js", ASSETS / "brand-orbit.js",
                         ASSETS / "studio-scenes.js",
-                        ASSETS / "studio-scenes.css", ASSETS / "portfolio-pages.js", *ASSETS.glob("*.webp"), watch_index,
+                        ASSETS / "studio-scenes.css", ASSETS / "portfolio-pages.js", ASSETS / "safe-havens" / "molten-stage.js", *ASSETS.glob("*.webp"), watch_index,
                         meridian / "frames/orbit/poster.webp", poster, fragrance / "bottle.js", fragrance / "storm.js", fragrance / "rocks.js")),
         asset_revision((*maison, watch_index, *meridian.glob("calderis-*.jpg"),
                         *meridian.glob("frames/*/poster.webp"), meridian / "sand.js",
@@ -261,6 +265,24 @@ HEALTH_HEARTBEAT = """
 """
 
 
+@st.cache_data(max_entries=2, show_spinner=False)
+def _safe_havens_html(revision):
+    assets = ASSETS / "safe-havens"
+    page = (assets / "index.html").read_text(encoding="utf-8")
+    css = (assets / "safe-havens.css").read_text(encoding="utf-8")
+    page = page.replace('<link rel="stylesheet" href="safe-havens.css">', f"<style>{css}</style>")
+    data = (assets / "safe_havens_data.json").read_text(encoding="utf-8").replace("<", "\\u003c")
+    watch_page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
+    three = re.search(r"<script>(.*?)</script>", watch_page, flags=re.S)[1]
+    scripts = f'<script id="safe-havens-data" type="application/json">{data}</script>'
+    scripts += f'<script id="safe-havens-three" type="text/plain">{three}</script>'
+    for name in ("molten-stage.js", "safe-havens.js"):
+        script = (assets / name).read_text(encoding="utf-8")
+        page = page.replace(f'<script src="{name}" defer></script>', "")
+        scripts += f"<script>{script}</script>"
+    return page.replace("</body>", f"{scripts}</body>")
+
+
 experience = st.query_params.get("experience")
 work_view = st.query_params.get("work", "home")
 if work_view == "systems":
@@ -270,6 +292,7 @@ if work_view not in WORK_PAGES:
 is_watch = experience in {"meridian", "emirati"}
 is_fragrance = experience == "after-hours"
 is_qame = experience == "qame"
+is_safe_havens = experience == "safe-havens"
 page_title = f"{WORK_PAGES[work_view]} · ATW Studio" if work_view != "home" else "ATW Studio · Anjalo Theophine Wilson"
 if is_watch:
     page_title = "Meridian · L. Calderis · ATW Studio"
@@ -277,12 +300,16 @@ elif is_fragrance:
     page_title = "After Hours · Midnight Extrait de Parfum"
 elif is_qame:
     page_title = "QAMÉ · The Evening Cup"
+if is_safe_havens:
+    page_title = "Safe Havens Under Pressure · ATW.Analytics"
 st.set_page_config(
     page_title=page_title,
     layout="wide",
 )
 shell_background = "#110E0C"
-if is_watch or is_fragrance:
+if is_safe_havens:
+    shell_background = "#070605"
+elif is_watch or is_fragrance:
     shell_background = "#0b0e0c"
 elif not is_qame and work_view == "brand":
     shell_background = "#070605"
@@ -316,21 +343,25 @@ body:has(.st-key-portfolio_viewport iframe),
 """.replace("PORTFOLIO_BACKGROUND", shell_background))
 if experience == "emirati":
     st.query_params["experience"] = "meridian"
-portfolio, meridian, fragrance = warm_experiences(*experience_revisions())
-if is_watch:
-    page = meridian
-elif is_fragrance:
-    page = fragrance
-elif is_qame:
-    qame_assets = ASSETS / "qame"
-    page = qame_html(asset_revision((
-        qame_assets / "index.html", qame_assets / "editorial.css",
-        qame_assets / "editorial.js", ASSETS / "qame-film-poster.webp",
-        ASSETS / "qame-portrait-poster.webp",
-    )))
+if is_safe_havens:
+    assets = ASSETS / "safe-havens"
+    page = _safe_havens_html(asset_revision((*assets.iterdir(), ASSETS / "meridian" / "index.html")))
 else:
-    page = portfolio if work_view == "home" else portfolio_html(experience_revisions()[0], work_view)
-page = mount_cinema(page)
+    portfolio, meridian, fragrance = warm_experiences(*experience_revisions())
+    if is_watch:
+        page = meridian
+    elif is_fragrance:
+        page = fragrance
+    elif is_qame:
+        qame_assets = ASSETS / "qame"
+        page = qame_html(asset_revision((
+            qame_assets / "index.html", qame_assets / "editorial.css",
+            qame_assets / "editorial.js", ASSETS / "qame-film-poster.webp",
+            ASSETS / "qame-portrait-poster.webp",
+        )))
+    else:
+        page = portfolio if work_view == "home" else portfolio_html(experience_revisions()[0], work_view)
+    page = mount_cinema(page)
 with st.container(key="portfolio_viewport"):
     st.iframe(page.replace("</body>", f"{HEALTH_HEARTBEAT}</body>", 1),
               height=850, alt=page_title)
