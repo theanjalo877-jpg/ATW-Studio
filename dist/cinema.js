@@ -243,92 +243,33 @@
   }
 })();
 
-// Studio reticle: a sprung precision cursor with a faint molten-gold and ice-teal sheen (fine pointers only).
+// Studio sheen: the normal arrow cursor stays; a faint gold and teal glow sits under it over 3D scenes (fine pointers only).
 (() => {
   if (window.__atwReticle) return;
   window.__atwReticle = true;
   const fine = matchMedia('(hover: hover) and (pointer: fine)');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
   if (!fine.matches) return;
-  const css = `
-html.atw-reticle,html.atw-reticle *{cursor:none!important}
-html.atw-reticle :is(input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,select,[contenteditable=true]){cursor:text!important}
-.atw-reticle-layer{position:fixed;inset:0;z-index:2147483000;pointer-events:none;contain:strict}
-.atw-reticle-layer>*{position:absolute;left:0;top:0;will-change:transform;pointer-events:none}
-.atw-reticle-sheen{width:440px;height:440px;margin:-220px 0 0 -220px;border-radius:50%;opacity:0;mix-blend-mode:screen;
-  background:radial-gradient(circle at 42% 40%,rgba(216,166,87,.16),rgba(200,125,75,.07) 34%,rgba(20,184,166,.05) 56%,transparent 70%);transition:opacity .5s ease}
-.atw-reticle-ring{width:38px;height:38px;margin:-19px 0 0 -19px;border-radius:50%;border:1px solid rgba(245,247,250,.62);
-  box-shadow:0 0 0 .5px rgba(7,8,10,.35),0 0 14px rgba(216,166,87,.22),inset 0 0 10px rgba(20,184,166,.12);
-  transition:width .35s cubic-bezier(.16,1,.3,1),height .35s cubic-bezier(.16,1,.3,1),margin .35s cubic-bezier(.16,1,.3,1),border-color .3s,border-radius .35s,background-color .3s,opacity .3s}
-.atw-reticle-ring::before,.atw-reticle-ring::after{content:"";position:absolute;left:50%;top:50%;background:rgba(245,247,250,.5);transition:opacity .3s}
-.atw-reticle-ring::before{width:1px;height:7px;margin:-3.5px 0 0 -.5px;transform:translateY(-26px)}
-.atw-reticle-ring::after{width:7px;height:1px;margin:-.5px 0 0 -3.5px;transform:translateX(26px)}
-.atw-reticle-dot{width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#f5f7fa;box-shadow:0 0 8px rgba(216,166,87,.9);transition:opacity .25s,background-color .3s}
-.atw-reticle-layer[data-mode="link"] .atw-reticle-ring{width:62px;height:62px;margin:-31px 0 0 -31px;border-color:rgba(216,166,87,.85);background:rgba(216,166,87,.07)}
-.atw-reticle-layer[data-mode="link"] .atw-reticle-dot{background:#d8a657}
-.atw-reticle-layer[data-mode="stage"] .atw-reticle-ring{width:52px;height:52px;margin:-26px 0 0 -26px;border-color:rgba(20,184,166,.8);border-radius:38%}
-.atw-reticle-layer[data-mode="stage"] .atw-reticle-sheen{opacity:1}
-.atw-reticle-layer[data-mode="text"] .atw-reticle-ring{opacity:0}
-.atw-reticle-layer:is([data-mode="link"],[data-mode="text"]) .atw-reticle-ring::before,.atw-reticle-layer:is([data-mode="link"],[data-mode="text"]) .atw-reticle-ring::after{opacity:0}
-.atw-reticle-layer[data-away] > *{opacity:0!important}
-.atw-reticle-layer[data-press] .atw-reticle-ring{width:30px;height:30px;margin:-15px 0 0 -15px}`;
   const start = () => {
     const style = document.createElement('style');
-    style.textContent = css;
+    style.textContent = `.atw-sheen{position:fixed;left:0;top:0;z-index:2147483000;width:420px;height:420px;margin:-210px 0 0 -210px;border-radius:50%;pointer-events:none;opacity:0;mix-blend-mode:screen;will-change:transform;transition:opacity .4s ease;
+      background:radial-gradient(circle at 42% 40%,rgba(216,166,87,.14),rgba(200,125,75,.06) 34%,rgba(20,184,166,.045) 56%,transparent 70%)}
+      .atw-sheen.is-on{opacity:1}`;
     document.head.append(style);
-    const layer = document.createElement('div');
-    layer.className = 'atw-reticle-layer';
-    layer.setAttribute('aria-hidden', 'true');
-    layer.dataset.away = '';
-    layer.innerHTML = '<i class="atw-reticle-sheen"></i><i class="atw-reticle-ring"></i><i class="atw-reticle-dot"></i>';
-    document.body.append(layer);
-    const [sheen, ring, dot] = layer.children;
-    document.documentElement.classList.add('atw-reticle');
-    const links = 'a[href],button,summary,label,select,[role="button"],[role="tab"],[tabindex]:not([tabindex="-1"]),input[type=range],input[type=checkbox],input[type=radio]';
-    const stages = 'canvas,video,.research-3d,.editorial-plate';
-    const typing = 'input:not([type=range]):not([type=checkbox]):not([type=radio]),textarea,[contenteditable=true]';
-    let x = innerWidth / 2, y = innerHeight / 2, rx = x, ry = y, sx = x, sy = y, aimX = x, aimY = y;
-    let raf = 0, last = 0, magnet = null;
-    const frame = now => {
-      const dt = Math.min(.05, (now - (last || now)) / 1000 || 1 / 60); last = now;
-      const k = calm.matches ? 1 : 1 - Math.pow(1 - .14, dt * 60);
-      const ks = calm.matches ? 1 : 1 - Math.pow(1 - .07, dt * 60);
-      aimX = x; aimY = y;
-      if (magnet && magnet.isConnected) {
-        const box = magnet.getBoundingClientRect();
-        if (box.width < 320 && box.height < 160) { aimX = x + (box.left + box.width / 2 - x) * .28; aimY = y + (box.top + box.height / 2 - y) * .28; }
-      }
-      rx += (aimX - rx) * k; ry += (aimY - ry) * k;
-      sx += (x - sx) * ks; sy += (y - sy) * ks;
-      ring.style.transform = `translate3d(${rx.toFixed(2)}px,${ry.toFixed(2)}px,0)`;
-      dot.style.transform = `translate3d(${x}px,${y}px,0)`;
-      sheen.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0)`;
-      const moving = Math.abs(aimX - rx) + Math.abs(aimY - ry) + Math.abs(x - sx) + Math.abs(y - sy) > .3;
-      raf = moving ? requestAnimationFrame(frame) : 0;
-      if (!moving) last = 0;
-    };
-    const wake = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    const sheen = document.createElement('div');
+    sheen.className = 'atw-sheen';
+    sheen.setAttribute('aria-hidden', 'true');
+    document.body.append(sheen);
+    let x = 0, y = 0, raf = 0;
+    const paint = () => { raf = 0; sheen.style.transform = `translate3d(${x}px,${y}px,0)`; };
     addEventListener('pointermove', event => {
       if (event.pointerType !== 'mouse') return;
       x = event.clientX; y = event.clientY;
-      if (layer.hasAttribute('data-away')) { rx = sx = x; ry = sy = y; delete layer.dataset.away; }
       const target = event.target instanceof Element ? event.target : null;
-      const link = target?.closest(links);
-      const mode = target?.closest(typing) ? 'text' : link ? 'link' : target?.closest(stages) ? 'stage' : '';
-      magnet = mode === 'link' ? link : null;
-      if (layer.dataset.mode !== mode) layer.dataset.mode = mode;
-      document.documentElement.style.setProperty('--reticle-x', x + 'px');
-      document.documentElement.style.setProperty('--reticle-y', y + 'px');
-      wake();
+      const over = !!target?.closest('canvas,.research-3d,.editorial-plate') && !target.closest('a[href],button,input,select,textarea');
+      sheen.classList.toggle('is-on', over);
+      if (!raf) raf = requestAnimationFrame(paint);
     }, { passive: true });
-    addEventListener('pointerdown', () => { layer.dataset.press = ''; }, { passive: true });
-    addEventListener('pointerup', () => { delete layer.dataset.press; }, { passive: true });
-    document.documentElement.addEventListener('pointerleave', () => { layer.dataset.away = ''; });
-    addEventListener('blur', () => { layer.dataset.away = ''; });
-    fine.addEventListener('change', () => {
-      document.documentElement.classList.toggle('atw-reticle', fine.matches);
-      layer.hidden = !fine.matches;
-    });
+    document.documentElement.addEventListener('pointerleave', () => sheen.classList.remove('is-on'));
   };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start, { once: true });
 })();
