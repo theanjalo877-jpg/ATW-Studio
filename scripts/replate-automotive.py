@@ -10,20 +10,32 @@ import numpy as np
 # Each shot is interpolated independently. The close-up exits the bottom edge.
 SHOTS = (
     (
-        (0, 131, 861, 404, 58, 15),
-        (1, 80, 906, 404, 57, 16),
-        (2, 31, 949, 398, 54, 18),
-        (3, -25, 986, 414, 55, 18),
-        (4, -116, 1052, 406, 58, 18),
-        (5, -155, 1069, 405, 52, 18),
+        (0, 132, 862, 401, 56, 16),
+        (1, 81, 904, 401, 56, 16),
+        (2, 31, 947, 398, 56, 17),
+        (3, -21, 987, 398, 56, 18),
+        (4, -108, 1052, 394, 58, 18),
+        (5, -144, 1069, 394, 54, 18),
+        (6, -172, 1091, 391, 54, 18),
+        (8, -234, 1137, 389, 54, 18),
+        (10, -267, 1153, 386, 54, 18),
     ),
     (
-        (83, 634, 636, 69, 18, -5),
-        (88, 681, 612, 64, 19, -5),
-        (93, 701, 600, 57, 15, -5),
-        (98, 707, 588, 60, 19, -5),
-        (103, 714, 583, 59, 19, -5),
-        (108, 727, 579, 54, 18, -5),
+        (83, 634, 636, 73, 20, -5),
+        (84, 646, 630, 71, 20, -5),
+        (85, 656, 624, 69, 20, -5),
+        (86, 666, 619.5, 67, 19, -5),
+        (87, 676.5, 615, 66, 19, -5),
+        (88, 681, 612, 65, 19, -5),
+        (90, 689, 607, 64, 19, -5),
+        (92, 699, 600, 62, 19, -5),
+        (94, 702, 598, 62, 19, -5),
+        (96, 704.5, 592, 61, 20, -5),
+        (98, 707, 588, 61, 19, -5),
+        (100, 710, 586, 60, 18, -5),
+        (103, 713.5, 583.5, 59, 18, -5),
+        (105, 718.5, 581, 58, 18, -5),
+        (108, 726.5, 578.5, 57, 17, -5),
     ),
     (
         (109, 711, 746, 99, 21, -5),
@@ -38,21 +50,29 @@ PLATE_BGR = (17, 14, 12)
 STRIP_SIZE = (512, 128)
 
 
-def strip_at(frame_number):
+def track_strips():
+    strips = {}
     for shot in SHOTS:
-        if shot[0][0] <= frame_number <= shot[-1][0]:
-            marks = np.asarray(shot)
-            x, y, width, height, rise = [
-                np.interp(frame_number, marks[:, 0], values)
-                for values in marks[:, 1:].T
-            ]
-            left, right = x - width / 2, x + width / 2
-            top, bottom = y - height / 2, y + height / 2
-            return np.float32([
-                [left, top - rise / 2], [right, top + rise / 2],
-                [right, bottom + rise / 2], [left, bottom - rise / 2],
-            ])
-    return None
+        marks = np.asarray(shot)
+        frames = np.arange(shot[0][0], shot[-1][0] + 1)
+        x, y, width, height, rise = [
+            np.interp(frames, marks[:, 0], values) for values in marks[:, 1:].T
+        ]
+        left, right = x - width / 2, x + width / 2
+        top, bottom = y - height / 2, y + height / 2
+        corners = np.stack([
+            [left, top - rise / 2], [right, top + rise / 2],
+            [right, bottom + rise / 2], [left, bottom - rise / 2],
+        ], axis=2).transpose(1, 2, 0)
+
+        # Five-frame quadratic Savitzky–Golay filter, isolated to each shot.
+        # Bound the residual to preserve registration at the rapid camera moves.
+        padded = np.pad(corners, ((2, 2), (0, 0), (0, 0)), mode='reflect', reflect_type='odd')
+        smooth = sum(weight * padded[i:i + len(frames)]
+                     for i, weight in enumerate((-3, 12, 17, 12, -3))) / 35
+        corners += np.clip(smooth - corners, -1.25, 1.25)
+        strips.update(zip(frames, corners.astype(np.float32)))
+    return strips
 
 
 def lettering():
@@ -81,7 +101,7 @@ def composite(frame, strip, stencil):
     transform = cv2.getPerspectiveTransform(source, local)
     size = (right - left, bottom - top)
     hard_mask = cv2.warpPerspective(np.full_like(stencil, 255), transform, size)
-    feather = cv2.GaussianBlur(hard_mask, (7, 7), 0, borderType=cv2.BORDER_CONSTANT)
+    feather = cv2.GaussianBlur(hard_mask, (7, 7), 0, borderType=cv2.BORDER_REPLICATE)
     alpha = (np.minimum(hard_mask, feather).astype(np.float32) / 255)[..., None]
     ink = cv2.warpPerspective(stencil, transform, size).astype(np.float32)[..., None] / 255
     finish = np.float32(PLATE_BGR) + ink * (np.float32([185, 193, 199]) - PLATE_BGR)
@@ -104,6 +124,7 @@ def main():
     fps = video.get(cv2.CAP_PROP_FPS)
     if (width, height, fps, int(video.get(cv2.CAP_PROP_FRAME_COUNT))) != (1920, 1080, 24, 121):
         parser.error('The hand-marked keyframes require the 121-frame 1080p source at 24 fps.')
+    strips = track_strips()
     stencil = lettering()
     command = [
         'ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo',
@@ -116,7 +137,7 @@ def main():
             ok, frame = video.read()
             if not ok:
                 raise RuntimeError(f'Could not decode frame {frame_number}.')
-            strip = strip_at(frame_number)
+            strip = strips.get(frame_number)
             if strip is not None:
                 composite(frame, strip, stencil)
             encoder.stdin.write(frame.tobytes())

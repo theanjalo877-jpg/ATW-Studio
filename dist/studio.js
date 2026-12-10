@@ -351,6 +351,9 @@ if (studyPreviews.length) {
 if (document.querySelector('.closing-film')) {
   const closing = document.querySelector('.closing-film');
   const film = closing.querySelector('video');
+  new IntersectionObserver(([entry]) => {
+    document.body.classList.toggle('at-closing-end', entry.isIntersecting);
+  }, {rootMargin:'0px 0px 2px'}).observe(closing.querySelector('.closing-end'));
   let nearby = false;
   function syncClosingFrame() {
     const time = film.currentTime;

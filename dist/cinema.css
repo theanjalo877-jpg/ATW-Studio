@@ -58,6 +58,8 @@
 /* Keep contact shortcuts anchored to the page viewport. */
 body:has(> .quick-contact) { padding-bottom:calc(128px + env(safe-area-inset-bottom, 0px)); }
 body[data-portfolio-page="home"]:has(> .quick-contact) { padding-bottom:0; }
+.closing-end { position:absolute; inset:auto 0 0; height:1px; pointer-events:none; }
+body[data-portfolio-page="home"].at-closing-end > .quick-contact > .contact-guide { visibility:hidden; }
 .quick-contact {
   position:fixed; z-index:20; display:flex; gap:6px; align-items:end;
   inset:auto max(18px,env(safe-area-inset-right, 0px)) calc(64px + env(safe-area-inset-bottom, 0px)) auto;
