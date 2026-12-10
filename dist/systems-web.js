@@ -46,7 +46,8 @@
   const pluck = new T.Vector2(-4,-4);
   const uniforms = {
     silk:{value:silver}, emerald:{value:teal}, pointer:{value:pointer}, pluck:{value:pluck},
-    clock:{value:0}, strike:{value:-10}, selected:{value:-1}, aspect:{value:1},
+    aperture:{value:new T.Vector4()},
+    clock:{value:0}, medallionOrigin:{value:vector(0,0,0)}, ignition:{value:-10}, copper:{value:copper}, strike:{value:-10}, selected:{value:-1}, aspect:{value:1},
   };
 
   const silkMaterial = new T.ShaderMaterial({
@@ -58,8 +59,11 @@
       attribute float tension;
       varying float light;
       varying float inspect;
+      varying float pulse;
       uniform vec2 pointer, pluck;
-      uniform float clock, strike, selected, aspect;
+      uniform float clock, strike, selected, aspect, ignition;
+      uniform vec3 medallionOrigin;
+      uniform vec4 aperture;
       void main(){
         vec4 view = modelViewMatrix * vec4(position,1.);
         vec4 clip = projectionMatrix * view;
@@ -73,31 +77,187 @@
         float current = step(.5,hub)*(1.-step(.1,abs(hub-selected)));
         float previous = step(.5,previousHub)*(1.-step(.1,abs(previousHub-selected)));
         inspect = max(current,previous);
+        float travel = clock-ignition;
+        float radius = distance(position,medallionOrigin);
+        float front = (radius-travel*12.)*.77;
+        pulse = inspect*step(0.,travel)*exp(-travel*1.65-front*front);
         light = strength * (1.+nearPointer*.9) * smoothstep(2.,6.,-view.z)
           * (1.-smoothstep(18.,52.,-view.z));
+        // The empty area spans nearby silk planes so far threads don't fill
+        // the opening as the camera passes from one layer to the next.
+        vec3 gap = position-aperture.xyz;
+        gap.z *= .35;
+        light *= smoothstep(aperture.w*.72,aperture.w+.18,length(gap));
         gl_Position=clip;
       }`,
     fragmentShader:`
-      varying float light, inspect;
-      uniform vec3 silk, emerald;
+      varying float light, inspect, pulse;
+      uniform vec3 silk, emerald, copper;
       void main(){
-        gl_FragColor=vec4(mix(silk,emerald,inspect),light*(1.+2.8*inspect));
+        vec3 hue = mix(silk,emerald,.48*inspect);
+        hue = mix(hue,mix(emerald,copper,smoothstep(.15,.8,pulse)),clamp(pulse*2.,0.,1.));
+        gl_FragColor=vec4(hue,light*(1.+.70*inspect+5.*pulse));
         #include <colorspace_fragment>
       }`,
   });
 
+  const identities = [
+    {mark:'CV', label:'CASH FORECAST / MARGIN', accent:'#14B8A6', metal:'#DCE2EC'},
+    {mark:'CA', label:'COHORTS / CLTV', accent:'#10B981', metal:'#74998E'},
+    {mark:'FR', label:'AL AIN / DISPATCH', accent:'#C87D4B', metal:'#DCE2EC'},
+    {mark:'VD', label:'DUAL VERIFICATION', accent:'#D8A657', metal:'#14B8A6'},
+    {mark:'.PULSE', label:'72 BPM', accent:'#C87D4B', metal:'#14B8A6'},
+  ];
+  const medallionRadius = 1.21;
+  const bezelGeometry = new T.TorusGeometry(medallionRadius, .034, 10, 64);
+  const glassGeometry = new T.CylinderGeometry(medallionRadius, medallionRadius-.055, .18, 64)
+    .rotateX(Math.PI/2);
+  const faceGeometry = new T.CircleGeometry(medallionRadius-.035, 64);
+  const traceGlowGeometry = new T.SphereGeometry(.041, 10, 8);
+  const dispatchRoute = [[-.57,-.58],[-.43,-.35],[-.18,-.42],[-.04,-.23],[.14,-.35],[.34,-.24],[.54,-.48]];
+  const heartbeat = [[-.62,-.40],[-.44,-.40],[-.34,-.32],[-.24,-.40],[-.12,-.40],
+    [-.06,-.55],[.02,-.12],[.11,-.62],[.19,-.37],[.31,-.37],[.40,-.29],[.51,-.40],[.62,-.40]];
+
+  function makeFace({mark,label,accent,metal}) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1024;
+    const ctx = canvas.getContext('2d');
+    const glass = ctx.createRadialGradient(430,240,45,512,512,560);
+    glass.addColorStop(0,'#243338');
+    glass.addColorStop(.62,'#0b171b');
+    glass.addColorStop(1,'#070b10');
+    ctx.fillStyle = glass;
+    ctx.fillRect(0,0,1024,1024);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = metal;
+    ctx.globalAlpha = .65;
+    ctx.beginPath();
+    ctx.arc(512,512,466,0,Math.PI*2);
+    ctx.stroke();
+    ctx.globalAlpha = .52;
+    ctx.strokeStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(250,513);
+    ctx.lineTo(774,513);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '600 27px sans-serif';
+    ctx.fillStyle = '#cce3e3';
+    ctx.fillText(label,512,824);
+    ctx.font = mark === '.PULSE' ? '700 154px sans-serif' : '700 236px sans-serif';
+    const lettering = ctx.createLinearGradient(0,190,0,495);
+    lettering.addColorStop(0,'#f6fafc');
+    lettering.addColorStop(.65,accent);
+    lettering.addColorStop(1,metal);
+    ctx.shadowColor = accent;
+    ctx.shadowBlur = 25;
+    ctx.fillStyle = lettering;
+    ctx.fillText(mark,512,371);
+    const texture = new T.CanvasTexture(canvas);
+    texture.colorSpace = T.SRGBColorSpace;
+    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return texture;
+  }
+
+  function trace(points, material) {
+    const path = new T.CurvePath();
+    points.slice(1).forEach(([x,y],i) => {
+      path.add(new T.LineCurve3(vector(...points[i],0),vector(x,y,0)));
+    });
+    return {
+      path,
+      mesh:new T.Mesh(new T.TubeGeometry(path,points.length*4,.011,5,false),material),
+    };
+  }
+
+  function makeEmblem(identity, index) {
+    const crown = new T.Group();
+    const glass = new T.MeshPhysicalMaterial({
+      color:0x11181e, roughness:.14, clearcoat:1, metalness:.37,
+      transparent:true, opacity:.88, depthWrite:false,
+    });
+    const rim = new T.MeshPhysicalMaterial({
+      color:identity.metal, metalness:.73, roughness:.29, clearcoat:1,
+      emissive:identity.accent, emissiveIntensity:.08, transparent:true, depthWrite:false,
+    });
+    const texture = makeFace(identity);
+    const face = new T.MeshPhysicalMaterial({
+      map:texture, emissiveMap:texture, emissive:0xffffff, emissiveIntensity:.35,
+      roughness:.14, clearcoat:1, transparent:true, opacity:.88, depthWrite:false,
+    });
+    const detail = new T.MeshStandardMaterial({
+      color:identity.metal, emissive:identity.accent, emissiveIntensity:.35,
+      roughness:.27, transparent:true, depthWrite:false,
+    });
+    const housing = new T.Mesh(glassGeometry,glass);
+    const enamel = new T.Mesh(faceGeometry,face);
+    enamel.position.z = .105;
+    const bezel = new T.Mesh(bezelGeometry,rim);
+    bezel.position.z = .095;
+    const preview = new T.Group();
+    preview.position.z = .19;
+    crown.add(housing,enamel,bezel,preview);
+    let runner, runnerPath, seal;
+
+    if(index===0) {
+      const bars = new T.BoxGeometry(.068,1,.055);
+      [.08,.16,.12,.23,.27,.21].forEach((height,i) => {
+        const bar = new T.Mesh(bars,detail);
+        bar.scale.y = height;
+        bar.position.set(-.53+i*.114,-.61+height/2,0);
+        preview.add(bar);
+      });
+      preview.add(trace([[-.6,-.51],[-.40,-.43],[-.17,-.48],[.03,-.33],[.22,-.37],[.54,-.24]],detail).mesh);
+    } else if(index===1) {
+      for(const [radius,sweep,angle] of [[.17,4.7,.5],[.116,3.6,1.1]]) {
+        const ring = new T.Mesh(new T.TorusGeometry(radius,.016,8,35,sweep),detail);
+        ring.position.set(-.37,-.41,0);
+        ring.rotation.z = angle;
+        preview.add(ring);
+      }
+      const curve = new T.CubicBezierCurve3(vector(-.09,-.54,0),vector(.11,-.54,0),
+        vector(.21,-.23,0),vector(.56,-.26,0));
+      preview.add(new T.Mesh(new T.TubeGeometry(curve,24,.014,6,false),detail));
+    } else if(index===2) {
+      const route = trace(dispatchRoute,detail);
+      runnerPath = route.path;
+      preview.add(route.mesh,trace([[-.43,-.35],[-.37,-.58],[-.12,-.60],[.14,-.35]],detail).mesh);
+      for(const [x,y] of dispatchRoute) {
+        const node = new T.Mesh(traceGlowGeometry,detail);
+        node.scale.setScalar(.65);
+        node.position.set(x,y,0);
+        preview.add(node);
+      }
+      runner = new T.Mesh(traceGlowGeometry,detail);
+      preview.add(runner);
+    } else if(index===3) {
+      const shield = [[-.15,.12],[0,.16],[.15,.12],[.13,-.015],[.07,-.10],[0,-.145],
+        [-.07,-.10],[-.13,-.015],[-.15,.12]];
+      seal = new T.Group();
+      seal.position.y = -.42;
+      for(const x of [-.14,.14]) {
+        const outline = trace(shield,detail).mesh;
+        outline.position.set(x,0,x>0?.04:0);
+        seal.add(outline);
+      }
+      seal.add(trace([[-.06,-.01],[-.01,-.06],[.085,.05]],detail).mesh);
+      preview.add(seal);
+    } else {
+      const waveform = trace(heartbeat,detail);
+      runnerPath = waveform.path;
+      runner = new T.Mesh(traceGlowGeometry,detail);
+      preview.add(waveform.mesh,runner);
+    }
+    scene.add(crown);
+    return {crown,glass,rim,face,detail,runner,runnerPath,seal,glow:0};
+  }
+
   const hubs = chapters.map((chapter,index) => {
     const center = vector(2.5 + Math.sin(index*1.65)*1.2, Math.cos(index*1.43)*1.05, -11-index*12);
-    const rim = new T.MeshBasicMaterial({color:index%2 ? teal : copper, transparent:true, opacity:.85});
-    const crown = new T.Group();
-    crown.position.copy(center);
-    const core = new T.Mesh(new T.IcosahedronGeometry(.64,0),rim);
-    const cage = new T.Mesh(new T.IcosahedronGeometry(1.14,0),
-      new T.MeshBasicMaterial({color:silver, wireframe:true, transparent:true, opacity:.32}));
-    const orbit = new T.Mesh(new T.TorusGeometry(1.28,.013,6,48),rim);
-    orbit.rotation.x = .65;
-    crown.add(core,cage,orbit);
-    scene.add(crown);
+    const emblem = makeEmblem(identities[index],index);
+    emblem.crown.position.copy(center);
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'web-hub';
@@ -105,7 +265,7 @@
     button.setAttribute('aria-label', 'Inspect '+chapter.querySelector('h2').textContent);
     button.setAttribute('aria-pressed','false');
     hubLayer.append(button);
-    return {center,crown,rim,cage,button,chapter,id:index+1,shown:false};
+    return {center,button,chapter,id:index+1,shown:false,...emblem};
   });
 
   function silk(lines, strength, hub=0, previousHub=0) {
@@ -341,17 +501,52 @@
   const stops=[0,.15,.32,.50,.68,.84,1];
   const cameraStops=[0,.235,.41,.59,.76,.92,1];
   const route=new T.CatmullRomCurve3([vector(0,0,0), ...hubs.map(h=>h.center.clone()),vector(0,0,-72)]);
+  const holeCenter=vector(0,0,0);
+  const stitches=hubs.map((hub,i)=>{
+    const center=route.getPoint((i+.63)/6);
+    const curves=Array.from({length:8},(_,strand)=>{
+      const angle=strand*Math.PI/4;
+      return Array.from({length:14},(_,point)=>{
+        const radius=2.8*(1-point/13);
+        const twist=angle+.30*(point/13);
+        return vector(center.x+radius*Math.cos(twist),center.y+radius*Math.sin(twist),
+          center.z-.16*radius*Math.sin(twist));
+      });
+    });
+    const mesh=silk(curves,.28,hub.id);
+    mesh.geometry.setDrawRange(0,0);
+    return mesh.geometry;
+  });
+
+  function routeParameter(progress) {
+    let index=0;
+    while(index<5&&progress>cameraStops[index+1])index++;
+    const segment=clamp((progress-cameraStops[index])/(cameraStops[index+1]-cameraStops[index]),0,1);
+    return (index+segment)/6;
+  }
+
+  function clearEmblems(point) {
+    for(const hub of hubs) {
+      const center=hub.crown.position;
+      const depth=Math.abs(point.z-center.z);
+      if(depth>5.5)continue;
+      // The minimum includes the maximally expanded bezel and room for the legs.
+      const clearance=medallionRadius*1.12+1.15;
+      const radius=clearance*(1-ease((depth-2.2)/3.3));
+      const x=point.x-center.x, y=point.y-center.y;
+      if(Math.abs(x)<radius) point.y=Math.max(point.y,center.y+Math.sqrt(radius*radius-x*x));
+    }
+  }
+
   const screenPoint=vector(0,0,0), traveler=vector(0,0,0), aim=vector(0,0,0), projected=vector(0,0,0);
   let heading=0, angularVelocity=0;
   let width=1,height=1,scrollEnd=1, progress=0, targetProgress=0;
   let hovered=-1,pinned=-1,selected=-1,frame=0,last=0,time=0,paused=false,contextLost=false;
-  let previousPointerTime=-100;
+  let previousPointerTime=-100, litHub=-1;
   function updateSelection() {
     selected=hovered<0?pinned:hovered;
-    uniforms.selected.value=selected;
     for(const hub of hubs){
       hub.chapter.toggleAttribute('data-inspected',hub.id===selected);
-      hub.rim.color.copy(hub.id===selected?teal:hub.id%2?copper:teal);
       hub.button.setAttribute('aria-pressed',String(hub.id===pinned));
     }
   }
@@ -428,10 +623,18 @@
       tension.array.fill(.25+.13*Math.sin(time*3.1));
       tension.needsUpdate=true;
     }
-    let index=0;
-    while(index<5&&progress>cameraStops[index+1])index++;
-    const segment=clamp((progress-cameraStops[index])/(cameraStops[index+1]-cameraStops[index]),0,1);
-    const path=(index+segment)/6;
+    const path=routeParameter(progress);
+    const spiderPath=routeParameter(clamp(progress+.055,0,1));
+    const ahead=clamp(progress+.08,0,1);
+    if(ahead>=.85) finalThread.getPoint(ease((ahead-.85)/.15),holeCenter);
+    else route.getPoint(routeParameter(ahead),holeCenter);
+    const opening=2.9*ease((progress-.085)/.08)*(1-ease((progress-.92)/.08));
+    uniforms.aperture.value.set(holeCenter.x,holeCenter.y,holeCenter.z,opening);
+    stitches.forEach((geometry,i)=>{
+      const start=(i+.63)/6;
+      const completed=ease((spiderPath-start)/.11);
+      geometry.setDrawRange(0,2*Math.floor(geometry.attributes.position.count*completed/2));
+    });
     route.getPoint(path,aim);
     const mobile=width<700;
     camera.position.set(aim.x-(mobile?.28:camera.aspect*1.16),aim.y-(mobile?2.35:0),aim.z+10.8);
@@ -442,18 +645,17 @@
       const weave=ease((progress-(stops[i]+.035))/(stops[i+1]-stops[i]));
       const geometry=connections[i];
       geometry.setDrawRange(0,2*Math.floor(geometry.attributes.position.count*weave/2));
-      hub.crown.rotation.set(.26+time*.13,(hub.id%2?-1:1)*time*.24,.2);
-      const scale=hub.id===selected?1.2:1;
-      const distance=camera.position.z-hub.center.z;
-      const brightness=(1-ease((distance-16)/15))*ease((distance-2.4)/3);
-      hub.rim.opacity=(hub.id===selected?1:.86)*brightness;
-      hub.cage.material.opacity=.34*brightness;
-      hub.crown.scale.setScalar(scale+(hub.id===5?.11*Math.pow(.5+.5*Math.sin(time*6),7):0));
-      projected.copy(hub.center).project(camera);
-      hub.shown=hub.center.z<camera.position.z-3&&hub.center.z>camera.position.z-21&&
-        Math.abs(projected.x)<.93&&Math.abs(projected.y)<.89;
+      if(hub.id===5) finalThread.getPoint(approach,hub.crown.position);
+      const distance=camera.position.z-hub.crown.position.z;
+      hub.lightFalloff=(1-ease((distance-16)/15))*ease((distance-5.3)/3);
+      projected.copy(hub.crown.position).project(camera);
+      hub.shown=distance>6&&distance<21&&Math.abs(projected.x)<.93&&Math.abs(projected.y)<.89;
       hub.button.hidden=!hub.shown;
-      if(hub.shown)hub.button.style.transform=`translate(${(projected.x+1)*width/2-22}px,${(1-projected.y)*height/2-22}px)`;
+      if(hub.shown){
+        const diameter=clamp(height*medallionRadius/(distance*Math.tan(Math.PI/8))*hub.crown.scale.x,44,width*.46);
+        hub.button.style.width=hub.button.style.height=diameter+'px';
+        hub.button.style.transform=`translate(${(projected.x+1)*width/2-diameter/2}px,${(1-projected.y)*height/2-diameter/2}px)`;
+      }
     }
     const assembling=moving&&time<5.6&&progress<.11;
     const reveal=assembling?time:6;
@@ -469,11 +671,9 @@
     }else if(progress>=.85){
       finalThread.getPoint(approach,traveler);
     }else{
-      route.getPoint(Math.min(.997,path+.086),traveler);
-      traveler.x+=mobile?.32:1.05;
-      traveler.y+=mobile?.72:1.65;
-      traveler.z+=1.25;
+      route.getPoint(spiderPath,traveler);
     }
+    if(!assembling) clearEmblems(traveler);
     const vx=traveler.x-spider.position.x,vy=traveler.y-spider.position.y;
     if(vx*vx+vy*vy>.000006){
       const turn=Math.atan2(vy,vx)-heading;
@@ -482,7 +682,45 @@
     }else angularVelocity*=Math.exp(-dt*8);
     if(moving)heading+=angularVelocity*dt;
     spider.position.lerp(traveler,moving?.19:1);
-    if(approach===1&&spider.position.distanceToSquared(finalCenter)<.000004)spider.position.copy(finalCenter);
+    if(!assembling) clearEmblems(spider.position);
+    // Hover takes priority over a scroll arrival. Use the existing spider route
+    // so ignition never changes the camera, the spider, or the web geometry.
+    const nearest = hubs.reduce((closest,hub) => {
+      const distance = spider.position.distanceToSquared(hub.crown.position);
+      return hub.shown && distance < (closest?.distance ?? 11) ? {hub,distance} : closest;
+    },null);
+    const inspected = hubs[selected-1];
+    const active = inspected?.shown ? inspected : nearest?.hub;
+    const activeId = active?.id ?? -1;
+    if(activeId !== litHub) {
+      litHub = activeId;
+      uniforms.selected.value = litHub;
+      if(active) {
+        uniforms.ignition.value = moving ? time : -10;
+      }
+    }
+    if(active) uniforms.medallionOrigin.value.copy(active.crown.position);
+    const beat = (time*72/60)%1;
+    const heartbeatLight = moving ? Math.exp(-((beat-.10)**2)/.0012)
+      + .48*Math.exp(-((beat-.34)**2)/.002) : 0;
+    const damping = moving ? 1-Math.pow(.92,dt*60) : 1;
+    for(const hub of hubs){
+      hub.glow = T.MathUtils.lerp(hub.glow,Number(hub===active),damping);
+      const opacity = hub.lightFalloff * T.MathUtils.lerp(active ? .32 : .88,.88,hub.glow);
+      const beatLight = hub.id===5 ? heartbeatLight : 0;
+      hub.crown.rotation.set(.10,Math.sin(time*.78+hub.id)*.17,.025);
+      hub.crown.scale.setScalar(1+.12*hub.glow);
+      hub.crown.visible = opacity>.008;
+      hub.glass.opacity = hub.face.opacity = hub.rim.opacity = hub.detail.opacity = opacity;
+      hub.face.emissiveIntensity = .35+.90*hub.glow;
+      hub.rim.emissiveIntensity = .08+.7*hub.glow;
+      hub.detail.emissiveIntensity = .35+.90*hub.glow + beatLight*.55;
+      if(hub.runner) {
+        hub.runnerPath.getPointAt(hub.id===5 ? beat : (time*.55)%1,hub.runner.position);
+        if(hub.id===5) hub.runner.scale.setScalar(.45+beatLight*.85);
+      }
+      if(hub.seal) hub.seal.rotation.y = time*.82;
+    }
     spider.scale.setScalar(mobile?.72:1);
     const tracking=Math.abs(pointer.x)<=1&&Math.abs(pointer.y)<=1;
     projected.copy(spider.position).project(camera);
