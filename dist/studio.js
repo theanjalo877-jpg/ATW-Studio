@@ -1386,3 +1386,81 @@ else initializeHomeLandscape();
     size(); exit();
   }
 }
+
+// Depth scroll: every portfolio page beyond home pulls copy, headings and media through a damped focal plane.
+{
+  const body = document.body;
+  const page = body.dataset.portfolioPage;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  if (page && page !== 'home' && !calm.matches) {
+    const kinds = [
+      ['type', 'h1,h2,h3,.portal-category,.web-kicker,.tesseract-label,.automotive-eyebrow,.work-map-title'],
+      ['copy', 'p,.portal-story,.web-copy,.tesseract-copy,.orbit-copy,.showcase-copy,li'],
+      ['media', 'img,video']
+    ];
+    const skip = 'nav,button,.studio-hud,.office-hero,[data-maison-reveal],.web-word,.web-letter,.qame-story,.atelier-copy,.fab-copy,.brand-heading-art,[aria-hidden="true"]';
+    const items = [];
+    const pinned = node => {
+      for (let el = node; el && el !== body; el = el.parentElement) {
+        const position = getComputedStyle(el).position;
+        if (position === 'fixed' || position === 'sticky') return true;
+      }
+      return false;
+    };
+    const scan = () => {
+      for (const [kind, selector] of kinds) {
+        for (const el of document.querySelectorAll(selector)) {
+          if (el.dataset.depth || el.closest(skip) || el.parentElement?.closest('[data-depth]') || pinned(el)) continue;
+          const style = getComputedStyle(el);
+          if (style.translate !== 'none' || style.scale !== 'none') continue;
+          el.dataset.depth = kind;
+          if (style.filter === 'none' && style.animationName === 'none') {
+            el.classList.add('depth-focus');
+            if (kind === 'type' && style.transitionDuration.split(',').every(d => parseFloat(d) === 0)) {
+              el.style.setProperty('--type-track', style.letterSpacing === 'normal' ? '0px' : style.letterSpacing);
+              el.classList.add('depth-track');
+            }
+          }
+          items.push({ el, kind, value: 0, lit: false });
+        }
+      }
+    };
+    let raf = 0, last = 0, rest = 0;
+    const frame = now => {
+      const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
+      const view = innerHeight, mobile = innerWidth < 768, ease = 1 - Math.pow(1 - .11, dt * 60);
+      const reads = items.map(item => item.el.getBoundingClientRect());
+      let moving = false;
+      items.forEach((item, i) => {
+        const rect = reads[i];
+        if (!rect.height) return;
+        const centre = (rect.top + rect.height / 2) / view * 2 - 1;
+        const target = Math.max(-1.4, Math.min(1.4, centre));
+        item.value += (target - item.value) * ease;
+        if (Math.abs(target - item.value) > .002) moving = true;
+        const away = Math.abs(item.value), focus = 1 - Math.min(1, Math.max(0, (away - .64) / .6));
+        const lift = (1 - focus) * Math.sign(item.value) * (mobile ? 26 : 46);
+        const style = item.el.style;
+        if (item.kind === 'media') {
+          style.setProperty('--depth-scale', (1.1 - .1 * focus + .03 * Math.max(0, -item.value)).toFixed(4));
+          style.setProperty('--depth-y', `${(-item.value * (mobile ? 10 : 20)).toFixed(2)}px`);
+        } else {
+          style.setProperty('--depth-scale', (item.kind === 'type' ? .93 + .07 * focus : .98 + .02 * focus).toFixed(4));
+          style.setProperty('--depth-y', `${lift.toFixed(2)}px`);
+          style.setProperty('--depth-blur', `${((1 - focus) * (item.kind === 'type' ? 6 : 2.5)).toFixed(2)}px`);
+          style.setProperty('--depth-fade', (.22 + .78 * focus).toFixed(3));
+        }
+        if (!item.lit && focus > .72) { item.lit = true; item.el.classList.add('depth-lit'); }
+      });
+      if (moving) rest = 0; else rest += 1;
+      raf = rest < 20 ? requestAnimationFrame(frame) : 0;
+    };
+    const wake = () => { rest = 0; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
+    const start = () => { scan(); body.classList.add('depth-scroll'); wake(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+    addEventListener('load', () => { scan(); wake(); });
+    setTimeout(() => { scan(); wake(); }, 1600);
+    addEventListener('scroll', wake, { passive: true, capture: true });
+    addEventListener('resize', wake, { passive: true });
+  }
+}

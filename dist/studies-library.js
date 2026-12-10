@@ -46,7 +46,7 @@
   const corridor = new T.Group();
   scene.add(corridor);
 
-  const frame = new T.MeshStandardMaterial({color:0x65514c,metalness:.54,roughness:.48});
+  const frame = new T.MeshStandardMaterial({color:0x65514c,metalness:.54,roughness:.48,envMapIntensity:.5});
   const glow = new T.MeshBasicMaterial({color:0x9c5b35});
   const box = new T.BoxGeometry();
   const color = new T.Color();
@@ -100,13 +100,28 @@
     texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
     return texture;
   }
+  // Warm reading-room light probe so leather and gold foil carry soft specular reflections.
+  const probe=new T.Scene();
+  probe.add(new T.Mesh(new T.SphereGeometry(20,24,12),new T.MeshBasicMaterial({color:0x0a0706,side:T.BackSide})));
+  for(const [hex,power,x,y,z] of [[0xffc98c,3,0,6,-8],[0xe09f6e,1.6,-7,-2,2],[0xdce2ec,.8,7,2,4]]){
+    const lamp=new T.Mesh(new T.PlaneGeometry(6,3),new T.MeshBasicMaterial({color:new T.Color(hex).multiplyScalar(power),side:T.DoubleSide}));
+    lamp.position.set(x,y,z); lamp.lookAt(0,0,0); probe.add(lamp);
+  }
+  const pmrem=new T.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(probe,.04).texture;
+  pmrem.dispose();
   const covers=['leather','cloth'].map(kind=>{
     const map=bindingTexture(kind);
-    return new T.MeshStandardMaterial({color:0xffffff,map,bumpMap:map,bumpScale:kind==='leather'?.018:.012,roughness:kind==='leather'?.74:.84});
+    return kind==='leather'
+      ? new T.MeshPhysicalMaterial({color:0xffffff,map,bumpMap:map,bumpScale:.018,roughness:.62,
+          clearcoat:.35,clearcoatRoughness:.42,envMapIntensity:.55})
+      : new T.MeshPhysicalMaterial({color:0xffffff,map,bumpMap:map,bumpScale:.012,roughness:.86,
+          sheen:.5,sheenRoughness:.6,sheenColor:new T.Color(0xc8a07a),envMapIntensity:.3});
   });
-  const paper=new T.MeshStandardMaterial({color:0xffffff,map:bindingTexture('pages'),roughness:.96});
-  const foil=new T.MeshStandardMaterial({color:0xc79a5a,map:bindingTexture('title'),metalness:.68,roughness:.4,emissive:0x2a1606,emissiveIntensity:.35});
-  const labels=new T.MeshStandardMaterial({color:0xb8ac95,map:bindingTexture('catalog'),roughness:.9});
+  const paper=new T.MeshStandardMaterial({color:0xffffff,map:bindingTexture('pages'),roughness:.96,envMapIntensity:.08});
+  const foil=new T.MeshStandardMaterial({color:0xd4a764,map:bindingTexture('title'),metalness:.9,roughness:.28,
+    emissive:0x2a1606,emissiveIntensity:.3,envMapIntensity:1.4});
+  const labels=new T.MeshStandardMaterial({color:0xb8ac95,map:bindingTexture('catalog'),roughness:.9,envMapIntensity:.15});
   const tilt=new T.Quaternion(),unitX=new T.Vector3(1,0,0);
   function batch(parts,material) {
     const mesh = new T.InstancedMesh(box,material,parts.length);
@@ -184,6 +199,33 @@
       }`,
   });
 
+  const moteSeeds=[];
+  for(let i=0;i<70;i++)moteSeeds.push((random(i+401)-.5)*2,(random(i+517)-.5)*10,(random(i+633)-.5)*.5);
+  const moteGeometry=new T.BufferGeometry();
+  moteGeometry.setAttribute('position',new T.Float32BufferAttribute(moteSeeds,3));
+  const moteMaterial=new T.ShaderMaterial({
+    uniforms:{time:uniforms.time,warm:uniforms.warm,density:{value:1}},
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`uniform float time,density; varying float glow;
+      void main(){
+        vec3 p=position;
+        float seed=fract(p.x*7.13+p.z*13.7);
+        p.y=mod(p.y+5.+time*(.08+.1*seed),10.)-5.;
+        float spread=mix(.2,.75,(5.-p.y)/10.);
+        p.x=p.x*spread*1.6+sin(time*.4+seed*20.)*.08;
+        vec4 view=modelViewMatrix*vec4(p,1.);
+        float depth=-view.z;
+        glow=smoothstep(-4.6,-2.5,p.y)*(1.-smoothstep(1.,4.8,p.y))*smoothstep(1.,4.,depth)*(1.-smoothstep(14.,36.,depth))
+          *(.55+.45*sin(time*1.3+seed*40.));
+        gl_PointSize=density*clamp(9./max(1.,depth),1.,4.);
+        gl_Position=projectionMatrix*view;
+      }`,
+    fragmentShader:`uniform vec3 warm; varying float glow;
+      void main(){ float r=length(gl_PointCoord-.5)*2.; gl_FragColor=vec4(warm*1.3,exp(-r*r*5.)*glow*.7);
+        #include <colorspace_fragment>
+      }`,
+  });
+
   const span = 14;
   const count = 8;
   const loopSpan = span*count;
@@ -253,7 +295,7 @@
       plane.rotation.set(.27,side*.54,side*.24);
       const cross = new T.Mesh(beamGeometry,beamMaterial);
       cross.rotation.y = Math.PI/2;
-      plane.add(cross);
+      plane.add(cross,new T.Points(moteGeometry,moteMaterial));
       lights.add(plane);
     }
     bay.add(lights);
@@ -273,7 +315,7 @@
   scene.add(key,farLight);
 
   const mod=(x,n)=>((x%n)+n)%n;
-  let width=1,height=1,widthFactor=1,targetTravel=0,travel=0,idle=0,time=0,last=0,request=0;
+  let width=1,height=1,widthFactor=1,targetTravel=0,travel=0,travelVelocity=0,idle=0,time=0,last=0,request=0;
   let paused=false,lost=false,touchX=0,touchY=0;
   const moving=()=>!paused&&!reduced.matches;
   function updateScroll() {
@@ -290,6 +332,7 @@
     corridor.scale.x=widthFactor;
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,width<=768?1.75:2.25));
     renderer.setSize(width,height,false);
+    moteMaterial.uniforms.density.value=renderer.getPixelRatio();
     updateScroll();
   }
 
@@ -301,7 +344,13 @@
     const animate=moving();
     const lag=targetTravel-travel;
     const blend=1-Math.pow(.94,dt*60);
-    travel=animate?travel+lag*blend:targetTravel;
+    // Critically damped spring (about 0.3 s settle) gives the dive inertia without overshoot.
+    if(animate){
+      const omega=2/.3, x=omega*dt, decay=1/(1+x+.48*x*x+.235*x*x*x);
+      const change=travel-targetTravel, temp=(travelVelocity+omega*change)*dt;
+      travelVelocity=(travelVelocity-omega*temp)*decay;
+      travel=targetTravel+(change+temp)*decay;
+    }else{travel=targetTravel;travelVelocity=0;}
     if(animate){
       time+=dt;
       idle=mod(idle+dt*.88,loopSpan);

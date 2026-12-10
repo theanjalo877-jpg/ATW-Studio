@@ -191,6 +191,18 @@
       color:identity.metal, emissive:identity.accent, emissiveIntensity:.35,
       roughness:.27, transparent:true, depthWrite:false,
     });
+    const backlight = new T.ShaderMaterial({
+      transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+      uniforms:{tint:{value:new T.Color(identity.accent)}, level:{value:0}},
+      vertexShader:'varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec2 vUv; uniform vec3 tint; uniform float level;
+        void main(){ float r=length(vUv-.5)*2.; float halo=exp(-r*r*3.2)*(1.-smoothstep(.8,1.,r));
+          gl_FragColor=vec4(tint,halo*level); }`,
+    });
+    const glowPlate = new T.Mesh(new T.PlaneGeometry(medallionRadius*3.4,medallionRadius*3.4),backlight);
+    glowPlate.position.z = -.16;
+    glowPlate.renderOrder = -1;
+    crown.add(glowPlate);
     const housing = new T.Mesh(glassGeometry,glass);
     const enamel = new T.Mesh(faceGeometry,face);
     enamel.position.z = .105;
@@ -251,7 +263,7 @@
       preview.add(waveform.mesh,runner);
     }
     scene.add(crown);
-    return {crown,glass,rim,face,detail,runner,runnerPath,seal,glow:0};
+    return {crown,glass,rim,face,detail,backlight,runner,runnerPath,seal,glow:0};
   }
 
   const hubs = chapters.map((chapter,index) => {
@@ -356,18 +368,31 @@
   const glints = new T.BufferGeometry().setFromPoints(dew);
   glints.setAttribute('seed',new T.Float32BufferAttribute(dew.map((_,i)=>(i*.6180339)%1),1));
   const glintsDraw=new T.Points(glints,new T.ShaderMaterial({
-    uniforms:{clock:uniforms.clock, density:{value:1}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{clock:uniforms.clock, density:{value:1}, pointer:uniforms.pointer, pluck:uniforms.pluck,
+      strike:uniforms.strike, aspect:uniforms.aspect, aperture:uniforms.aperture},
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
-      attribute float seed; uniform float clock,density;
+      attribute float seed; uniform float clock,density,strike,aspect;
+      uniform vec2 pointer,pluck; uniform vec4 aperture;
       varying float shine, blur;
       void main(){
         vec4 view=modelViewMatrix*vec4(position,1.);
         float depth=-view.z;
+        // Beads ride the same pluck wave as the silk and catch extra light near the cursor.
+        vec4 clip=projectionMatrix*view;
+        vec2 screen=clip.xy/max(.01,clip.w), metric=vec2(aspect,1.);
+        float nearPointer=exp(-22.*length((screen-pointer)*metric));
+        float nearStrike=exp(-14.*length((screen-pluck)*metric));
+        float age=max(0.,clock-strike);
+        float wave=sin(age*27.-length((screen-pluck)*metric)*32.)*exp(-age*3.8);
+        clip.y+=clip.w*.8*(.033*nearPointer+.13*nearStrike*wave);
+        vec3 gap=position-aperture.xyz; gap.z*=.35;
+        float open=smoothstep(aperture.w*.72,aperture.w+.18,length(gap));
         blur=clamp(abs(depth-10.)*.07,0.,1.);
         shine=(.48+.77*pow(.5+.5*sin(clock*1.5+seed*53.),4.)+1.1*pow(.5+.5*sin(clock*2.3+seed*91.),24.))
-          * smoothstep(2.,5.,depth)*(1.-smoothstep(20.,57.,depth));
+          * smoothstep(2.,5.,depth)*(1.-smoothstep(20.,57.,depth))*open*(1.+.8*nearPointer);
         gl_PointSize=density*clamp(17./max(1.,depth)+blur*(4.+seed*5.),1.8,10.);
-        gl_Position=projectionMatrix*view;
+        gl_Position=clip;
       }`,
     fragmentShader:`
       varying float shine, blur;
@@ -391,6 +416,17 @@
   rimLight.position.set(5,-2,1); scene.add(rimLight);
   const darkShell=new T.MeshStandardMaterial({color:0x1c1a1b,metalness:.04,roughness:.88});
   const copperShell=new T.MeshStandardMaterial({color:0x684332,metalness:.02,roughness:.91});
+  // Grazing silver rim so the silhouette and bristles read against the dark corridor.
+  const rimSilver={rimColor:{value:new T.Color(0xdce2ec)}};
+  function addRim(material,strength){
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.rimColor=rimSilver.rimColor;
+      shader.fragmentShader='uniform vec3 rimColor;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
+        `float rimFacing=1.-clamp(dot(normalize(normal),normalize(vViewPosition)),0.,1.);
+        outgoingLight+=rimColor*pow(rimFacing,3.)*${strength.toFixed(2)};
+        #include <opaque_fragment>`);
+    };
+  }
   const spider=new T.Group();
   scene.add(spider);
   const sphere=new T.SphereGeometry(1,20,12);
@@ -402,7 +438,8 @@
   }
   const follicle=new T.ConeGeometry(1,1,3);
   follicle.translate(0,.5,0);
-  const bristleMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:.9});
+  const bristleMaterial=new T.MeshStandardMaterial({color:0xffffff,roughness:.62});
+  addRim(darkShell,.38); addRim(copperShell,.3); addRim(bristleMaterial,.55);
   const shellMaterial=new T.ShaderMaterial({
     transparent:true,depthWrite:false,side:T.FrontSide,
     vertexShader:`
@@ -474,10 +511,12 @@
     mesh.scale.set(radius,delta.length(),radius);
     mesh.quaternion.setFromUnitVectors(up,delta.normalize());
   }
+  let gait=0;
+  const lastPosition=vector(0,0,0);
   function stepSpider(time, weaving) {
     for(const leg of legs){
       const {side,i,hip,upper,lower,knee}=leg;
-      const phase=time*(weaving?3.1:7)+i*1.72+(side===1?Math.PI:0);
+      const phase=time+i*1.72+(side===1?Math.PI:0);
       const reach=weaving?(i<2?.13:.035):.23;
       foot.set(hip.x+(.5-i*.29)+reach*Math.cos(phase),
         side*(.83+.23*Math.sin((i+.35)*.8)),-.22+reach*Math.max(0,Math.sin(phase)));
@@ -727,6 +766,7 @@
       hub.crown.scale.setScalar(1+.12*hub.glow);
       hub.crown.visible = opacity>.008;
       hub.glass.opacity = hub.face.opacity = hub.rim.opacity = hub.detail.opacity = opacity;
+      hub.backlight.uniforms.level.value = opacity*(.16+.5*hub.glow+beatLight*.25);
       hub.face.emissiveIntensity = .35+.90*hub.glow;
       hub.rim.emissiveIntensity = .08+.7*hub.glow;
       hub.detail.emissiveIntensity = .35+.90*hub.glow + beatLight*.55;
@@ -744,7 +784,11 @@
     spider.rotation.set(.13,0,heading);
     thorax.rotation.z=look*.29;
     palps.forEach((palp,i)=>{palp.rotation.z=look*.62+(i?1:-1)*Math.sin(time*3.1)*.16;});
-    stepSpider(time,approach>.98);
+    const weaving=approach>.98;
+    const travelled=Math.min(.5,spider.position.distanceTo(lastPosition));
+    lastPosition.copy(spider.position);
+    if(moving)gait+=weaving?dt*3.1:travelled*16+dt*.35;
+    stepSpider(gait,weaving);
     let strands=0;
     for(let i=0;i<letters.length;i++){
       const p=ease((reveal-.48-i*.32)/.83);

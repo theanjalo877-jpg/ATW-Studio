@@ -19,14 +19,16 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     return m;
   }
   function grain(){
-    const canvas=document.createElement('canvas'); canvas.width=canvas.height=512;
-    const ctx=canvas.getContext('2d'), data=ctx.createImageData(512,512);
+    const canvas=document.createElement('canvas'); canvas.width=canvas.height=1024;
+    const ctx=canvas.getContext('2d'), data=ctx.createImageData(1024,1024);
     let seed=1109;
     const noise=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
-    for(let y=0;y<512;y++){
-      for(let x=0;x<512;x++){
-        const tone=80+noise()*91+10*Math.sin(x*.2+y*.16)*Math.sin(y*.26);
-        data.data.set([tone,tone,tone,255],(y*512+x)*4);
+    for(let y=0;y<1024;y++){
+      for(let x=0;x<1024;x++){
+        // Coarse strata plus fine mineral speckle for a crisper basalt grain.
+        const speckle=noise()>.985?60:0;
+        const tone=Math.min(255,78+noise()*86+10*Math.sin(x*.1+y*.08)*Math.sin(y*.13)+speckle);
+        data.data.set([tone,tone,tone,255],(y*1024+x)*4);
       }
     }
     ctx.putImageData(data,0,0);
@@ -46,57 +48,94 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   const pmrem=new T.PMREMGenerator(renderer);
   scene.environment=pmrem.fromScene(probe,.035).texture;
   pmrem.dispose();
-  const stone=new T.MeshStandardMaterial({color:0x222126,roughness:.87,metalness:.12,bumpMap:grain(),bumpScale:.09,envMapIntensity:.32});
+  const stoneGrain=grain();
+  const stone=new T.MeshStandardMaterial({color:0x222126,roughness:.84,metalness:.14,bumpMap:stoneGrain,bumpScale:.12,
+    roughnessMap:stoneGrain,envMapIntensity:.38});
   const planes=[
     [.78,.63,.10,.76],[-.72,.44,.54,.83],[.21,.35,.91,.79],[-.22,-.82,.53,.82],
     [.81,-.29,-.50,.81],[-.83,-.40,-.39,.85],[.07,.73,-.68,.83],[.19,-.91,-.36,.80]
   ];
+  // Volcanic basalt: ridged multifractal over value noise, cut by cleavage planes and stepped into ledges.
+  const lattice=(x,y,z)=>{const n=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return n-Math.floor(n);};
+  function valueNoise(x,y,z){
+    const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z);
+    const f=t=>t*t*(3-2*t), u=f(x-xi), v=f(y-yi), w=f(z-zi);
+    const mixv=(a,b,t)=>a+(b-a)*t;
+    const c=(i,j,k)=>lattice(xi+i,yi+j,zi+k);
+    return mixv(mixv(mixv(c(0,0,0),c(1,0,0),u),mixv(c(0,1,0),c(1,1,0),u),v),
+      mixv(mixv(c(0,0,1),c(1,0,1),u),mixv(c(0,1,1),c(1,1,1),u),v),w)*2-1;
+  }
+  function ridged(x,y,z,octaves=5){
+    let sum=0,amp=.5,freq=1.7,weight=1;
+    for(let o=0;o<octaves;o++){
+      let n=1-Math.abs(valueNoise(x*freq,y*freq,z*freq));
+      n*=n; n*=weight; weight=Math.min(1,n*1.6);
+      sum+=n*amp; amp*=.5; freq*=2.07;
+    }
+    return sum;
+  }
   function radius(x,y,z,phase=0){
-    let r=1.08+.105*Math.sin(x*5.7+z*4.4+phase)*Math.cos(y*7.1-z*3.7);
+    let r=.98+.2*ridged(x+phase,y,z-phase);
     for(const [a,b,c,d] of planes){
       const facing=x*a+y*b+z*c;
       if(facing>.45)r=Math.min(r,(d+.04*Math.sin(phase+a*3))/facing);
     }
-    return r+.025*Math.sin(x*31+y*13)*Math.cos(z*26-y*18)+.015*Math.sin(x*52+z*41+phase);
+    return r;
   }
   function rock(detail,phase=0){
     const geometry=new T.IcosahedronGeometry(1,detail*4+3), p=geometry.attributes.position;
     for(let i=0;i<p.count;i++){
       const x=p.getX(i),y=p.getY(i),z=p.getZ(i), r=radius(x,y,z,phase);
-      p.setXYZ(i,x*r,y*r,z*r);
+      let px=x*r, py=y*r, pz=z*r;
+      // Stratified ledges: pull heights toward stepped layers, strongest on the flanks.
+      const step=1/7, wobble=.035*valueNoise(x*3+phase,0,z*3), q=(py+wobble)/step, base=Math.floor(q), f=q-base;
+      const terrace=(base+f*f*f*(f*(f*6-15)+10))*step-wobble;
+      py+=(terrace-py)*.22*(1-Math.abs(y));
+      p.setXYZ(i,px,py,pz);
     }
     geometry.computeVertexNormals();
+    // Weld normals of coincident vertices so facets read as carved stone, not tiles.
+    const n=geometry.attributes.normal, shared=new Map();
+    for(let i=0;i<p.count;i++){
+      const key=Math.round(p.getX(i)*1e4)+','+Math.round(p.getY(i)*1e4)+','+Math.round(p.getZ(i)*1e4);
+      const acc=shared.get(key)||[0,0,0,[]];
+      acc[0]+=n.getX(i);acc[1]+=n.getY(i);acc[2]+=n.getZ(i);acc[3].push(i);shared.set(key,acc);
+    }
+    for(const [x,y,z,list] of shared.values()){
+      const l=Math.hypot(x,y,z)||1;
+      for(const i of list)n.setXYZ(i,x/l,y/l,z/l);
+    }
+    n.needsUpdate=true;
     return geometry;
   }
-  const basalt=rock(4);
+  const basalt=rock(5);
   const sculpture=new T.MeshPhysicalMaterial({
-    color:0x120f0d,roughness:.4,metalness:.65,clearcoat:.45,clearcoatRoughness:.32,envMapIntensity:.85
+    color:0x17110d,roughness:.36,metalness:.72,clearcoat:.5,clearcoatRoughness:.28,envMapIntensity:.9,
+    sheen:.25,sheenColor:new T.Color(0xc88a4e),sheenRoughness:.5
   });
-  const slab=mesh(rock(5,1.1),stone,group,0,-1.12,0,1.63,.43,1.15);
+  const slab=mesh(rock(5,1.1),stone,group,0,-1.3,0,1.63,.4,1.15);
   slab.rotation.set(-.12,.32,.08);
-  function lathe(profile,x,y,z,sx,sy,sz,shape){
+
+  // Seated figure: organic lathe and spline-tube forms, grouped so breathing and poise can animate.
+  const sq=v=>v*v;
+  const figure=new T.Group(); group.add(figure);
+  const chest=new T.Group(); chest.position.y=-.38; figure.add(chest);
+  const shoulders=new T.Group(); figure.add(shoulders);
+  const headPivot=new T.Group(); headPivot.position.set(0,.2,.01); figure.add(headPivot);
+  function lathe(profile,parent,y,depth,shape,segments=72){
     const curve=new T.SplineCurve(profile.map(([r,h])=>new T.Vector2(r,h)));
-    const geometry=new T.LatheGeometry(curve.getPoints(72),64);
+    const geometry=new T.LatheGeometry(curve.getPoints(96),segments);
     const positions=geometry.attributes.position;
-    if(shape){
-      for(let i=0;i<positions.count;i++){
-        const px=positions.getX(i),py=positions.getY(i),pz=positions.getZ(i);
-        positions.setZ(i,shape(px,py,pz));
-      }
+    for(let i=0;i<positions.count;i++){
+      const px=positions.getX(i),py=positions.getY(i),pz=positions.getZ(i)*depth;
+      positions.setZ(i,shape?shape(px,py,pz):pz);
     }
     geometry.computeVertexNormals();
-    return mesh(geometry,sculpture,group,x,y,z,sx,sy,sz);
+    return mesh(geometry,sculpture,parent,0,y,0);
   }
-  // One continuous profile closes around the torso, shoulders and neck.
-  lathe([[0,0],[.31,.02],[.43,.12],[.36,.33],[.30,.53],[.35,.72],
-    [.43,.89],[.38,.98],[.24,1.04],[.10,1.10],[.095,1.23],[0,1.25]],
-    0,-.83,0,1,1,.71,(x,y,z)=>z+.018*Math.cos(x*34+y*6)*Math.sin(y*2.7));
-  lathe([[0,0],[.089,.025],[.134,.087],[.157,.175],[.171,.258],
-    [.166,.346],[.134,.414],[.071,.458],[0,.471]],0,.31,.025,1,1,1.11,
-    (x,y,z)=>z+(z>0?.04*Math.exp(-((x/.032)**2)-(((y-.22)/.048)**2)):0));
-  function limb(points,radii,flatten,folds){
+  function limb(parent,points,radii,flatten=1,folds=0,foldCount=6){
     const path=new T.CatmullRomCurve3(points.map(point=>vector(...point)));
-    const steps=56,radial=64;
+    const steps=72,radial=48;
     const geometry=new T.TubeGeometry(path,steps,1,radial,false);
     const positions=geometry.attributes.position;
     const center=new T.Vector3();
@@ -104,26 +143,52 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     for(let i=0;i<=steps;i++){
       const t=i/steps;
       path.getPointAt(t,center);
-      const radius=Math.max(0,profile.getPoint(t).y);
+      const radius=Math.max(.002,profile.getPoint(t).y);
       for(let j=0;j<=radial;j++){
         const k=i*(radial+1)+j;
-        const ridge=1+folds*Math.cos(2*Math.PI*j/radial*6+t*5);
+        const ridge=1+folds*Math.cos(2*Math.PI*j/radial*foldCount+t*7)*Math.sin(Math.PI*t);
         positions.setXYZ(k,center.x+(positions.getX(k)-center.x)*radius*ridge,
           center.y+(positions.getY(k)-center.y)*radius*flatten*ridge,
           center.z+(positions.getZ(k)-center.z)*radius*ridge);
       }
     }
     geometry.computeVertexNormals();
-    mesh(geometry,sculpture,group);
+    return mesh(geometry,sculpture,parent);
   }
+  // Pelvis and abdomen to ribcage, chest and the slope of the trapezius into the neck.
+  lathe([[0,0],[.3,.01],[.36,.1],[.3,.3],[.27,.46],[.3,.64],[.33,.76],[.31,.84],[.2,.9],[.09,.95],[0,.96]],
+    chest,-.45,.68,(x,y,z)=>z+(z>0?-.03*Math.exp(-sq((y-.7)/.12))*Math.exp(-sq(x/.12)):.02*Math.exp(-sq((y-.55)/.25))));
+  // Neck.
+  lathe([[0,0],[.075,0],[.068,.08],[.072,.15],[0,.16]],figure,.12,.95);
+  // Head: cranium, brow, cheek and jaw taper.
+  const head=lathe([[0,0],[.06,.006],[.1,.045],[.128,.11],[.142,.19],[.14,.27],[.122,.33],[.08,.37],[0,.38]],headPivot,0,1.12,
+    (x,y,z)=>z+(z>0?.03*Math.exp(-sq(x/.03)-sq((y-.17)/.05))+.012*Math.exp(-sq((y-.25)/.03)):0));
+  headPivot.rotation.set(.16,0,.04);
+  // Shoulders, arms falling relaxed to hands resting on the knees.
   for(const side of [-1,1]){
-    limb([[side*.11,-.61,-.13],[side*.55,-.64,.00],[side*.70,-.71,.29],
-      [side*.46,-.76,.50],[side*.07,-.77,.58],[-side*.32,-.77,.59+side*.09]],
-      [0,.25,.228,.172,.116,0],.82,.065);
-    limb([[side*.29,.05,-.015],[side*.43,-.07,.015],[side*.52,-.32,.12],
-      [side*.52,-.46,.26],[side*.63,-.56,.42],[side*.73,-.58,.45]],
-      [0,.137,.107,.084,.054,0],.86,.045);
+    limb(shoulders,[[side*.08,.17,0],[side*.24,.16,-.01],[side*.33,.11,0]],[.05,.075,.085],1,0);
+    limb(shoulders,[[side*.32,.11,0],[side*.38,-.05,.04],[side*.42,-.25,.1],[side*.45,-.33,.16]],[.082,.074,.062,.052],.92,.02,5);
+    limb(shoulders,[[side*.45,-.33,.16],[side*.49,-.46,.28],[side*.53,-.56,.4],[side*.55,-.6,.47]],[.054,.05,.042,.034],.9,.015,5);
+    // Hand: palm resting on the knee with gently curled fingers.
+    const palm=mesh(new T.SphereGeometry(1,40,24),sculpture,shoulders,side*.56,-.63,.52,.05,.022,.075);
+    palm.rotation.set(.25,side*-.3,side*.12);
+    for(let f=0;f<4;f++){
+      limb(shoulders,[[side*(.53+f*.02),-.635,.57],[side*(.535+f*.022),-.645,.62],[side*(.54+f*.022),-.67,.635]],[.012,.011,.009],1,0);
+    }
   }
+  // Crossed legs: thighs splay to the knees, shins fold in front to the opposite ankle.
+  for(const side of [-1,1]){
+    limb(figure,[[side*.13,-.79,0],[side*.38,-.8,.14],[side*.6,-.76,.38]],[.15,.13,.1],.78,.025,7);
+    limb(figure,[[side*.6,-.76,.38],[side*.4,-.8,.58],[side*.02,-.8,.6],[-side*.24,-.79,.5]],[.095,.085,.065,.055],.85,.02,7);
+    const foot=mesh(new T.SphereGeometry(1,40,24),sculpture,figure,-side*.3,-.78,.46,.11,.045,.05);
+    foot.rotation.y=side*.5;
+  }
+  // Drapery: a robe over the lap and a fold across the chest from shoulder to hip.
+  lathe([[0,.04],[.3,.03],[.55,.0],[.72,-.05],[.78,-.09],[.76,-.11],[0,-.11]],figure,-.71,.78,
+    (x,y,z)=>z+.035*Math.sin(Math.atan2(z,x)*9)*Math.max(0,Math.hypot(x,z)-.25),96);
+  limb(chest,[[-.28,.45,.06],[-.12,.3,.21],[.06,.1,.24],[.22,-.1,.21],[.3,-.22,.1]],[.03,.05,.055,.05,.035],.45,.18,9);
+  // Rim catches the halo: a warm light parented to the figure.
+  const figureRim=new T.PointLight(gold,9,4,2); figureRim.position.set(0,.9,-.9); figure.add(figureRim);
 
   const halo=new T.Group();
   scene.add(halo);
@@ -138,6 +203,16 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   // Wide, faint shells give the halo a soft volumetric bloom without a post-process pass.
   mesh(new T.TorusGeometry(3.52,.24,10,128),additive(.022),halo);
   mesh(new T.TorusGeometry(3.52,.42,10,128),additive(.009),halo);
+  // Fresnel rim shell: brightest where the ring turns edge-on, for a soft volumetric bloom.
+  const rimBloom=new T.ShaderMaterial({
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{tint:{value:new T.Color(gold)},level:{value:.42}},
+    vertexShader:`varying float facing; void main(){ vec4 view=modelViewMatrix*vec4(position,1.);
+      facing=abs(dot(normalize(normalMatrix*normal),normalize(-view.xyz))); gl_Position=projectionMatrix*view; }`,
+    fragmentShader:`varying float facing; uniform vec3 tint; uniform float level;
+      void main(){ gl_FragColor=vec4(tint,pow(1.-facing,2.2)*level); }`,
+  });
+  mesh(new T.TorusGeometry(3.52,.15,16,180),rimBloom,halo);
 
   scene.add(new T.HemisphereLight(0xeee2cd,0x212026,.67));
   function light(color,power,x,y,z) {
@@ -253,7 +328,13 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     if(portrait)camera.translateY(-2.7+finale*1.25);
     else camera.translateX(-1.35+3*T.MathUtils.smoothstep(progress,.045,.20)+.35*T.MathUtils.smoothstep(progress,.9,1));
     camera.updateMatrixWorld();
-    group.position.y=Math.sin(time*.12)*.025;
+    // Weightless levitation shared by the figure and the halo, with breathing and head poise.
+    group.position.y=Math.sin(time*.45)*.055;
+    const breath=animated?Math.sin(time*.9)*.015:0;
+    chest.scale.set(1+breath,1+breath*.45,1+breath*1.4);
+    shoulders.position.y=breath*.9;
+    headPivot.position.y=.2+breath*.9;
+    headPivot.rotation.set(.16+(animated?Math.sin(time*.31)*.025:0),animated?Math.sin(time*.23)*.03:0,.04);
     halo.position.y=.35+group.position.y;
     halo.rotation.set(Math.PI*.5-.419+cursor.y*.055,0,angle*.74+cursor.x*.045);
     const finaleGlow=T.MathUtils.smoothstep(progress,.90,.96);
