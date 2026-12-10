@@ -25,21 +25,6 @@ const canAnimate = () => !paused && !reduced.matches;
   words.forEach(word => observer.observe(word));
 }
 
-if (document.querySelector('.closing-wordmark')) {
-  const wordmark = document.querySelector('.closing-wordmark');
-  const mark = wordmark.querySelector('strong');
-  const letter = document.createRange();
-  letter.setStart(mark.firstChild, 1);
-  letter.setEnd(mark.firstChild, 2);
-  function centerStudio() {
-    const word = mark.getBoundingClientRect();
-    const t = letter.getBoundingClientRect();
-    wordmark.style.setProperty('--studio-offset', ((t.left + t.right - word.left - word.right) / 2) + 'px');
-  }
-  new ResizeObserver(centerStudio).observe(mark);
-  document.fonts.ready.then(centerStudio);
-}
-
 if (stage) {
   const video = stage.querySelector('.stage-video');
   const nameLetters = [...stage.querySelectorAll('.office-name > span')].flatMap(word => {
@@ -366,16 +351,11 @@ if (studyPreviews.length) {
 if (document.querySelector('.closing-film')) {
   const closing = document.querySelector('.closing-film');
   const film = closing.querySelector('video');
-  new IntersectionObserver(([entry]) => {
-    if (!entry.isIntersecting) closing.classList.remove('show-contacts');
-  }, {rootMargin:'0px 0px -48px'}).observe(closing.querySelector('.closing-brand'));
   let nearby = false;
   function syncClosingFrame() {
     const time = film.currentTime;
     closing.classList.toggle('show-tease', time >= 5.7 && time < 7.15);
-    if (time >= 7.4) closing.classList.add('show-soon');
-    if (time >= 9.2 || film.error) closing.classList.add('show-brand');
-    if (time >= 10.5 || film.error) closing.classList.add('show-contacts');
+    closing.classList.toggle('show-soon', time >= 7.4);
   }
   function syncClosingFilm() {
     if (nearby && canAnimate() && !document.hidden) {
@@ -387,13 +367,15 @@ if (document.querySelector('.closing-film')) {
     }
   }
   film.addEventListener('playing', () => closing.classList.remove('closing-fallback'));
-  for (const event of ['timeupdate', 'seeking', 'seeked', 'error']) {
+  film.addEventListener('error', () => closing.classList.add('closing-fallback'));
+  for (const event of ['timeupdate', 'seeking', 'seeked']) {
     film.addEventListener(event, syncClosingFrame);
   }
   new IntersectionObserver(([entry]) => {
     nearby = entry.isIntersecting;
+    closing.classList.toggle('show-brand', nearby);
     syncClosingFilm();
-  }, {rootMargin:'0px 0px 60px'}).observe(film);
+  }, {rootMargin:'0px 0px 60px'}).observe(closing);
   document.addEventListener('visibilitychange', syncClosingFilm);
   document.addEventListener('studio-motion', syncClosingFilm);
 }

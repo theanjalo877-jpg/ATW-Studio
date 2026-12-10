@@ -57,6 +57,7 @@
 
 /* Keep contact shortcuts anchored to the page viewport. */
 body:has(> .quick-contact) { padding-bottom:calc(128px + env(safe-area-inset-bottom, 0px)); }
+body[data-portfolio-page="home"]:has(> .quick-contact) { padding-bottom:0; }
 .quick-contact {
   position:fixed; z-index:20; display:flex; gap:6px; align-items:end;
   inset:auto max(18px,env(safe-area-inset-right, 0px)) calc(64px + env(safe-area-inset-bottom, 0px)) auto;
@@ -480,7 +481,6 @@ body :is(a[href],button,summary):focus-visible { outline:2px solid #e8bc83; outl
 }
 @media(max-width:768px) {
   body[data-portfolio-page="brand"]:has(> .quick-contact) { padding-bottom:0; }
-  body[data-portfolio-page="home"]:has(> .quick-contact) { padding-bottom:calc(115px + env(safe-area-inset-bottom,0px)); }
   .portfolio > .quick-contact {
     inset:auto auto calc(12px + env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px));
   }
