@@ -145,3 +145,34 @@ thead th{color:#ffd888;background:#21180e}
 @media(max-height:550px){.opening{padding-block:.55rem}.opening .scene-copy h1{font-size:clamp(2rem,6.8vw,4.5rem)}.opening .scene-copy p{margin-block:.35rem}.scene-copy nav{margin:0}}
 @media(prefers-reduced-motion:reduce),(hover:none),(pointer:coarse){.molten-pointer{display:none}}
 @media(prefers-reduced-motion:reduce){.kinetic-heading.chars-visible .char{animation:none}.scene-copy h1{transform:none}}
+
+/* Kinetic title: a molten-gold band travels through pearl-white letterforms. */
+@property --sweep{syntax:'<number>';inherits:true;initial-value:0}
+.opening .scene-copy h1{animation:molten-sweep 9s ease-in-out infinite alternate;filter:drop-shadow(0 0 18px rgba(245,184,65,.2))}
+@keyframes molten-sweep{from{--sweep:-.35}to{--sweep:1.35}}
+.opening .scene-copy h1 .char{
+ --d:calc(var(--i) / var(--n,24) - var(--sweep) * .72 - var(--hero-depth,0) * .6);
+ --heat:clamp(0,calc(1 - max(var(--d),calc(var(--d) * -1)) * 3.6),1);
+ color:color-mix(in oklab,#f5b841 calc(var(--heat) * 100%),#f7f1e6)
+}
+
+/* Editorial plates: borderless, multi-plane zoom-parallax. */
+.editorial-plate{margin:2.6rem auto;max-width:960px}
+.plate-stage{position:relative;aspect-ratio:16/9;overflow:hidden;background:#070605;isolation:isolate}
+.plate-stage canvas{position:absolute;left:-6%;top:-6%;width:112%;height:112%;display:block;border:0;will-change:transform}
+.plate-stage [data-layer="back"]{transform:translate3d(0,calc((var(--plate-p,.5) - .5) * -4%),0) scale(calc(1.1 - .06 * var(--plate-p,.5)))}
+.plate-stage [data-layer="mid"]{transform:translate3d(0,calc((var(--plate-p,.5) - .5) * -9%),0) scale(calc(1.02 + .08 * var(--plate-p,.5)))}
+.plate-stage [data-layer="front"]{transform:translate3d(0,calc((var(--plate-p,.5) - .5) * -16%),0) scale(calc(1 + .12 * var(--plate-p,.5)))}
+.plate-sheen{position:absolute;inset:0;pointer-events:none;mix-blend-mode:screen;
+ background:linear-gradient(105deg,transparent 36%,rgba(255,236,190,.15) 48%,rgba(255,255,255,.07) 52%,transparent 64%);
+ background-size:260% 100%;background-position:calc(125% - var(--plate-p,.5) * 150%) 0}
+.plate-stage::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 56%,rgba(7,6,5,.72))}
+.plate-caption{display:grid;gap:.25rem;padding:.85rem 0 0;color:var(--muted);font-size:.88rem;line-height:1.6;max-width:76ch}
+.plate-index{font:500 .68rem/1.3 var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--bullion)}
+.plate-caption strong{font:600 clamp(1.3rem,2.4vw,1.7rem)/1.12 var(--display);color:#ffe2a0}
+.chart-label.axis-right{transform:translate(.45em,-50%);color:#92f4e3}
+.chart-label.gauge-reading{transform:translate(-50%,-100%);color:#ffe2a0;font-size:.78rem}
+.chart-total{font-size:1rem;color:#ffe2a0}
+@media(max-width:768px){.plate-stage{aspect-ratio:4/3}}
+@media(prefers-reduced-motion:reduce){.opening .scene-copy h1{animation:none}.plate-stage canvas{transform:none}}
+.plate-caption{background:rgba(7,6,5,.72);backdrop-filter:blur(6px);padding:.85rem .8rem .7rem}

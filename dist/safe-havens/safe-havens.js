@@ -129,7 +129,9 @@
       ? '<div class="table-scroll"><table><thead><tr><th>Scenario metric</th><th>Value</th></tr></thead><tbody>'+
         rows.map(([label,value])=>`<tr><th>${label}</th><td><strong>${value}</strong></td></tr>`).join('')+'</tbody></table></div>'
       : rows.map(([label,value])=>`<div>${label}<strong>${value}</strong></div>`).join('');
-    document.dispatchEvent(new CustomEvent('safe-havens-stress',{detail:{ratio:stressed/cap,cap,stressed,recognised,debt}}));
+    const detail={ratio:stressed/cap,cap,stressed,recognised,debt,cash};
+    if(typeof safeHavensScroll==='object')safeHavensScroll.stress=detail;
+    document.dispatchEvent(new CustomEvent('safe-havens-stress',{detail}));
   }
   form.addEventListener('input',calculate);
   form.addEventListener('submit',event=>event.preventDefault());
@@ -202,8 +204,19 @@ function installResearchCharts(T, data, form) {
     return 1-(1-(low+high)/2)**3;
   }
 
+  // A small studio probe gives the metal columns real reflections and a rim to catch.
+  const studio=new T.Scene();
+  studio.background=new T.Color(0x3d3024);
+  for(const [position,size,color] of [[[-3,3,3],[6,2],0xffe2b0],[[4,1,1],[1.2,5],0xeef5ff],[[0,3,-4],[6,1.4],0x5fd9cb],[[0,-3,2],[5,2],0x4a3420]]){
+    const panel=new T.Mesh(new T.PlaneGeometry(...size),new T.MeshBasicMaterial({color,side:T.DoubleSide}));
+    panel.position.set(...position);panel.lookAt(0,0,0);studio.add(panel);
+  }
+  const probe=new T.PMREMGenerator(renderer);
+  const reflections=probe.fromScene(studio,.08).texture;
+  probe.dispose();
+
   function material(color) {
-    return new T.MeshStandardMaterial({color,metalness:.48,roughness:.36});
+    return new T.MeshPhysicalMaterial({color,metalness:.82,roughness:.27,clearcoat:.65,clearcoatRoughness:.18,envMapIntensity:1.15});
   }
 
   function bar(chart, x, z, width, depth, color, title) {
@@ -225,7 +238,7 @@ function installResearchCharts(T, data, form) {
     mesh.position.y=value/2;
   }
 
-  function chart(id, description, build, existingToggle) {
+  function chart(id, description, build, existingToggle, names=['Show 3D view','Show 2D precision table']) {
     const exact=document.getElementById(id);
     const fig=document.createElement('figure');
     fig.className='research-3d';
@@ -235,13 +248,16 @@ function installResearchCharts(T, data, form) {
     const canvas=fig.querySelector('canvas');
     const hint=fig.querySelector('output');
     const scene=new T.Scene();
+    scene.environment=reflections;
     const camera=new T.PerspectiveCamera(36,1,.1,50);
     const items=new T.Group();
-    scene.add(items,new T.HemisphereLight(0xffe4bb,0x3a2415,2));
-    const lamp=new T.DirectionalLight(0xffd291,3);
+    scene.add(items,new T.HemisphereLight(0xffe4bb,0x3a2415,1.4));
+    const lamp=new T.DirectionalLight(0xffd291,2.6);
     lamp.position.set(1,6,4);
-    scene.add(lamp);
-    const entry={id,fig,canvas,hint,caption,scene,camera,items,visible:false,angle:0,progress:0,target:0,dirty:true,labels:[]};
+    const rimLight=new T.DirectionalLight(0x7fe7da,1.6);
+    rimLight.position.set(-3,2.5,-4);
+    scene.add(lamp,rimLight);
+    const entry={id,fig,canvas,hint,caption,scene,camera,items,lamp,rimLight,visible:false,angle:0,progress:0,target:0,dirty:true,labels:[]};
     const labelLayer=fig.querySelector('.chart-labels');
     const leaders=document.createElementNS('http://www.w3.org/2000/svg','svg');
     leaders.setAttribute('viewBox','0 0 100 100');
@@ -276,7 +292,7 @@ function installResearchCharts(T, data, form) {
     exact.before(fig);
     function syncMode() {
       const table=toggle.getAttribute('aria-pressed')==='true';
-      toggle.textContent=table?'Show 3D view':'Show 2D precision table';
+      toggle.textContent=table?names[0]:names[1];
       fig.hidden=table;
       exact.hidden=!table;
       hint.hidden=true;
@@ -317,13 +333,17 @@ function installResearchCharts(T, data, form) {
   }
 
   function wake(){if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);}
+  let idleOnly=false,lastRender=0;
   function draw(now){
     frame=0;
     const viewport=innerHeight/2;
     const available=charts.filter(item=>item.visible&&!item.fig.hidden);
     if(!available.length)return;
-    const delta=last?Math.min(60,now-last):16.67;
+    // At rest only the idle float runs, so it is painted at 30 fps.
+    if(idleOnly&&now-lastRender<33&&!available.some(item=>item.dirty)){wake();return;}
+    const delta=last?Math.min(50,now-last):16.67;
     last=now;
+    lastRender=now;
     const ease=reduced.matches?1:1-.94**(delta/16.67);
     available.sort((a,b)=>Math.abs(a.fig.getBoundingClientRect().top-viewport)-Math.abs(b.fig.getBoundingClientRect().top-viewport));
     const current=available.find(item=>item.dirty)||available[0];
@@ -337,13 +357,25 @@ function installResearchCharts(T, data, form) {
     const axis=depth-.5;
     current.target=axis*1.4;
     current.angle+=(current.target-current.angle)*ease;
-    const elapsed=reduced.matches?1:Math.min(1,Math.max(0,(now-current.entered)/780));
+    const sequence=current.id==='price-chart'?90:0;
+    const age=now-current.entered;
+    const elapsed=reduced.matches?1:Math.min(1,Math.max(0,(age-sequence*11)/780));
     const reveal=elapsed>=1?1:rise(elapsed);
+    const idle=reduced.matches?0:now/1000;
+    current.items.position.y=Math.sin(idle*1.1)*.025;
+    current.rimLight.intensity=1.4+.5*Math.sin(idle*1.7);
     const settling=current.update?.(ease,reveal,depth)||false;
     let hoverSettling=false;
     for(const mesh of current.items.children){
       const info=mesh.userData;
       if(info.baseline)continue;
+      if(info.custom){
+        const lit=mesh===current.hovered&&!reduced.matches?1:0;
+        info.highlight=(info.highlight||0)+(lit-(info.highlight||0))*Math.max(.18,ease);
+        hoverSettling ||= Math.abs(lit-info.highlight)>.005;
+        if(info.glow!==undefined)mesh.material.emissiveIntensity=info.glow+info.highlight*.35;
+        continue;
+      }
       const target=mesh===current.hovered&&!reduced.matches?1:0;
       info.highlight=(info.highlight||0)+(target-(info.highlight||0))*Math.max(.18,ease);
       hoverSettling ||= Math.abs(target-info.highlight)>.005;
@@ -352,7 +384,8 @@ function installResearchCharts(T, data, form) {
       mesh.material.emissive.setHex(target||quarter?0xffa229:(info.baseGlow||0));
       mesh.material.emissiveIntensity=target?.34:quarter?.22:1;
       if(info.bar){
-        const value=info.height*reveal;
+        const own=info.quarter===undefined||reduced.matches?reveal:rise(Math.min(1,Math.max(0,(age-info.quarter*sequence)/780)));
+        const value=info.height*own;
         mesh.scale.set(info.baseWidth*scale,Math.max(.003,Math.abs(value)*scale),info.baseDepth*scale);
         mesh.position.y=value/2+Math.sign(value)*info.highlight*.04;
         if(current.id==='credit-chart')mesh.position.x=info.baseX*(.84+.28*depth);
@@ -393,7 +426,9 @@ function installResearchCharts(T, data, form) {
     display.clearRect(0,0,w,h);
     display.drawImage(surface,0,0);
     current.dirty=false;
-    if(settling||elapsed<1||hoverSettling||Math.abs(target-current.progress)>.002||Math.abs(current.target-current.angle)>.002||available.some(item=>item.dirty))wake();
+    const busy=settling||elapsed<1||hoverSettling||Math.abs(target-current.progress)>.002||Math.abs(current.target-current.angle)>.002||available.some(item=>item.dirty);
+    idleOnly=!busy;
+    if(busy||!reduced.matches)wake();
   }
   const observer=new IntersectionObserver(entries=>{
     for(const entry of entries){
@@ -570,7 +605,65 @@ function installResearchCharts(T, data, form) {
     ])})),
   ],value=>(value>0?'+':'')+fmt(value,2)+'%',true);
 
-  // The reading section uses the full-width collateral gauge and exact outputs.
+  // Live 3D stress gauge: the collateral column rises inside the 85% / 80% / 75% ceiling rings.
+  const plot=document.querySelector('#stress-gauge .gauge-plot');
+  if(plot){
+    plot.id='stress-gauge-plot';
+    const bandNames=['≤ ₹2.5 lakh','Over ₹2.5 lakh to ₹5 lakh','Over ₹5 lakh'];
+    const H=2.4;
+    const state={stressed:0,cap:.75,shown:0};
+    let column,rings=[],reading;
+    const gauge=chart('stress-gauge-plot','Debt at maturity as a share of recognised collateral, against the RBI consumption-loan ceilings. The selected band glows.',entry=>{
+      entry.plotWidth=330;
+      entry.distance=5.9;
+      entry.eye=1.9;
+      entry.centreY=1.05;
+      const shell=new T.Mesh(new T.CylinderGeometry(.62,.62,H*1.06,64,1,true),
+        new T.MeshPhysicalMaterial({color:0x9fe9df,transparent:true,opacity:.1,roughness:.05,side:T.DoubleSide,depthWrite:false}));
+      shell.position.y=H*.53;shell.userData.custom=true;
+      const plinth=new T.Mesh(new T.CylinderGeometry(.95,1.08,.14,64),material(0x3f3426));
+      plinth.position.y=-.07;plinth.userData.custom=true;
+      column=new T.Mesh(new T.CylinderGeometry(.42,.42,1,64),material(0xf5b841));
+      column.userData={custom:true,glow:0,title:'Post-shock LTV'};
+      entry.items.add(shell,plinth,column);
+      rings=data.regulatory_parameters.ltv_bands.map((band,i)=>{
+        const ring=new T.Mesh(new T.TorusGeometry(1.02+(2-i)*.08,.03,16,180),
+          new T.MeshPhysicalMaterial({color:0xdce2ec,metalness:.9,roughness:.22,emissive:0x14b8a6,emissiveIntensity:0,envMapIntensity:1.2}));
+        ring.rotation.x=Math.PI/2;
+        ring.position.y=band.maximum_ltv*H;
+        ring.userData={custom:true,glow:0,title:'RBI ceiling '+fmt(band.maximum_ltv*100,0)+'% · '+bandNames[i],
+          source:source(data.regulatory_parameters.source_id)};
+        entry.items.add(ring);
+        entry.label(fmt(band.maximum_ltv*100,0)+'%',(i===1?-1:1)*(1.1+(2-i)*.08),band.maximum_ltv*H,0,i===1?'axis':'axis-right');
+        return {ring,cap:band.maximum_ltv};
+      });
+      entry.label('0%',-.78,0,0,'axis');
+      entry.label('100%',-.78,H,0,'axis');
+      reading=entry.label('',.42,0,.45,'gauge-reading',true);
+      entry.update=ease=>{
+        state.shown+=(Math.min(1.25,state.stressed)-state.shown)*ease;
+        const height=Math.max(.01,state.shown*H);
+        column.scale.y=height;
+        column.position.y=height/2;
+        const breach=state.stressed>state.cap;
+        column.material.emissive.setHex(breach?0xb5401c:0x62360b);
+        column.userData.glow=breach?.32:0;
+        rings.forEach(({ring,cap})=>{ring.userData.glow=Math.abs(cap-state.cap)<1e-6?1.5:0;});
+        reading.point.set(0,height+.5,.45);
+        reading.anchor.set(.3,height,.3);
+        return Math.abs(Math.min(1.25,state.stressed)-state.shown)>.001;
+      };
+    },undefined,['Show 3D gauge','Show 2D gauge']);
+    document.addEventListener('safe-havens-stress',({detail})=>{
+      state.stressed=detail.stressed;
+      state.cap=detail.cap;
+      const summary=fmt(detail.stressed*100,2)+'% LTV · cash cure '+cash(detail.cash);
+      reading.label.textContent=summary;
+      column.userData.title='Post-shock LTV '+fmt(detail.stressed*100,2)+'% against a '+fmt(detail.cap*100,0)+'% ceiling · Cash cure '+cash(detail.cash);
+      gauge.dirty=true;
+      wake();
+    });
+  }
 }
 
 {
@@ -611,6 +704,7 @@ function installResearchCharts(T, data, form) {
     readable.textContent=original;
     heading.append(readable);
     heading.classList.add('kinetic-heading');
+    heading.style.setProperty('--n',Math.max(1,index-1));
     observer.observe(heading);
   }
 
@@ -663,3 +757,263 @@ function installResearchCharts(T, data, form) {
   finePointer.addEventListener('change',clear);
   reduced.addEventListener('change',clear);
 }
+
+// Editorial plates: procedural multi-plane illustrations with zoom-parallax, paired with each analytical section.
+(async () => {
+  const embedded=document.getElementById('safe-havens-data');
+  let data;
+  try{data=embedded?JSON.parse(embedded.textContent):await fetch('safe_havens_data.json').then(r=>r.json());}catch{return;}
+  const observed=data.observed_and_estimated;
+  const fmt=(n,d=1)=>new Intl.NumberFormat('en-GB',{minimumFractionDigits:d,maximumFractionDigits:d}).format(n);
+  const pct=(n,d=2)=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n),d)+'%';
+  const quarter=p=>p.replace(/(\d{4})-Q(\d)/,'Q$2 $1');
+  const cite=id=>data.sources[id]?.author_date||id;
+  const mono='"IBM Plex Mono", ui-monospace, monospace';
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+  const TAU=Math.PI*2;
+  function seeded(seed){return()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+  const prices=observed.gold_quarterly_price;
+  const peak=prices.reduce((a,b)=>b.value>a.value?b:a), latest=prices.at(-1);
+  const change=name=>{const row=observed.commodity_prices.find(item=>item.commodity===name);return (row.values[2]/row.values[0]-1)*100;};
+  const bands=data.regulatory_parameters.ltv_bands;
+  const bandNames=['≤ ₹2.5 lakh','over ₹2.5 lakh to ₹5 lakh','over ₹5 lakh'];
+  let ltv=null;
+
+  function contours(g,cx,cy,levels,step,colour,seed){
+    for(let l=0;l<levels;l++){
+      const r=(l+1)*step;
+      g.beginPath();
+      for(let a=0;a<=TAU+.01;a+=.03){
+        const rr=r*(1+.17*Math.sin(3*a+l*.31+seed)+.07*Math.sin(7*a-l*.52)+.04*Math.sin(11*a+l+seed));
+        const x=cx+Math.cos(a)*rr,y=cy+Math.sin(a)*rr*.82;
+        a?g.lineTo(x,y):g.moveTo(x,y);
+      }
+      g.strokeStyle=l%5===0?colour.replace('A','.3'):colour.replace('A','.1');
+      g.lineWidth=l%5===0?1.2:.6;g.stroke();
+    }
+  }
+  function quad(g,points,fill){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();}
+  function gradient(g,[x0,y0],[x1,y1],stops){const grad=g.createLinearGradient(x0,y0,x1,y1);stops.forEach(([o,c])=>grad.addColorStop(o,c));return grad;}
+  function tag(g,text,x,y,colour,size=12,align='left'){
+    g.font=`500 ${size}px ${mono}`;g.letterSpacing='1.5px';g.textAlign=align;g.fillStyle=colour;g.fillText(text,x,y);g.letterSpacing='0px';g.textAlign='left';
+  }
+
+  const plates=[
+    {
+      after:'1-global-gold-demand-and-geopolitical-whipsaws',
+      title:'Safe-Haven Bullion & Geopolitical Shockwave',
+      caption:`LBMA PM quarterly average: US$${fmt(peak.value)}/oz in ${quarter(peak.period)}, then US$${fmt(latest.value)}/oz in ${quarter(latest.period)} (${pct((latest.value/peak.value-1)*100)} from the peak). Source: ${cite(peak.source_id)}; ${cite(latest.source_id)}.`,
+      back(g,w,h){
+        const sky=g.createRadialGradient(w*.62,h*.56,0,w*.62,h*.56,w*.8);
+        sky.addColorStop(0,'#17120d');sky.addColorStop(1,'#050404');g.fillStyle=sky;g.fillRect(0,0,w,h);
+        contours(g,w*.64,h*.58,34,Math.min(w,h)*.034,'rgba(216,166,87,A)',.4);
+        contours(g,w*.16,h*.24,14,Math.min(w,h)*.03,'rgba(20,184,166,A)',2.1);
+      },
+      mid(g,w,h){
+        const s=Math.min(w*.38,h*.66),cx=w*.56,cy=h*.54;
+        const top=[[-.46,-.2],[.4,-.3],[.56,-.1],[-.3,0]].map(([x,y])=>[cx+x*s,cy+y*s]);
+        const centre=top.reduce((a,p)=>[a[0]+p[0]/4,a[1]+p[1]/4],[0,0]);
+        const bottom=top.map(([x,y])=>[centre[0]+(x-centre[0])*1.2,centre[1]+(y-centre[1])*1.2+s*.22]);
+        const shadow=g.createRadialGradient(cx,cy+s*.34,0,cx,cy+s*.34,s*.7);
+        shadow.addColorStop(0,'rgba(0,0,0,.75)');shadow.addColorStop(1,'rgba(0,0,0,0)');
+        g.fillStyle=shadow;g.beginPath();g.ellipse(cx,cy+s*.34,s*.72,s*.16,-.1,0,TAU);g.fill();
+        quad(g,[top[3],top[2],bottom[2],bottom[3]],gradient(g,top[3],bottom[3],[[0,'#e0a23d'],[1,'#7a4c14']]));
+        quad(g,[top[2],top[1],bottom[1],bottom[2]],gradient(g,top[2],bottom[1],[[0,'#c48a30'],[1,'#5c3a10']]));
+        quad(g,top,gradient(g,top[0],top[2],[[0,'#fff4c8'],[.45,'#f5b841'],[1,'#c4862a']]));
+        g.strokeStyle='rgba(255,248,220,.85)';g.lineWidth=1.2;g.beginPath();g.moveTo(...top[3]);g.lineTo(...top[2]);g.lineTo(...top[1]);g.stroke();
+        // Stamp on the top face through an affine map of the face.
+        const [a,b,,d]=top;
+        g.save();
+        g.transform((b[0]-a[0])/100,(b[1]-a[1])/100,(d[0]-a[0])/40,(d[1]-a[1])/40,a[0],a[1]);
+        g.strokeStyle='rgba(138,87,30,.8)';g.lineWidth=.6;g.strokeRect(12,5,76,30);
+        g.textAlign='center';
+        for(const [dy,colour] of [[.5,'rgba(255,240,200,.55)'],[0,'#8a571e']]){
+          g.fillStyle=colour;g.font='600 10px Georgia, serif';g.fillText('999.9',50,16+dy);
+          g.font='600 5.6px Georgia, serif';g.fillText('FINE GOLD',50,24+dy);
+          g.font='500 4.6px Georgia, serif';g.fillText('24K · ONE KILOGRAM',50,31+dy);
+        }
+        g.restore();
+      },
+      front(g,w,h){
+        const s=Math.min(w*.38,h*.66),cx=w*.57,cy=h*.59;
+        for(let i=0;i<5;i++){
+          g.setLineDash(i%2?[6,7]:[]);
+          g.strokeStyle=i%2?`rgba(20,184,166,${.5-i*.07})`:`rgba(245,184,65,${.62-i*.08})`;
+          g.lineWidth=i?1:1.6;g.beginPath();g.ellipse(cx,cy,s*(.86+i*.3),s*(.86+i*.3)*.3,-.08,0,TAU);g.stroke();
+        }
+        g.setLineDash([]);
+        const label=(text,sub,x,y,colour)=>{g.fillStyle=colour;g.beginPath();g.arc(x,y,3,0,TAU);g.fill();tag(g,text,x+10,y-4,colour,13);tag(g,sub,x+10,y+13,'#d9c7ad',11);};
+        label('US$'+fmt(peak.value)+'/oz',quarter(peak.period)+' · peak',w*.13,h*.2,'#f5b841');
+        label('US$'+fmt(latest.value)+'/oz',quarter(latest.period)+' · '+pct((latest.value/peak.value-1)*100),w*.13,h*.82,'#5fe0cf');
+        const random=seeded(3);
+        for(let i=0;i<140;i++){g.fillStyle=`rgba(255,215,140,${random()*.6})`;g.beginPath();g.arc(random()*w,random()*h,random()*1.3+.2,0,TAU);g.fill();}
+      },
+    },
+    {
+      after:'2-india-gold-wealth-credit-expansion-and-collateral-risk',
+      title:'Indian Household Gold Collateral & LTV Threshold',
+      caption:`Household stock estimate: ${fmt(observed.household_gold.lower,0)}–${fmt(observed.household_gold.upper,0)} tonnes, a historical estimate rather than a census (${cite(observed.household_gold.source_id)}). RBI consumption-loan LTV ceilings: ${bands.map((band,i)=>fmt(band.maximum_ltv*100,0)+'% '+bandNames[i]).join('; ')} (${cite(data.regulatory_parameters.source_id)}). The caliper reads the simulator below.`,
+      back(g,w,h){
+        g.fillStyle='#0b0807';g.fillRect(0,0,w,h);
+        const cell=Math.max(46,w/16);
+        g.strokeStyle='rgba(216,166,87,.07)';g.lineWidth=.8;
+        for(let y=0;y<h+cell;y+=cell)for(let x=(y/cell%2)*cell/2;x<w+cell;x+=cell){
+          for(const r of [cell*.18,cell*.3])g.beginPath(),g.arc(x,y,r,0,TAU),g.stroke();
+          for(let k=0;k<8;k++){const a=k/8*TAU;g.beginPath();g.ellipse(x+Math.cos(a)*cell*.38,y+Math.sin(a)*cell*.38,cell*.1,cell*.045,a,0,TAU);g.stroke();}
+        }
+      },
+      mid(g,w,h){
+        const x0=w*.11,x1=w*.5,top=h*.16,sag=h*.38;
+        const at=t=>[x0+(x1-x0)*t,top+sag*Math.sin(Math.PI*t)**1.15];
+        g.strokeStyle='rgba(210,150,60,.7)';g.lineWidth=1.2;g.beginPath();
+        for(let t=0;t<=1.001;t+=.01){const [x,y]=at(t);t?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();
+        for(let i=1;i<34;i++){
+          const t=i/34,[x,y]=at(t),r=(2.2+5*Math.sin(Math.PI*t)**2)*w/900;
+          const bead=g.createRadialGradient(x-r*.35,y-r*.4,0,x,y,r);
+          bead.addColorStop(0,'#fff3c6');bead.addColorStop(.5,'#e3a646');bead.addColorStop(1,'#7c4b14');
+          g.fillStyle=bead;g.beginPath();g.arc(x,y,r,0,TAU);g.fill();
+        }
+        const [px,py]=at(.5),size=w*.045;
+        g.save();g.translate(px,py+size*1.25);
+        const drop=new Path2D();drop.moveTo(0,-size*1.15);drop.bezierCurveTo(size,-size*.2,size*.8,size,0,size*1.1);drop.bezierCurveTo(-size*.8,size,-size,-size*.2,0,-size*1.15);
+        g.fillStyle=gradient(g,[-size,-size],[size,size],[[0,'#fff0bd'],[.5,'#e0a13f'],[1,'#6e4210']]);g.fill(drop);
+        g.fillStyle='#7c1622';g.beginPath();g.ellipse(0,size*.12,size*.36,size*.5,0,0,TAU);g.fill();
+        g.fillStyle='rgba(255,210,210,.45)';g.beginPath();g.ellipse(-size*.1,-size*.08,size*.09,size*.15,-.4,0,TAU);g.fill();
+        g.strokeStyle='rgba(255,236,190,.65)';g.lineWidth=1;
+        for(let k=0;k<12;k++){const a=k/12*TAU;g.beginPath();g.arc(Math.cos(a)*size*.62,Math.sin(a)*size*.78+size*.1,size*.07,0,TAU);g.stroke();}
+        g.restore();
+        const bx=w*.29,by=h*.79,rx=w*.13,ry=w*.035;
+        for(const [width,colour] of [[w*.024,'#6e4210'],[w*.017,'#e0a13f'],[w*.005,'#fff0bd']]){g.strokeStyle=colour;g.lineWidth=width;g.beginPath();g.ellipse(bx,by,rx,ry,0,0,TAU);g.stroke();}
+        g.fillStyle='rgba(255,240,200,.8)';
+        for(let k=0;k<48;k++){const a=k/48*TAU;g.beginPath();g.arc(bx+Math.cos(a)*(rx+w*.013),by+Math.sin(a)*(ry+w*.013),w*.0022,0,TAU);g.fill();}
+      },
+      front(g,w,h){
+        const left=w*.56,right=w*.87,y=h*.56,beam=h*.05,span=right-left,at=v=>left+span*v;
+        g.fillStyle=gradient(g,[0,y],[0,y+beam],[[0,'#e9edf1'],[.5,'#9aa3ab'],[1,'#4c5359']]);g.fillRect(left-w*.02,y,span+w*.04,beam);
+        for(let v=0;v<=100;v++){
+          const x=at(v/100),major=v%10===0,mid=v%5===0;
+          g.strokeStyle='rgba(30,33,36,.9)';g.lineWidth=major?1.2:.6;g.beginPath();g.moveTo(x,y);g.lineTo(x,y+beam*(major?.62:mid?.45:.28));g.stroke();
+          if(major&&(w>700||v%20===0))tag(g,String(v),x,y-6,'#d9c7ad',10,'center');
+        }
+        const colours=['#14b8a6','#dce2ec','#c87d4b'];
+        bands.forEach((band,i)=>{
+          const x=at(band.maximum_ltv);
+          g.fillStyle=colours[i];g.beginPath();g.moveTo(x,y+beam);g.lineTo(x-5,y+beam+9);g.lineTo(x+5,y+beam+9);g.fill();
+          tag(g,fmt(band.maximum_ltv*100,0)+'%',x,y+beam+24+i*13,colours[i],11,'center');
+        });
+        g.fillStyle=gradient(g,[left-w*.02,0],[left,0],[[0,'#c8ced3'],[1,'#7d858c']]);g.fillRect(left-w*.02,y+beam,w*.02,h*.16);
+        if(ltv!==null){
+          const x=at(Math.min(1,ltv.stressed));
+          g.fillStyle='rgba(245,184,65,.92)';g.fillRect(x-w*.012,y-h*.035,w*.024,beam+h*.035+h*.16);
+          g.fillStyle='#070605';g.fillRect(x-.6,y-h*.03,1.2,beam+h*.03);
+          tag(g,'POST-SHOCK LTV '+fmt(ltv.stressed*100,2)+'%',Math.min(x,right-w*.12),y-h*.06,ltv.stressed>ltv.cap?'#ffb08a':'#ffe2a0',12,'center');
+        }
+        tag(g,w>700?'RBI CONSUMPTION-LOAN CEILINGS':'RBI LTV CEILINGS',left,y+h*.3,'#a9937a',10);
+      },
+    },
+    {
+      after:'3-industrial-transition-minerals-and-food-security-inputs',
+      title:'Critical Electrification & Gulf Fertiliser Chokepoints',
+      caption:`Q3 against Q1 2026: copper ${pct(change('copper'))}, silver ${pct(change('silver'))}, DAP ${pct(change('DAP'))}, phosphate rock ${pct(change('phosphate_rock'))}, urea ${pct(change('urea_eastern_europe'))} (${cite('WB2026a')}). Hormuz-related interruptions affect sulphur, ammonia and urea (${cite('WB2026c')}). Schematic illustration; not a navigational map.`,
+      back(g,w,h){
+        g.fillStyle='#0d0f12';g.fillRect(0,0,w/2,h);g.fillStyle='#06101a';g.fillRect(w/2,0,w/2,h);
+        g.strokeStyle='rgba(200,125,75,.12)';g.lineWidth=.7;
+        const step=w/26;
+        for(let i=-30;i<40;i++){g.beginPath();g.moveTo(i*step,0);g.lineTo(i*step+h*.58,h);g.stroke();g.beginPath();g.moveTo(i*step,h);g.lineTo(i*step+h*.58,0);g.stroke();}
+        g.fillStyle='#06101a';g.fillRect(w/2,0,w/2,h);
+        g.strokeStyle='rgba(20,184,166,.11)';
+        for(let l=0;l<22;l++){g.beginPath();for(let x=w/2;x<=w;x+=6){const y=h*(l/22)+Math.sin(x*.013+l*.7)*h*.02;x>w/2?g.lineTo(x,y):g.moveTo(x,y);}g.stroke();}
+        g.strokeStyle='#f5b841';g.lineWidth=1.4;g.shadowBlur=14;g.shadowColor='#f5b841';g.beginPath();g.moveTo(w/2,0);g.lineTo(w/2,h);g.stroke();g.shadowBlur=0;
+      },
+      mid(g,w,h){
+        const bars=[['#c87d4b','#7a4520'],['#dce2ec','#6b737a'],['#c87d4b','#7a4520'],['#dce2ec','#6b737a']];
+        bars.forEach(([light,dark],i)=>{
+          const y=h*(.2+i*.19),x0=w*.1,x1=w*.45,t=h*.035;
+          g.fillStyle=gradient(g,[0,y],[0,y+t],[[0,light],[1,dark]]);
+          g.beginPath();g.moveTo(x0,y+h*.06);g.lineTo(x1,y-h*.03);g.lineTo(x1,y-h*.03+t);g.lineTo(x0,y+h*.06+t);g.fill();
+        });
+        const random=seeded(9);
+        const coast=(points,fill)=>{g.beginPath();points.forEach(([x,y],i)=>{const jx=x+(random()-.5)*w*.006,jy=y+(random()-.5)*h*.01;i?g.lineTo(jx,jy):g.moveTo(jx,jy);});g.closePath();g.fillStyle=fill;g.fill();g.strokeStyle='rgba(216,166,87,.45)';g.lineWidth=1;g.stroke();};
+        const north=[[.5,0],[1,0],[1,.3],[.93,.34],[.86,.4],[.8,.45],[.76,.44],[.7,.36],[.62,.3],[.55,.24],[.5,.22]].map(([x,y])=>[x*w,y*h]);
+        const south=[[.66,1],[.69,.72],[.74,.6],[.79,.52],[.84,.5],[.9,.55],[.96,.62],[1,.66],[1,1]].map(([x,y])=>[x*w,y*h]);
+        coast(north,'#1b1712');coast(south,'#18140f');
+        g.setLineDash([7,6]);g.lineWidth=1.6;
+        for(const [colour,shift] of [['rgba(232,197,71,.9)',-.015],['rgba(20,184,166,.85)',.02]]){
+          g.strokeStyle=colour;g.beginPath();g.moveTo(w*.55,h*(.55+shift));
+          g.bezierCurveTo(w*.66,h*(.62+shift),w*.74,h*(.5+shift),w*.81,h*(.48+shift));
+          g.bezierCurveTo(w*.88,h*(.46+shift),w*.94,h*(.4+shift),w*1.02,h*(.42+shift));g.stroke();
+        }
+        g.setLineDash([]);
+      },
+      front(g,w,h){
+        const random=seeded(17);
+        for(let i=0;i<4;i++)for(let k=0;k<7;k++){
+          const t=random(),y=h*(.2+i*.19)+h*.06-(h*.09)*t+h*.017,x=w*(.1+.35*t);
+          const glow=g.createRadialGradient(x,y,0,x,y,w*.012);glow.addColorStop(0,'rgba(255,236,190,.95)');glow.addColorStop(1,'rgba(255,200,120,0)');
+          g.fillStyle=glow;g.beginPath();g.arc(x,y,w*.012,0,TAU);g.fill();
+        }
+        const crystal=(x,y,size,light,dark)=>{for(let k=0;k<5;k++){const a=-Math.PI/2+(k-2)*.32,len=size*(.7+random()*.6);
+          g.save();g.translate(x,y);g.rotate(a+Math.PI/2);g.beginPath();g.moveTo(0,0);g.lineTo(-size*.14,-len*.7);g.lineTo(0,-len);g.lineTo(size*.14,-len*.7);g.closePath();
+          g.fillStyle=gradient(g,[-size*.14,0],[size*.14,0],[[0,dark],[.5,light],[1,dark]]);g.fill();g.restore();}};
+        crystal(w*.58,h*.78,w*.05,'#fff1a8','#a8861c');
+        crystal(w*.68,h*.8,w*.04,'#f1ecd8','#8f8a74');
+        tag(g,'SULPHUR',w*.53,h*.87,'#e8c547',11);tag(g,'PHOSPHATE',w*.64,h*.88,'#d9d3b8',11);
+        g.strokeStyle='rgba(20,184,166,.8)';g.lineWidth=1;g.beginPath();g.moveTo(w*.8,h*.47);g.lineTo(w*.76,h*.26);g.lineTo(w*.7,h*.26);g.stroke();
+        tag(g,'STRAIT OF HORMUZ',w*.69,h*.24,'#5fe0cf',12,'right');
+        tag(g,'COPPER '+pct(change('copper')),w*.1,h*.12,'#e2a476',12);
+        tag(g,'SILVER '+pct(change('silver')),w*.28,h*.12,'#dce2ec',12);
+        tag(g,'DAP '+pct(change('DAP'))+' · UREA '+pct(change('urea_eastern_europe')),w*.53,h*.12,'#e8c547',12);
+      },
+    },
+  ];
+
+  const mounted=[];
+  for(const plate of plates){
+    const anchor=document.getElementById(plate.after);
+    if(!anchor)continue;
+    const figure=document.createElement('figure');
+    figure.className='editorial-plate';
+    figure.innerHTML=`<div class="plate-stage" aria-hidden="true"><canvas data-layer="back"></canvas><canvas data-layer="mid"></canvas><canvas data-layer="front"></canvas><i class="plate-sheen"></i></div><figcaption class="plate-caption"><span class="plate-index">Plate ${String(mounted.length+1).padStart(2,'0')} · Procedural illustration</span><strong></strong><span></span></figcaption>`;
+    figure.querySelector('strong').textContent=plate.title;
+    figure.querySelector('figcaption span:last-child').textContent=plate.caption;
+    anchor.after(figure);
+    const layers=[...figure.querySelectorAll('canvas')];
+    const item={figure,plate,layers,shown:.5,size:''};
+    function paint(only){
+      const box=figure.querySelector('.plate-stage').getBoundingClientRect();
+      if(!box.width)return;
+      const w=box.width*1.12,h=box.height*1.12;
+      const ratio=Math.min(devicePixelRatio||1,innerWidth<=768?1.75:2.25)*1.12;
+      layers.forEach((canvas,i)=>{
+        const name=canvas.dataset.layer;
+        if(only&&only!==name)return;
+        canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+        const g=canvas.getContext('2d');
+        g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
+        plate[name](g,w,h);
+      });
+    }
+    item.paint=paint;
+    new ResizeObserver(()=>paint()).observe(figure.querySelector('.plate-stage'));
+    document.fonts?.ready.then(()=>paint());
+    mounted.push(item);
+  }
+  if(safeHavensScroll.stress)ltv={stressed:safeHavensScroll.stress.stressed,cap:safeHavensScroll.stress.cap};
+  document.addEventListener('safe-havens-stress',({detail})=>{
+    ltv={stressed:detail.stressed,cap:detail.cap};
+    mounted.find(item=>item.plate.title.startsWith('Indian'))?.paint('front');
+  });
+  safeHavensScroll.add((now,dt)=>{
+    let moving=false;
+    const k=reduced.matches?1:1-Math.pow(1-.06,dt*60);
+    for(const item of mounted){
+      const box=item.figure.getBoundingClientRect();
+      if(box.bottom<-innerHeight*.5||box.top>innerHeight*1.5)continue;
+      const target=reduced.matches?.5:Math.min(1,Math.max(0,(innerHeight-box.top)/(innerHeight+box.height)));
+      item.shown+=(target-item.shown)*k;
+      if(Math.abs(target-item.shown)<.0005)item.shown=target;else moving=true;
+      item.figure.style.setProperty('--plate-p',item.shown.toFixed(4));
+    }
+    return moving;
+  });
+})();
