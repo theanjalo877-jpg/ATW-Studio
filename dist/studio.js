@@ -1,9 +1,6 @@
 const stage = document.querySelector('#intro');
-const replay = document.querySelector('#replay');
-const motion = document.querySelector('#motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let paused = false;
-const canAnimate = () => !paused && !reduced.matches;
+const canAnimate = () => !reduced.matches;
 
 {
   const header = document.querySelector('.top');
@@ -36,7 +33,6 @@ if (stage) {
     word.replaceChildren(...letters);
     return letters;
   });
-  const mode = stage.querySelector('#desk-mode');
   const desk = stage.querySelector('.office-shot');
   const hotspots = desk.querySelector('.desk-hotspots');
   const points = [...hotspots.querySelectorAll('a')];
@@ -49,28 +45,6 @@ if (stage) {
   hotspots.inert = true;
   placeHotspots();
   touchLayout.addEventListener('change', placeHotspots);
-  let pinnedPhase;
-  mode.hidden = false;
-  function setPhase(phase) {
-    stage.dataset.phase = phase;
-    mode.setAttribute('aria-pressed', String(phase === 'night'));
-    const showHotspots = Boolean(stage.dataset.introComplete) || pinnedPhase === 'night';
-    hotspots.inert = !showHotspots;
-    stage.toggleAttribute('data-hotspots-visible', showHotspots);
-  }
-
-  function pinPhase(phase) {
-    pinnedPhase = stage.dataset.manualPhase = phase;
-    delete stage.dataset.introComplete;
-    stopTracking();
-    video.pause();
-    video.classList.remove('is-playing');
-    nameLetters.forEach(letter => letter.style.setProperty('--name-reveal', '1'));
-    stage.style.setProperty('--lamp-level', '1');
-    setPhase(phase);
-    updateControls();
-  }
-
   function lightDesk(event) {
     if (event.pointerType === 'touch' || !stage.hasAttribute('data-hotspots-visible')) return;
     const rect = desk.getBoundingClientRect();
@@ -91,28 +65,21 @@ if (stage) {
     delete desk.dataset.lit;
     points.forEach(point => point.classList.remove('is-lit'));
   });
-  mode.addEventListener('click', () => pinPhase(stage.dataset.phase === 'night' ? 'day' : 'night'));
-  points.forEach(point => point.addEventListener('pointerenter', () => {
-    if (!pinnedPhase && !stage.dataset.introComplete && stage.dataset.phase === 'night') pinPhase('night');
-  }));
-  hotspots.addEventListener('focusin', () => {
-    if (!pinnedPhase && !stage.dataset.introComplete) pinPhase('night');
-  });
-
   const dayEnds = 2.48;
   // The fixture flickers once before settling. These times match the encoded frames.
   const lampOn = 3.708;
   const dayReturn = 6.25;
   const lampLevels = [[lampOn,.15],[3.792,.90],[3.833,1],[3.958,.22],[4.083,1]];
-  let visible = false, needsPlay = false, frame = 0;
+  let visible = false, useStill = false, frame = 0;
 
   function paintPhase() {
     const time = video.currentTime;
-    if (pinnedPhase) return;
-    if (reduced.matches || video.error) stage.dataset.introComplete = 'true';
-    else if (!video.ended) delete stage.dataset.introComplete;
-    setPhase(reduced.matches || video.error ? 'night'
-      : time >= dayReturn ? 'dusk' : time >= lampOn ? 'night' : time >= dayEnds ? 'dusk' : 'day');
+    const still = reduced.matches || video.error || useStill;
+    const showHotspots = still || time >= lampOn || !hotspots.inert;
+    hotspots.inert = !showHotspots;
+    stage.toggleAttribute('data-hotspots-visible', showHotspots);
+    stage.dataset.phase = still ? 'night'
+      : time >= dayReturn ? 'dusk' : time >= lampOn ? 'night' : time >= dayEnds ? 'dusk' : 'day';
     if (stage.dataset.phase === 'day') {
       nameLetters.forEach((letter, index) => {
         const progress = Math.max(0, Math.min(1, (time - .1 - index * .081) / .36));
@@ -121,11 +88,11 @@ if (stage) {
     }
     const next = lampLevels.findIndex(([at]) => at > time);
     let level = 1;
-    if (!reduced.matches && !video.error && next > 0) {
+    if (!still && next > 0) {
       const [from, dim] = lampLevels[next - 1], [to, bright] = lampLevels[next];
       level = dim + (bright - dim) * (time - from) / (to - from);
     }
-    if (!reduced.matches && !video.error && time < dayReturn) level *= Math.min(1, (dayReturn - time) / .38);
+    if (!still && time < dayReturn) level *= Math.min(1, (dayReturn - time) / .38);
     stage.style.setProperty('--lamp-level', level.toFixed(3));
   }
 
@@ -140,89 +107,45 @@ if (stage) {
     frame = 0;
   }
 
-  function updateControls() {
-    replay.hidden = reduced.matches;
-    motion.hidden = Boolean(pinnedPhase) || reduced.matches;
-    motion.textContent = needsPlay || video.ended ? 'Play intro' : paused ? 'Resume motion' : 'Pause motion';
-    replay.disabled = needsPlay && !pinnedPhase;
+  function showStill() {
+    useStill = true;
+    video.classList.remove('is-playing');
+    stopTracking();
+    paintPhase();
   }
 
   function syncIntro() {
-    stopTracking();
-    if (pinnedPhase || !canAnimate() || !visible || document.hidden || video.ended || needsPlay) {
+    if (!canAnimate() || !visible || document.hidden || video.error) {
+      stopTracking();
       video.pause();
       paintPhase();
       return;
     }
-    if (!video.paused && video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) trackPlayback();
     video.play().catch(error => {
-      if (error.name === 'AbortError') return;
-      stopTracking();
-      needsPlay = true;
-      updateControls();
+      if (error.name !== 'AbortError') showStill();
     });
   }
 
   function syncMotion() {
     document.body.classList.toggle('motion-paused', !canAnimate());
     if (reduced.matches) video.classList.remove('is-playing');
-    updateControls();
     syncIntro();
     document.dispatchEvent(new Event('studio-motion'));
   }
 
-  function restart() {
-    pinnedPhase = undefined;
-    delete stage.dataset.manualPhase;
-    delete stage.dataset.introComplete;
-    stage.removeAttribute('data-hotspots-visible');
-    if (video.error) video.load();
-    video.currentTime = 0;
-    paused = needsPlay = false;
-    syncMotion();
-  }
-
   video.addEventListener('playing', () => {
-    if (pinnedPhase) return;
-    needsPlay = false;
+    useStill = false;
     video.classList.add('is-playing');
     if (!frame) trackPlayback();
-    updateControls();
   });
   video.addEventListener('waiting', stopTracking);
-  video.addEventListener('ended', () => {
-    stopTracking();
-    stage.dataset.introComplete = 'true';
-    paintPhase();
-    updateControls();
-  });
-  video.addEventListener('error', () => {
-    needsPlay = true;
-    video.classList.remove('is-playing');
-    stopTracking();
-    paintPhase();
-    updateControls();
-  });
+  video.addEventListener('error', showStill);
   new IntersectionObserver(([entry]) => {
-    const returning = entry.isIntersecting && !visible;
     visible = entry.isIntersecting;
-    if (returning && canAnimate() && needsPlay && !video.ended) {
-      if (video.error) video.load();
-      needsPlay = false;
-      video.currentTime = 0;
-      updateControls();
-    }
     syncIntro();
   }).observe(stage);
   document.addEventListener('visibilitychange', syncIntro);
   window.addEventListener('pageshow', syncIntro);
-  motion.addEventListener('click', () => {
-    if (video.ended || video.error) return restart();
-    if (needsPlay) paused = needsPlay = false;
-    else paused = !paused;
-    syncMotion();
-  });
-  replay.addEventListener('click', restart);
   reduced.addEventListener('change', syncMotion);
   syncMotion();
 }
