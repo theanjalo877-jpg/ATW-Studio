@@ -60,6 +60,8 @@ if (stage) {
     const parent = touchLayout.matches ? stage : desk;
     if (hotspots.parentElement !== parent) parent.append(hotspots);
   }
+  hotspots.hidden = false;
+  hotspots.inert = true;
   placeHotspots();
   touchLayout.addEventListener('change', placeHotspots);
   let pinnedPhase;
@@ -67,11 +69,14 @@ if (stage) {
   function setPhase(phase) {
     stage.dataset.phase = phase;
     mode.setAttribute('aria-pressed', String(phase === 'night'));
-    hotspots.hidden = phase !== 'night';
+    const showHotspots = Boolean(stage.dataset.introComplete) || pinnedPhase === 'night';
+    hotspots.inert = !showHotspots;
+    stage.toggleAttribute('data-hotspots-visible', showHotspots);
   }
 
   function pinPhase(phase) {
     pinnedPhase = stage.dataset.manualPhase = phase;
+    delete stage.dataset.introComplete;
     stopTracking();
     video.pause();
     video.classList.remove('is-playing');
@@ -82,7 +87,7 @@ if (stage) {
   }
 
   function lightDesk(event) {
-    if (event.pointerType === 'touch' || stage.dataset.phase !== 'night') return;
+    if (event.pointerType === 'touch' || !stage.hasAttribute('data-hotspots-visible')) return;
     const rect = desk.getBoundingClientRect();
     const x = (event.clientX - rect.left) / rect.width;
     const y = (event.clientY - rect.top) / rect.height;
@@ -103,10 +108,10 @@ if (stage) {
   });
   mode.addEventListener('click', () => pinPhase(stage.dataset.phase === 'night' ? 'day' : 'night'));
   points.forEach(point => point.addEventListener('pointerenter', () => {
-    if (!pinnedPhase && stage.dataset.phase === 'night') pinPhase('night');
+    if (!pinnedPhase && !stage.dataset.introComplete && stage.dataset.phase === 'night') pinPhase('night');
   }));
   hotspots.addEventListener('focusin', () => {
-    if (!pinnedPhase) pinPhase('night');
+    if (!pinnedPhase && !stage.dataset.introComplete) pinPhase('night');
   });
 
   const dayEnds = 2.48;
@@ -119,6 +124,8 @@ if (stage) {
   function paintPhase() {
     const time = video.currentTime;
     if (pinnedPhase) return;
+    if (reduced.matches || video.error) stage.dataset.introComplete = 'true';
+    else if (!video.ended) delete stage.dataset.introComplete;
     setPhase(reduced.matches || video.error ? 'night'
       : time >= dayReturn ? 'dusk' : time >= lampOn ? 'night' : time >= dayEnds ? 'dusk' : 'day');
     if (stage.dataset.phase === 'day') {
@@ -182,6 +189,8 @@ if (stage) {
   function restart() {
     pinnedPhase = undefined;
     delete stage.dataset.manualPhase;
+    delete stage.dataset.introComplete;
+    stage.removeAttribute('data-hotspots-visible');
     if (video.error) video.load();
     video.currentTime = 0;
     paused = needsPlay = false;
@@ -198,6 +207,7 @@ if (stage) {
   video.addEventListener('waiting', stopTracking);
   video.addEventListener('ended', () => {
     stopTracking();
+    stage.dataset.introComplete = 'true';
     paintPhase();
     updateControls();
   });
@@ -211,7 +221,7 @@ if (stage) {
   new IntersectionObserver(([entry]) => {
     const returning = entry.isIntersecting && !visible;
     visible = entry.isIntersecting;
-    if (returning && canAnimate() && (needsPlay || video.ended)) {
+    if (returning && canAnimate() && needsPlay && !video.ended) {
       if (video.error) video.load();
       needsPlay = false;
       video.currentTime = 0;
@@ -363,8 +373,8 @@ if (document.querySelector('.closing-film')) {
   function syncClosingFrame() {
     const time = film.currentTime;
     closing.classList.toggle('show-tease', time >= 5.7 && time < 7.15);
-    closing.classList.toggle('show-soon', time >= 7.4);
-    closing.classList.toggle('show-brand', time >= 9.2 || Boolean(film.error));
+    if (time >= 7.4) closing.classList.add('show-soon');
+    if (time >= 9.2 || film.error) closing.classList.add('show-brand');
     if (time >= 10.5 || film.error) closing.classList.add('show-contacts');
   }
   function syncClosingFilm() {

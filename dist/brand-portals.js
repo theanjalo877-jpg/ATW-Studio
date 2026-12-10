@@ -58,7 +58,7 @@
     orbitRequested=true;
     loadPreviewRuntime().then(()=>{
       orbit=createBrandOrbit(window.THREE,stage,heroStations.map(station=>({
-        center:station.center,name:station.element.querySelector('h2').textContent.trim(),
+        center:station.center,name:station.element.querySelector('[data-brand-name], h2').textContent.trim(),
       })),hoverStone,chooseStone);
       wake();
     }).catch(()=>{ /* Editorial stations and links still work without WebGL. */ });
@@ -243,7 +243,7 @@
   document.fonts.ready.then(measure);
   addEventListener('hashchange', () => jumpTo(location.hash));
   document.addEventListener('click', event => {
-    const link = event.target.closest('.brand-heading a[href^="#"]');
+    const link = event.target.closest('.brand-heading a[href^="#"], .brand-directory a[href^="#"]');
     if (!link || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (jumpTo(link.hash, true)) event.preventDefault();
   }, {capture: true});

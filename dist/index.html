@@ -36,7 +36,7 @@
    <div class="office-shot">
     <img class="office-poster" src="office-poster.webp" alt="" fetchpriority="high">
     <img class="office-day" src="office-day.webp" alt="">
-    <video class="stage-video" src="office-intro.mp4" muted loop playsinline preload="none" aria-hidden="true"></video>
+    <video class="stage-video" src="office-intro.mp4" muted playsinline preload="auto" aria-hidden="true"></video>
     <img class="office-night" src="office-night.webp" alt="">
     <div class="desk-light" aria-hidden="true"><img src="office-night.webp" alt=""></div>
     <nav class="desk-hotspots" aria-label="Studio desk projects" hidden>
@@ -380,8 +380,14 @@
   <div class="brand-heading-copy">
    <h1>Brands &amp; Concepts</h1>
    <p>Brand worlds, product design and fashion collaborations.</p>
-   <a class="portal-link" href="#after-hours-portal"><span>Enter the gallery</span> <b aria-hidden="true">↓</b></a>
-   <a class="portal-link portal-other" href="#qame"><span>QAMÉ coffee concept</span> <b aria-hidden="true">↓</b></a>
+   <a class="portal-link" href="#brand-orbit"><span>Enter the gallery</span> <b aria-hidden="true">→</b></a>
+   <nav class="brand-directory" aria-label="Brand worlds">
+     <a href="#after-hours-portal">After Hours™</a>
+     <a href="#meridian-portal">Meridian™</a>
+     <a href="#lysse-atelier">Lysse Atelier™</a>
+     <a href="#fab-designer-studio">FAB Designer Studio™</a>
+     <a href="#qame">QAMÉ™</a>
+    </nav>
   </div>
   <div class="cinema-layer brand-heading-art" aria-hidden="true">
    <img class="cinema-poster" src="brand-hand-poster.webp" alt="">
@@ -412,7 +418,7 @@
     <div class="portal-ambient" aria-hidden="true"></div>
     <div class="portal-title">
      <p>Nocturne Collection</p>
-     <h2 id="after-hours-heading">After Hours</h2>
+     <h2 id="after-hours-heading">After Hours™</h2>
     </div>
     <div class="portal-aperture">
      <div class="portal-frame">
@@ -425,7 +431,7 @@
     <div class="portal-story">
      <p class="portal-category">Extrait de Parfum</p>
      <p>Black cardamom, smoked iris and aged oud linger in the dark.</p>
-     <a class="portal-link" href="after-hours/"><span>Explore After Hours</span> <b aria-hidden="true">→</b></a>
+     <a class="portal-link" href="after-hours/"><span>Explore After Hours™</span> <b aria-hidden="true">→</b></a>
     </div>
    </div>
   </section>
@@ -433,7 +439,7 @@
    <div class="portal-scene">
     <div class="portal-ambient" aria-hidden="true"></div>
     <div class="portal-title">
-     <p>Meridian</p>
+     <p data-brand-name>Meridian™</p>
      <h2 id="meridian-portal-heading"><span class="calderis-script">L. Calderis</span></h2>
     </div>
     <div class="portal-aperture">
@@ -447,7 +453,7 @@
     <div class="portal-story">
      <p class="portal-category">Haute Horlogerie</p>
      <p>From the steady sweep of the seconds hand to the engraving on the reverse.</p>
-     <a class="portal-link" href="meridian/"><span>Explore L. Calderis</span> <b aria-hidden="true">→</b></a>
+     <a class="portal-link" href="meridian/"><span>Explore Meridian™</span> <b aria-hidden="true">→</b></a>
     </div>
    </div>
   </section>
@@ -456,7 +462,7 @@
     <div class="portal-ambient" aria-hidden="true"></div>
     <div class="portal-title">
      <p>Quiet Luxury</p>
-     <h2 id="atelier-heading"><span class="calderis-script">Lysse Atelier</span></h2>
+     <h2 id="atelier-heading"><span class="calderis-script">Lysse Atelier™</span></h2>
     </div>
     <div class="portal-aperture">
      <div class="portal-frame">
@@ -469,7 +475,7 @@
      <p class="portal-category">Slow Wardrobe</p>
      <p>Attention fades. Good fabric doesn’t.</p>
      <p>Nothing extra. Everything considered.</p>
-     <a class="portal-link" href="https://www.instagram.com/lysseatelier/" target="_blank" rel="noopener noreferrer"><span>Explore @lysseatelier</span> <b aria-hidden="true">→</b></a>
+     <a class="portal-link" href="https://www.instagram.com/lysseatelier/" target="_blank" rel="noopener noreferrer"><span>Explore Lysse Atelier™</span> <b aria-hidden="true">→</b></a>
     </div>
    </div>
   </section>
@@ -478,19 +484,19 @@
     <div class="portal-ambient" aria-hidden="true"></div>
     <div class="portal-title">
      <p>Coffee concept</p>
-     <h2 id="qame-portal-heading">QAMÉ</h2>
+     <h2 id="qame-portal-heading">QAMÉ™</h2>
     </div>
     <div class="portal-aperture">
      <div class="portal-frame">
       <div class="portal-media">
-       <video class="portal-coffee" src="qame-orbit-preview.mp4" poster="qame-orbit-poster.webp" muted playsinline loop preload="metadata" aria-label="QAMÉ coffee film"></video>
+       <video class="portal-coffee" src="qame-orbit-preview.mp4" poster="qame-orbit-poster.webp" muted playsinline loop preload="auto" aria-label="QAMÉ™ coffee film"></video>
       </div>
      </div>
     </div>
     <div class="portal-story">
      <p class="portal-category">Moonlit coffee ritual</p>
      <p>A small cup. A different mood.</p>
-     <a class="portal-link" href="qame/"><span>Explore QAMÉ</span> <b aria-hidden="true">→</b></a>
+     <a class="portal-link" href="qame/"><span>Explore QAMÉ™</span> <b aria-hidden="true">→</b></a>
     </div>
    </div>
   </section>
@@ -499,17 +505,17 @@
     <div class="portal-ambient" aria-hidden="true"></div>
     <div class="portal-title">
      <p>Architectural &amp; Spatial Design</p>
-     <h2 id="fab-heading"><span class="fab-monogram">FAB</span> <span class="calderis-script">Designer Studio</span></h2>
+     <h2 id="fab-heading"><span class="fab-monogram">FAB</span> <span class="calderis-script">Designer Studio™</span></h2>
     </div>
     <div class="portal-aperture">
      <div class="portal-frame"><div class="portal-media">
-      <video class="portal-reel" src="fab-preview.mp4" poster="fab-poster.webp" width="540" height="960" autoplay muted playsinline loop preload="auto" aria-label="FAB Designer Studio reel featuring sewing, training, and finished outfits"></video>
+      <video class="portal-reel" src="fab-preview.mp4" poster="fab-poster.webp" width="540" height="960" muted playsinline loop preload="auto" aria-label="FAB Designer Studio™ reel featuring sewing, training, and finished outfits"></video>
      </div></div>
     </div>
     <div class="portal-story">
      <p class="portal-category">Studio Reel</p>
      <p>From the first sketch to the final stitch.</p>
-     <a class="portal-link" href="https://www.instagram.com/_fab_designer_studio/reels/" target="_blank" rel="noopener noreferrer"><span>Explore FAB Designer Studio</span> <b aria-hidden="true">→</b></a>
+     <a class="portal-link" href="https://www.instagram.com/_fab_designer_studio/reels/" target="_blank" rel="noopener noreferrer"><span>Explore FAB Designer Studio™</span> <b aria-hidden="true">→</b></a>
      <nav class="portal-reel-links" aria-label="Individual FAB reels">
       <a href="https://www.instagram.com/reel/Df81BJ-zKjc/" target="_blank" rel="noopener noreferrer">From stitch to outfit ↗</a><a href="https://www.instagram.com/reel/Df6yWSMzmKA/" target="_blank" rel="noopener noreferrer">Rayon collection ↗</a><a href="https://www.instagram.com/reel/DfPthflTMrU/" target="_blank" rel="noopener noreferrer">Fashion training ↗</a><a href="https://www.instagram.com/reel/DfPHyL9zjRk/" target="_blank" rel="noopener noreferrer">The making process ↗</a><a href="https://www.instagram.com/reel/Df9TRSjAZ8h/" target="_blank" rel="noopener noreferrer">Children’s dresses ↗</a>
      </nav>
@@ -520,6 +526,13 @@
    <div class="orbit-copy" id="contact">
     <p class="automotive-eyebrow">ATW. STUDIO · CONTINUOUS EVOLUTION</p>
     <h2 id="portal-finale-heading">More worlds in development. Coming soon.</h2>
+    <nav class="brand-directory" aria-label="Brand worlds">
+     <a href="#after-hours-portal">After Hours™</a>
+     <a href="#meridian-portal">Meridian™</a>
+     <a href="#lysse-atelier">Lysse Atelier™</a>
+     <a href="#fab-designer-studio">FAB Designer Studio™</a>
+     <a href="#qame">QAMÉ™</a>
+    </nav>
     <a class="portal-link" href="#contact" data-contact="project">Discuss a brand or concept →</a>
    </div>
   </section>
@@ -538,6 +551,11 @@
  </div>
  <div class="closing-brand" id="closing">
   <div class="closing-wordmark" aria-label="ATW. Studio"><strong>ATW.</strong><span>STUDIO</span></div>
+  <nav class="closing-site-nav" aria-label="Explore ATW Studio">
+   <a href="?work=brand">Brands &amp; Concepts</a>
+   <a href="?work=web">Apps &amp; Systems</a>
+   <a href="?work=studies">Case Studies</a>
+  </nav>
   <div class="closing-contacts">
     <nav class="footer-links" aria-label="Contact links"><span class="closing-guide-slot" aria-hidden="true"><span class="contact-guide" aria-hidden="true"><img src="contact-look.webp" alt=""><img src="contact-email.webp" alt=""><img src="contact-whatsapp.webp" alt=""></span></span><a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com" target="_blank" rel="noopener noreferrer" aria-label="Email" title="Email"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="m3 7 9 6 9-6"/></svg></a><a href="https://wa.me/971524381749" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp" title="WhatsApp"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.8a8.5 8.5 0 0 1-12.6 7.5L3.5 20.5l1.2-4.3a8.5 8.5 0 1 1 15.8-4.4Z"/><path d="M9 8.5c-.7 0-1.2.7-1 1.6.5 2.6 2.5 4.6 5.1 5.4 1 .3 2.1 0 2.7-1 .2-.4.2-.6-.2-.8l-1.8-.9c-.3-.1-.4 0-.6.2l-.6.7c-1.3-.6-2.4-1.7-2.9-3l.5-.5c.2-.2.2-.4.1-.6l-.7-1.5c-.1-.3-.3-.4-.6-.4Z" fill="currentColor" stroke="none"/></svg></a><a href="https://www.linkedin.com/in/anjalowilson" target="_blank" rel="noopener noreferrer" aria-label="LinkedIn" title="LinkedIn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 10v9m5 0v-9m0 4a4 4 0 0 1 8 0v5"/><circle cx="5" cy="6" r="1" fill="currentColor" stroke="none"/></svg></a></nav>
     <small>© Anjalo Theophine Wilson</small>

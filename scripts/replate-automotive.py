@@ -36,6 +36,8 @@ SHOTS = (
     }),
 )
 PLATE_WIDTH, PLATE_HEIGHT = 1200, 310
+PLATE_PADDING = 4
+PADDING_KERNEL = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (9, 9))
 CANVAS = np.float32([(0, 0), (PLATE_WIDTH - 1, 0),
                      (PLATE_WIDTH - 1, PLATE_HEIGHT - 1), (0, PLATE_HEIGHT - 1)])
 
@@ -103,14 +105,19 @@ def artwork(offset=0):
 
 def composite(frame, quad, image, mask):
     x, y, w, h = cv2.boundingRect(quad)
-    left, top = max(0, x - 3), max(0, y - 3)
-    right, bottom = min(frame.shape[1], x + w + 3), min(frame.shape[0], y + h + 3)
+    margin = PLATE_PADDING + 3
+    left, top = max(0, x - margin), max(0, y - margin)
+    right, bottom = min(frame.shape[1], x + w + margin), min(frame.shape[0], y + h + margin)
     if right <= left or bottom <= top:
         return
     matrix = cv2.getPerspectiveTransform(CANVAS, quad - np.float32([left, top]))
     size = (right - left, bottom - top)
     pixels = cv2.warpPerspective(image, matrix, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     alpha = cv2.warpPerspective(mask, matrix, size, flags=cv2.INTER_LINEAR)
+    padded = cv2.dilate(alpha, PADDING_KERNEL)
+    # Expand only the obsidian backing, preserving letter geometry and perspective.
+    pixels[(padded > 0) & (alpha == 0)] = (18, 14, 12)
+    alpha = padded
     alpha = cv2.GaussianBlur(alpha, (3, 3), .55).astype(np.float32)[..., None] / 255
     roi = frame[top:bottom, left:right]
     roi[:] = np.rint(pixels * alpha + roi * (1 - alpha)).astype(np.uint8)
@@ -148,7 +155,9 @@ def main():
                     after = min(k for k in keys if k > index)
                     ratio = (index - before) / (after - before)
                     estimate = np.float32(keys[before]) * (1 - ratio) + np.float32(keys[after]) * ratio
-                    quad = track(previous, gray, last_quad, estimate)
+                    tracked = track(previous, gray, last_quad, estimate)
+                    strength = min(1., (index - before) / 2, (after - index) / 2)
+                    quad = estimate + (tracked - estimate) * strength
                 previous, last_quad = gray, quad
                 composite(frame, quad, closeup if start == 0 else image, mask)
                 break
