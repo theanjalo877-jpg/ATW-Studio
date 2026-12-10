@@ -300,7 +300,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     width=stage.clientWidth; height=stage.clientHeight;
     if(!width||!height)return;
     portrait=width<=768;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,portrait?1.75:2.25));
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,portrait?1.5:2));
     renderer.setSize(width,height,false);
     moteMaterial.uniforms.pixelRatio.value=renderer.getPixelRatio();
     camera.aspect=width/height;

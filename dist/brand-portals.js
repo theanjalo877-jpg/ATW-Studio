@@ -127,7 +127,7 @@
       layoutDirty=false;
       measure();
     }
-    const dt=lastDraw ? Math.min(250,now-lastDraw) : 1000/60;
+    const dt=lastDraw ? Math.min(50,now-lastDraw) : 1000/60; // clamp spikes so tab switches never jump
     lastDraw=now;
     currentProgress ??= targetProgress;
     const animated = motionEnabled();
@@ -135,7 +135,7 @@
     if (!animated || Math.abs(targetProgress - currentProgress) < 0.0004) {
       currentProgress = targetProgress;
     } else {
-      currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-.045,dt/(1000/60))); // lerp 0.045 per 60 Hz frame
+      currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-.055,dt/(1000/60))); // lerp 0.055 per 60 Hz frame
     }
 
     let index=stops.findIndex((boundary,i)=>i>0&&currentProgress<boundary)-1;
@@ -144,7 +144,7 @@
     const left = index === 0 ? 1 : clamp((currentProgress - stops[index] - .012) / .019);
     const right = index === stations.length - 1 ? 1 : clamp((stops[index + 1] - currentProgress - .012) / .019);
     const fade = hovered >= 0 || !animated ? 1 : Math.min(left, right);
-    const near=hovered>=0||Math.abs(currentProgress-station.center)<=.16;
+    const near=hovered>=0||Math.abs(currentProgress-station.center)<=.22;
     select(onScreen && !document.hidden && near && fade > 0 ? station : undefined);
     if (active) {
       if (focusStation === station) {

@@ -284,7 +284,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const inspectionPreview = mount.hasAttribute('data-inspection');
   const floatingPreview = orbit || inspectionPreview;
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
-  const pixelLimit = () => innerWidth <= 768 ? 1.75 : 2.25;
+  const pixelLimit = () => portal ? (innerWidth <= 768 ? 1.5 : 2) : innerWidth <= 768 ? 1.75 : 2.25;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelLimit()));
   renderer.setClearColor(0, 0);
   renderer.toneMapping = T.ACESFilmicToneMapping;

@@ -219,7 +219,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const sections = [...document.querySelectorAll('.sequence')];
   const preview = document.querySelector('.collection-watch');
   const portal = preview?.closest('.brand-portal');
-  const previewPixelLimit=()=>portal?(innerWidth<=768?1.75:2.25):2.5;
+  const previewPixelLimit=()=>portal?(innerWidth<=768?1.5:2):2.5;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');

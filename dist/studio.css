@@ -2192,3 +2192,6 @@ body[data-portfolio-page="brand"] :is(.portal-link,.portal-gallery a,.brand-head
 .depth-scroll .depth-track{letter-spacing:calc(var(--type-track,0px) + .1em);transition:letter-spacing 1.7s cubic-bezier(.16,1,.3,1)}
 .depth-scroll .depth-track.depth-lit{letter-spacing:var(--type-track,0px)}
 @media (prefers-reduced-motion: reduce){.depth-scroll [data-depth]{translate:none;scale:none;filter:none}}
+
+/* Brand films: each decodes on its own compositor layer. */
+body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-visibility:hidden;will-change:transform}

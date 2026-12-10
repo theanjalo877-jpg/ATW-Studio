@@ -1396,7 +1396,7 @@ else initializeHomeLandscape();
     const kinds = [
       ['type', 'h1,h2,h3,.portal-category,.web-kicker,.tesseract-label,.automotive-eyebrow,.work-map-title'],
       ['copy', 'p,.portal-story,.web-copy,.tesseract-copy,.orbit-copy,.showcase-copy,li'],
-      ['media', 'img,video']
+      ['media', page === 'brand' ? 'img' : 'img,video']
     ];
     const skip = 'nav,button,.studio-hud,.office-hero,[data-maison-reveal],.web-word,.web-letter,.qame-story,.atelier-copy,.fab-copy,.brand-heading-art,[aria-hidden="true"]';
     const items = [];
