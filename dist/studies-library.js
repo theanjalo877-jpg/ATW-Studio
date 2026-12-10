@@ -58,8 +58,10 @@
   };
   function bindingTexture(kind) {
     const canvas=document.createElement('canvas');
-    canvas.width=256; canvas.height=512;
+    // Drawn at twice the layout resolution for crisper leather grain, cloth weave and gold foil.
+    canvas.width=512; canvas.height=1024;
     const ink=canvas.getContext('2d');
+    ink.scale(2,2);
     ink.fillStyle=kind==='pages'?'#e6e0d7':'#e3dbd4';
     ink.fillRect(0,0,256,512);
     if(kind==='catalog'||kind==='title'){
@@ -100,10 +102,10 @@
   }
   const covers=['leather','cloth'].map(kind=>{
     const map=bindingTexture(kind);
-    return new T.MeshStandardMaterial({color:0xffffff,map,bumpMap:map,bumpScale:.012,roughness:.82});
+    return new T.MeshStandardMaterial({color:0xffffff,map,bumpMap:map,bumpScale:kind==='leather'?.018:.012,roughness:kind==='leather'?.74:.84});
   });
   const paper=new T.MeshStandardMaterial({color:0xffffff,map:bindingTexture('pages'),roughness:.96});
-  const foil=new T.MeshStandardMaterial({color:0xc79a5a,map:bindingTexture('title'),metalness:.4,roughness:.58});
+  const foil=new T.MeshStandardMaterial({color:0xc79a5a,map:bindingTexture('title'),metalness:.68,roughness:.4,emissive:0x2a1606,emissiveIntensity:.35});
   const labels=new T.MeshStandardMaterial({color:0xb8ac95,map:bindingTexture('catalog'),roughness:.9});
   const tilt=new T.Quaternion(),unitX=new T.Vector3(1,0,0);
   function batch(parts,material) {
@@ -145,7 +147,7 @@
       uniform vec3 warm,cool;
       varying float intensity,tone;
       void main(){
-        gl_FragColor=vec4(mix(warm,cool,tone),intensity*.55);
+        gl_FragColor=vec4(mix(warm,cool,tone)*(1.+.35*intensity),intensity*.6);
         #include <colorspace_fragment>
       }`,
   });
@@ -286,7 +288,7 @@
     camera.fov=widthFactor>1?55:46;
     camera.updateProjectionMatrix();
     corridor.scale.x=widthFactor;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,width<=768?1.75:2.25));
     renderer.setSize(width,height,false);
     updateScroll();
   }

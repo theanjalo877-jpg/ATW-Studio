@@ -239,7 +239,7 @@ const safeHavensScroll = (() => {
     new ResizeObserver(()=>{
       const {clientWidth:w,clientHeight:h}=canvas;
       if(!w||!h)return;
-      renderer.setPixelRatio(Math.min(devicePixelRatio||1,2.5,Math.sqrt((software?420000:2000000)/(w*h))));
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<=768?1.75:2.25,Math.sqrt((software?420000:2000000)/(w*h))));
       renderer.setSize(w,h,false);
       camera.aspect=w/h;
       camera.updateProjectionMatrix();
@@ -293,7 +293,7 @@ const safeHavensScroll = (() => {
     const w=innerWidth,h=innerHeight;
     if(w!==width||h!==height){
       width=w;height=h;
-      renderer.setPixelRatio(Math.min(devicePixelRatio||1,2.5,Math.sqrt((software?420000:2000000)/(w*h))));
+      renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<=768?1.75:2.25,Math.sqrt((software?420000:2000000)/(w*h))));
       renderer.setSize(w,h,false);
       camera.aspect=w/h;
       camera.updateProjectionMatrix();

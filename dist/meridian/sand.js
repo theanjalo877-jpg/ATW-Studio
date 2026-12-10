@@ -83,7 +83,7 @@
     if (!width || !height) return;
     const inset = Math.ceil(width * .32);
     const fieldWidth = width + inset + 10, fieldHeight = height + 28;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
+    const ratio = Math.min(window.devicePixelRatio || 1, innerWidth <= 768 ? 1.75 : 2.25);
     // Read the actual display font at CSS resolution. The playback canvas uses DPR.
     canvas.width = fieldWidth;
     canvas.height = fieldHeight;

@@ -135,7 +135,7 @@
     if (!animated || Math.abs(targetProgress - currentProgress) < 0.0004) {
       currentProgress = targetProgress;
     } else {
-      currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-(mobile.matches?.045:.035),dt/(1000/60)));
+      currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-.045,dt/(1000/60))); // lerp 0.045 per 60 Hz frame
     }
 
     let index=stops.findIndex((boundary,i)=>i>0&&currentProgress<boundary)-1;
@@ -179,7 +179,8 @@
     }
     // Let the active media have the frame budget while the orbit is nearly stationary.
     const travelling=Math.abs(targetProgress-currentProgress)>.0004;
-    const interval=mobile.matches || ((rendering||active?.video)&&!travelling) ? 31 : 0;
+    // Throttle only while the orbit is at rest, so scrolling always renders at full rate without stepping.
+    const interval=(mobile.matches||rendering||active?.video)&&!travelling ? 31 : 0;
     if(orbit&&onScreen&&!document.hidden&&now-lastOrbit>=interval){
       lastOrbit=now;
       orbit(now,currentProgress,index,hovered,animated);

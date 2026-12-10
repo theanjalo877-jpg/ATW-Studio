@@ -364,7 +364,7 @@
         vec4 view=modelViewMatrix*vec4(position,1.);
         float depth=-view.z;
         blur=clamp(abs(depth-10.)*.07,0.,1.);
-        shine=(.48+.77*pow(.5+.5*sin(clock*1.5+seed*53.),4.))
+        shine=(.48+.77*pow(.5+.5*sin(clock*1.5+seed*53.),4.)+1.1*pow(.5+.5*sin(clock*2.3+seed*91.),24.))
           * smoothstep(2.,5.,depth)*(1.-smoothstep(20.,57.,depth));
         gl_PointSize=density*clamp(17./max(1.,depth)+blur*(4.+seed*5.),1.8,10.);
         gl_Position=projectionMatrix*view;
@@ -372,9 +372,14 @@
     fragmentShader:`
       varying float shine, blur;
       void main(){
-        float r=length(gl_PointCoord-.5)*2.;
+        vec2 d=(gl_PointCoord-.5)*2.;
+        float r=length(d);
+        // Soft bead, white-hot specular core and a fine four-point glint for in-focus drops.
         float bead=exp(-r*r*6.)+.4*exp(-r*r*44.);
-        gl_FragColor=vec4(.75,.86,1.,bead*shine*mix(.92,.22,blur)*(1.-smoothstep(.7,1.,r)));
+        float core=exp(-r*r*140.);
+        float star=(exp(-abs(d.x)*30.)*exp(-abs(d.y)*4.)+exp(-abs(d.y)*30.)*exp(-abs(d.x)*4.))*(1.-blur);
+        vec3 tone=mix(vec3(.75,.86,1.),vec3(1.),core);
+        gl_FragColor=vec4(tone,(bead+1.6*core+.55*star*smoothstep(.9,1.4,shine))*shine*mix(.92,.22,blur)*(1.-smoothstep(.7,1.,r)));
       }`,
   }));
   scene.add(glintsDraw);
@@ -573,7 +578,7 @@
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
     uniforms.aspect.value=camera.aspect;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
+    renderer.setPixelRatio(Math.min(devicePixelRatio||1,width<=768?1.75:2.25));
     renderer.setSize(width,height,false);
     glintsDraw.material.uniforms.density.value=renderer.getPixelRatio();
     scrollEnd=Math.max(1,document.documentElement.scrollHeight-innerHeight);
@@ -655,7 +660,16 @@
         const diameter=clamp(height*medallionRadius/(distance*Math.tan(Math.PI/8))*hub.crown.scale.x,44,width*.46);
         hub.button.style.width=hub.button.style.height=diameter+'px';
         hub.button.style.transform=`translate(${(projected.x+1)*width/2-diameter/2}px,${(1-projected.y)*height/2-diameter/2}px)`;
+        hub.screen={x:(projected.x+1)*width/2,y:(1-projected.y)*height/2,r:diameter/2,distance};
       }
+    }
+    // Keep emblems from overlapping on screen: the nearer emblem wins, a farther one waits its turn.
+    const placed=[];
+    for(const hub of hubs)hub.clash=false;
+    for(const hub of hubs.filter(item=>item.shown).sort((a,b)=>a.screen.distance-b.screen.distance)){
+      const clash=placed.some(other=>Math.hypot(hub.screen.x-other.x,hub.screen.y-other.y)<(hub.screen.r+other.r)*.94);
+      if(clash){hub.shown=false;hub.clash=true;hub.button.hidden=true;}
+      else placed.push(hub.screen);
     }
     const assembling=moving&&time<5.6&&progress<.11;
     const reveal=assembling?time:6;
@@ -681,7 +695,7 @@
       angularVelocity+=(error*9-angularVelocity)*(1-Math.exp(-dt*11));
     }else angularVelocity*=Math.exp(-dt*8);
     if(moving)heading+=angularVelocity*dt;
-    spider.position.lerp(traveler,moving?.19:1);
+    spider.position.lerp(traveler,moving?1-Math.pow(.81,dt*60):1);
     if(!assembling) clearEmblems(spider.position);
     // Hover takes priority over a scroll arrival. Use the existing spider route
     // so ignition never changes the camera, the spider, or the web geometry.
@@ -706,7 +720,8 @@
     const damping = moving ? 1-Math.pow(.92,dt*60) : 1;
     for(const hub of hubs){
       hub.glow = T.MathUtils.lerp(hub.glow,Number(hub===active),damping);
-      const opacity = hub.lightFalloff * T.MathUtils.lerp(active ? .32 : .88,.88,hub.glow);
+      hub.veil = T.MathUtils.lerp(hub.veil ?? 0,Number(hub.clash),damping);
+      const opacity = hub.lightFalloff * (1-hub.veil) * T.MathUtils.lerp(active ? .32 : .88,.88,hub.glow);
       const beatLight = hub.id===5 ? heartbeatLight : 0;
       hub.crown.rotation.set(.10,Math.sin(time*.78+hub.id)*.17,.025);
       hub.crown.scale.setScalar(1+.12*hub.glow);

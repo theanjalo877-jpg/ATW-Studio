@@ -1030,9 +1030,22 @@ function mountLandscape3D(canvas, T) {
   silverRim.position.set(8,3,-12);
   scene.add(dawn,lantern,silverRim);
 
-  const stone = new T.MeshStandardMaterial({color:0x0a121e, roughness:.75, flatShading:true});
+  const stone = new T.MeshStandardMaterial({color:0x0b1320, roughness:.75, flatShading:true});
   const caveStone = new T.MeshStandardMaterial({color:0x0d1e2e,roughness:.64,flatShading:true});
-  const wetStone = new T.MeshStandardMaterial({color:0x0d1e2e, roughness:.36, metalness:.13, flatShading:true});
+  const wetStone = new T.MeshStandardMaterial({color:0x0d1e2e, roughness:.3, metalness:.18, flatShading:true});
+  // Chiaroscuro rim: a grazing-angle edge light, burnished amber on the pass and ice-teal in the cavern.
+  const rimUniforms = {rimColor:{value:new T.Color(0xd88c52)}, rimStrength:{value:.55}};
+  const amberRim = new T.Color(0xd88c52), tealRim = new T.Color(0x4fa3c2);
+  for (const material of [stone, caveStone, wetStone]) {
+    material.onBeforeCompile = shader => {
+      Object.assign(shader.uniforms, rimUniforms);
+      shader.fragmentShader = 'uniform vec3 rimColor;\nuniform float rimStrength;\n' + shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `float rimFacing = 1. - clamp(dot(normalize(normal), normalize(vViewPosition)), 0., 1.);
+        outgoingLight += rimColor * pow(rimFacing, 2.4) * rimStrength * (.35 + .65 * diffuseColor.a);
+        #include <opaque_fragment>`);
+    };
+  }
   const silhouette = new T.MeshBasicMaterial({color:0x040609,fog:false});
   const rockGeometry = new T.IcosahedronGeometry(1,1);
   const peakGeometry = new T.ConeGeometry(1,2,7,3);
@@ -1113,6 +1126,33 @@ function mountLandscape3D(canvas, T) {
     formation(rockGeometry, caveStone, [0,6.7,z],[5.2,2.65,5.3],i*.7,side);
   }
 
+  // Volumetric mist shafts falling through openings in the cavern ceiling.
+  const shaftTint = {value:0};
+  const shaftMaterial = new T.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending, side:T.DoubleSide, fog:false,
+    uniforms:{tint:shaftTint, clock:{value:0}, color:{value:new T.Color(0x4fa3c2)}},
+    vertexShader:`varying vec2 vUv; varying float vFacing;
+      void main(){ vUv=uv; vec4 view=modelViewMatrix*vec4(position,1.);
+        vec3 n=normalize(normalMatrix*normal); vFacing=abs(dot(n,normalize(-view.xyz)));
+        gl_Position=projectionMatrix*view; }`,
+    fragmentShader:`varying vec2 vUv; varying float vFacing; uniform float tint, clock; uniform vec3 color;
+      void main(){
+        float along = smoothstep(0.,.35,vUv.y)*(1.-smoothstep(.72,1.,vUv.y));
+        float drift = .78 + .22*sin(vUv.y*9. - clock*.0006 + vUv.x*6.2831);
+        float body = pow(vFacing, 1.6);
+        gl_FragColor = vec4(color, along*body*drift*tint*.16);
+      }`,
+  });
+  const shaftGeometry = new T.CylinderGeometry(.35,2.3,12,24,1,true);
+  const shafts = [];
+  for (let i=0;i<7;i++) {
+    const shaft = new T.Mesh(shaftGeometry, shaftMaterial);
+    shaft.position.set((i%2?-1:1)*(.8+(i*1.7)%3.1), 1.2, -31-i*7.4);
+    shaft.rotation.z = (i%2?1:-1)*(.08+(i%3)*.05);
+    shaft.renderOrder = 2;
+    scene.add(shaft); shafts.push(shaft);
+  }
+
   const positions = [];
   for (let i=0;i<140;i++) positions.push(Math.sin(i*68.3)*5,Math.cos(i*29.9)*3,-5-i/140*80);
   const dustGeometry = new T.BufferGeometry();
@@ -1162,7 +1202,7 @@ function mountLandscape3D(canvas, T) {
     const target = .35*segment(start,cave)+.35*segment(cave,closing)+.3*segment(closing,end);
     const motion = canAnimate();
     const delta = lastTime === undefined ? 16.67 : Math.min(65,now-lastTime);
-    const weight = 1-.92**(delta/16.67);
+    const weight = 1-.94**(delta/16.67); // lerp 0.06 per 60 Hz frame
     lastTime=now;
     progress = !motion || progress === undefined || Math.abs(target-progress)<.0005
       ? target : progress+(target-progress)*weight;
@@ -1174,6 +1214,11 @@ function mountLandscape3D(canvas, T) {
     const caveLight=T.MathUtils.smoothstep(progress,.25,.47);
     dawn.intensity=(innerWidth<=768?3.7:3.25)*(1-caveLight);
     silverRim.intensity=1.9*caveLight;
+    rimUniforms.rimColor.value.copy(amberRim).lerp(tealRim,caveLight);
+    rimUniforms.rimStrength.value=(.55+.25*caveLight)*(1-.55*clamp((progress-.72)/.28));
+    shaftTint.value=caveLight*(1-clamp((progress-.68)/.22));
+    shaftMaterial.uniforms.clock.value=clock;
+    for (const shaft of shafts) shaft.visible=shaftTint.value>.01;
     lantern.intensity=95*caveLight*(1-.7*clamp((progress-.7)/.3));
     scene.fog.color.setRGB(.018,.026,.038);
     scene.fog.density=.025+.065*clamp((progress-.66)/.34);
@@ -1227,3 +1272,117 @@ function initializeHomeLandscape() {
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initializeHomeLandscape, {once:true});
 else initializeHomeLandscape();
+
+
+// Hero atmosphere: drifting studio dust, discipline pins after the first full intro, and a zoom exit on scroll.
+{
+  const stage = document.querySelector('#intro');
+  const hero = stage?.closest('.hero');
+  const video = stage?.querySelector('.stage-video');
+  const desk = stage?.querySelector('.office-shot');
+  const hud = stage?.querySelector('.studio-hud');
+  const dust = stage?.querySelector('.hero-dust');
+  if (stage && hero && video && desk && hud && dust) {
+    const ink = dust.getContext('2d');
+    const touchLayout = matchMedia('(hover: none), (max-width: 700px)');
+    const placeHud = () => {
+      const parent = touchLayout.matches ? stage : desk;
+      if (hud.parentElement !== parent) parent.append(hud);
+    };
+    hud.hidden = false;
+    placeHud();
+    touchLayout.addEventListener('change', placeHud);
+
+    // Pins appear once the intro has played through, or immediately when motion is reduced.
+    let lastTime = 0, introDone = false;
+    const finishIntro = () => {
+      if (introDone) return;
+      introDone = true;
+      stage.toggleAttribute('data-intro-complete', true);
+    };
+    video.addEventListener('timeupdate', () => {
+      const time = video.currentTime, length = video.duration;
+      if ((length && time >= length - .2) || time + 1 < lastTime) finishIntro();
+      lastTime = time;
+    });
+    video.addEventListener('ended', finishIntro);
+    video.addEventListener('error', finishIntro);
+    if (reduced.matches) finishIntro();
+    reduced.addEventListener('change', () => { if (reduced.matches) finishIntro(); });
+
+    // Light sources in office-shot coordinates: the pendant lamp and the dual monitors.
+    const lamp = {x:.468, y:.17}, screens = {x:.47, y:.38};
+    const motes = Array.from({length:110}, (_, i) => {
+      const r = n => { const v = Math.sin(i * 127.1 + n * 311.7) * 43758.5453; return v - Math.floor(v); };
+      return {x:r(1), y:r(2), z:.35 + r(3) * .65, size:.5 + r(4) * 1.3, phase:r(5) * 6.283, speed:.4 + r(6) * .8};
+    });
+    let width = 0, height = 0, ratio = 1, visible = true, frame = 0, clock = 0, last = 0;
+    let tiltX = 0, tiltY = 0, aimX = 0, aimY = 0;
+
+    function size() {
+      width = stage.clientWidth; height = stage.clientHeight;
+      ratio = Math.min(devicePixelRatio || 1, innerWidth <= 768 ? 1.75 : 2);
+      dust.width = Math.round(width * ratio); dust.height = Math.round(height * ratio);
+      ink.setTransform(ratio, 0, 0, ratio, 0, 0);
+      wake();
+    }
+    function toStage(point) {
+      const shot = desk.getBoundingClientRect(), box = stage.getBoundingClientRect();
+      return {x: shot.left - box.left + point.x * shot.width, y: shot.top - box.top + point.y * shot.height, scale: shot.width};
+    }
+    function paint(now) {
+      frame = 0;
+      const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60;
+      last = now;
+      const moving = canAnimate();
+      if (moving) clock += dt;
+      const ease = 1 - Math.pow(.9, dt * 60);
+      tiltX += ((moving ? aimX : 0) - tiltX) * ease;
+      tiltY += ((moving ? aimY : 0) - tiltY) * ease;
+      dust.style.transform = `perspective(900px) translate3d(${(tiltX * 10).toFixed(2)}px,${(tiltY * 7).toFixed(2)}px,0) rotateY(${(tiltX * 1.5).toFixed(3)}deg) rotateX(${(-tiltY * 1.5).toFixed(3)}deg)`;
+      ink.clearRect(0, 0, width, height);
+      const warm = toStage(lamp), cool = toStage(screens);
+      const night = stage.dataset.phase === 'night' ? 1 : .45;
+      for (const m of motes) {
+        const x = ((m.x + Math.sin(clock * .05 * m.speed + m.phase) * .02 + clock * .004 * m.speed) % 1) * width + tiltX * 14 * m.z;
+        const y = ((m.y - clock * .006 * m.speed + 1) % 1) * height + Math.sin(clock * .3 * m.speed + m.phase) * 4 + tiltY * 10 * m.z;
+        const lampGlow = Math.exp(-(((x - warm.x) / (warm.scale * .17)) ** 2 + ((y - warm.y - warm.scale * .1) / (warm.scale * .2)) ** 2));
+        const screenGlow = Math.exp(-(((x - cool.x) / (cool.scale * .14)) ** 2 + ((y - cool.y) / (cool.scale * .08)) ** 2));
+        const alpha = (.05 + .5 * lampGlow + .32 * screenGlow) * m.z * night * (.75 + .25 * Math.sin(clock * 1.7 * m.speed + m.phase));
+        if (alpha < .012) continue;
+        const tone = lampGlow >= screenGlow ? '255,214,160' : '170,205,255';
+        ink.fillStyle = `rgba(${tone},${alpha.toFixed(3)})`;
+        ink.beginPath();
+        ink.arc(x, y, m.size * m.z, 0, 6.2832);
+        ink.fill();
+      }
+      if (moving && visible && !document.hidden) wake();
+    }
+    function wake() { if (!frame && visible && !document.hidden) frame = requestAnimationFrame(paint); }
+
+    // Scroll exit: push in from 1.0 to 1.14 and draw an obsidian vignette as the hero leaves the viewport.
+    function exit() {
+      const box = hero.getBoundingClientRect();
+      const progress = Math.max(0, Math.min(1, -box.top / Math.max(1, box.height * .9)));
+      const eased = progress * progress * (3 - 2 * progress);
+      stage.style.setProperty('--exit-zoom', canAnimate() ? (1 + .14 * eased).toFixed(4) : '1');
+      stage.style.setProperty('--exit-veil', eased.toFixed(3));
+    }
+
+    stage.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch') return;
+      const box = stage.getBoundingClientRect();
+      aimX = Math.max(-1, Math.min(1, (event.clientX - box.left) / box.width * 2 - 1));
+      aimY = Math.max(-1, Math.min(1, (event.clientY - box.top) / box.height * 2 - 1));
+      wake();
+    }, {passive:true});
+    stage.addEventListener('pointerleave', () => { aimX = aimY = 0; wake(); });
+    new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); }).observe(stage);
+    new ResizeObserver(size).observe(stage);
+    addEventListener('scroll', exit, {passive:true});
+    addEventListener('resize', exit, {passive:true});
+    document.addEventListener('visibilitychange', wake);
+    document.addEventListener('studio-motion', () => { exit(); wake(); });
+    size(); exit();
+  }
+}

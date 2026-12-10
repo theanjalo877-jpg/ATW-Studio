@@ -367,7 +367,7 @@ function installResearchCharts(T, data, form) {
     camera.aspect=rect.width/rect.height;
     camera.lookAt(lateral*.22,current.centreY||0,0);
     camera.updateProjectionMatrix();
-    const ratio=Math.min(devicePixelRatio||1,2.5);
+    const ratio=Math.min(devicePixelRatio||1,innerWidth<=768?1.75:2.25);
     const cssWidth=canvas.clientWidth,cssHeight=canvas.clientHeight;
     const w=Math.floor(cssWidth*ratio),h=Math.floor(cssHeight*ratio);
     if(surface.width!==w||surface.height!==h){

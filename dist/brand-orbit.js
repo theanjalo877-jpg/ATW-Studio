@@ -36,7 +36,17 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
     return texture;
   }
-  const stone=new T.MeshStandardMaterial({color:0x222126,roughness:.87,metalness:.12,bumpMap:grain(),bumpScale:.09});
+  // Studio light probe for physically based reflections: warm key softbox, cool fill, gold rim.
+  const probe=new T.Scene();
+  probe.add(new T.Mesh(new T.SphereGeometry(20,32,16),new T.MeshBasicMaterial({color:0x07060a,side:T.BackSide})));
+  for(const [color,strength,x,y,z,w,h] of [[0xffd19a,3.2,6,7,-6,9,5],[0x9fb4d4,1.1,-9,3,5,7,7],[0xd8a657,2.4,0,-2,-10,14,1.2]]){
+    const panel=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:new T.Color(color).multiplyScalar(strength),side:T.DoubleSide}));
+    panel.position.set(x,y,z); panel.lookAt(0,0,0); probe.add(panel);
+  }
+  const pmrem=new T.PMREMGenerator(renderer);
+  scene.environment=pmrem.fromScene(probe,.035).texture;
+  pmrem.dispose();
+  const stone=new T.MeshStandardMaterial({color:0x222126,roughness:.87,metalness:.12,bumpMap:grain(),bumpScale:.09,envMapIntensity:.32});
   const planes=[
     [.78,.63,.10,.76],[-.72,.44,.54,.83],[.21,.35,.91,.79],[-.22,-.82,.53,.82],
     [.81,-.29,-.50,.81],[-.83,-.40,-.39,.85],[.07,.73,-.68,.83],[.19,-.91,-.36,.80]
@@ -59,8 +69,8 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     return geometry;
   }
   const basalt=rock(4);
-  const sculpture=new T.MeshStandardMaterial({
-    color:0x120f0d,roughness:.42,metalness:.65
+  const sculpture=new T.MeshPhysicalMaterial({
+    color:0x120f0d,roughness:.4,metalness:.65,clearcoat:.45,clearcoatRoughness:.32,envMapIntensity:.85
   });
   const slab=mesh(rock(5,1.1),stone,group,0,-1.12,0,1.63,.43,1.15);
   slab.rotation.set(-.12,.32,.08);
@@ -117,13 +127,17 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
 
   const halo=new T.Group();
   scene.add(halo);
-  const ringMetal=new T.MeshStandardMaterial({color:gold,emissive:0xb16427,emissiveIntensity:1.55,metalness:.66,roughness:.36});
+  const ringMetal=new T.MeshPhysicalMaterial({color:gold,emissive:0xb16427,emissiveIntensity:1.4,metalness:.82,roughness:.24,
+    clearcoat:1,clearcoatRoughness:.12,envMapIntensity:1.25});
   mesh(new T.TorusGeometry(3.52,.026,10,160),ringMetal,halo);
   mesh(new T.TorusGeometry(3.54,.008,6,160),new T.MeshBasicMaterial({color:0xffe1a4}),halo);
   const additive=opacity=>new T.MeshBasicMaterial({color:gold,opacity,transparent:true,
     depthWrite:false,blending:T.AdditiveBlending});
   mesh(new T.TorusGeometry(3.52,.065,8,144),additive(.13),halo);
   mesh(new T.TorusGeometry(3.52,.117,8,128),additive(.05),halo);
+  // Wide, faint shells give the halo a soft volumetric bloom without a post-process pass.
+  mesh(new T.TorusGeometry(3.52,.24,10,128),additive(.022),halo);
+  mesh(new T.TorusGeometry(3.52,.42,10,128),additive(.009),halo);
 
   scene.add(new T.HemisphereLight(0xeee2cd,0x212026,.67));
   function light(color,power,x,y,z) {
