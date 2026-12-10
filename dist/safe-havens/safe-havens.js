@@ -394,7 +394,22 @@ function installResearchCharts(T, data, form) {
         mesh.position.z=info.highlight*.12;
       }
     }
-    const distance=(current.distance||6.7)*(1.06-.13*depth);
+    // Narrow screens pull the camera back until every labelled point sits inside the frame.
+    if(current.fitWidth!==rect.width){
+      current.fitWidth=rect.width;current.fit=1;
+      const box=new T.Box3().setFromObject(current.items);
+      const probe=[...current.labels.map(item=>item.point)];
+      if(!box.isEmpty())for(const x of [box.min.x,box.max.x])for(const y of [box.min.y,box.max.y])probe.push(new T.Vector3(x,y,0));
+      camera.aspect=rect.width/rect.height;
+      for(let pass=0;pass<12;pass++){
+        camera.position.set(0,current.eye||2,(current.distance||6.7)*.995*current.fit);
+        camera.lookAt(0,current.centreY||0,0);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+        const reach=Math.max(...probe.map(point=>Math.abs(projectedPoint.copy(point).project(camera).x)));
+        if(reach<(rect.width<560?.74:.86))break;
+        current.fit*=1.08;
+      }
+    }
+    const distance=(current.distance||6.7)*(1.06-.13*depth)*(current.fit||1);
     const lateral=Math.sin(current.angle)*(current.id==='price-chart'?2.0:1.1);
     camera.position.set(lateral,(current.eye||2)+axis*.6,distance);
     camera.aspect=rect.width/rect.height;
@@ -421,6 +436,23 @@ function installResearchCharts(T, data, form) {
         line.setAttribute('x2',(projected.x+1)*50);
         line.setAttribute('y2',(1-projected.y)*50);
       }
+    }
+    // Any label that would collide with one already placed is faded out for this frame.
+    const placed=[];
+    for(const item of current.labels){
+      const {label}=item;
+      if(item.w===undefined){
+        const own=label.getBoundingClientRect(),frameBox=label.offsetParent?.getBoundingClientRect();
+        if(!frameBox||!own.width)continue;
+        item.w=own.width;item.h=own.height;
+        item.ox=own.left-frameBox.left-parseFloat(label.style.left)/100*frameBox.width;
+        item.oy=own.top-frameBox.top-parseFloat(label.style.top)/100*frameBox.height;
+      }
+      const x=parseFloat(label.style.left)/100*cssWidth+item.ox,y=parseFloat(label.style.top)/100*cssHeight+item.oy;
+      const clear=x>=-1&&x+item.w<=cssWidth+1&&!placed.some(b=>x<b.r+4&&x+item.w>b.l-4&&y<b.b&&y+item.h>b.t);
+      label.classList.toggle('is-crowded',!clear);
+      if(item.line)item.line.style.opacity=clear?'':'0';
+      if(clear)placed.push({l:x,r:x+item.w,t:y,b:y+item.h});
     }
     const display=canvas.getContext('2d');
     display.clearRect(0,0,w,h);
@@ -794,8 +826,25 @@ function installResearchCharts(T, data, form) {
   }
   function quad(g,points,fill){g.beginPath();points.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fillStyle=fill;g.fill();}
   function gradient(g,[x0,y0],[x1,y1],stops){const grad=g.createLinearGradient(x0,y0,x1,y1);stops.forEach(([o,c])=>grad.addColorStop(o,c));return grad;}
+  // Labels stay inside the visible plate, shrink to fit narrow screens and step clear of labels already placed.
   function tag(g,text,x,y,colour,size=12,align='left'){
-    g.font=`500 ${size}px ${mono}`;g.letterSpacing='1.5px';g.textAlign=align;g.fillStyle=colour;g.fillText(text,x,y);g.letterSpacing='0px';g.textAlign='left';
+    const W=g.__w,H=g.__h;let s=size;
+    g.letterSpacing='1.5px';
+    const measure=()=>{g.font=`500 ${s}px ${mono}`;return g.measureText(text).width;};
+    let width=measure();
+    if(W)while(width>W*.86&&s>7){s-=.5;width=measure();}
+    let left=align==='center'?x-width/2:align==='right'?x-width:x,top=y-s;
+    const tall=s*1.3;
+    if(W){left=Math.max(W*.08,Math.min(W*.92-width,left));top=Math.max(H*.08,Math.min(H*.92-tall,top));}
+    if(g.__boxes){
+      const placed=Object.values(g.__boxes).flat();
+      const hitAt=t=>placed.find(b=>left<b.r+6&&left+width>b.l-6&&t<b.b+2&&t+tall>b.t-2);
+      const start=top;
+      for(let tries=0;tries<8;tries++){const hit=hitAt(top);if(!hit)break;top=hit.b+3;}
+      if(H&&top+tall>H*.92){top=start;for(let tries=0;tries<8;tries++){const hit=hitAt(top);if(!hit)break;top=hit.t-tall-3;}}
+      g.__boxes[g.__layer].push({l:left,r:left+width,t:top,b:top+s*1.3});
+    }
+    g.textAlign='left';g.fillStyle=colour;g.fillText(text,left,top+s);g.letterSpacing='0px';
   }
 
   const plates=[
@@ -888,27 +937,30 @@ function installResearchCharts(T, data, form) {
         for(let k=0;k<48;k++){const a=k/48*TAU;g.beginPath();g.arc(bx+Math.cos(a)*(rx+w*.013),by+Math.sin(a)*(ry+w*.013),w*.0022,0,TAU);g.fill();}
       },
       front(g,w,h){
-        const left=w*.56,right=w*.87,y=h*.56,beam=h*.05,span=right-left,at=v=>left+span*v;
+        // Phones get a wider gauge, fewer numerals and the readings laid out in rows rather than stacked on the pointer.
+        const narrow=w<700,left=w*(narrow?.55:.56),right=w*(narrow?.85:.87),y=h*(narrow?.5:.56),beam=h*.05,span=right-left,at=v=>left+span*v;
         g.fillStyle=gradient(g,[0,y],[0,y+beam],[[0,'#e9edf1'],[.5,'#9aa3ab'],[1,'#4c5359']]);g.fillRect(left-w*.02,y,span+w*.04,beam);
         for(let v=0;v<=100;v++){
           const x=at(v/100),major=v%10===0,mid=v%5===0;
           g.strokeStyle='rgba(30,33,36,.9)';g.lineWidth=major?1.2:.6;g.beginPath();g.moveTo(x,y);g.lineTo(x,y+beam*(major?.62:mid?.45:.28));g.stroke();
-          if(major&&(w>700||v%20===0))tag(g,String(v),x,y-6,'#d9c7ad',10,'center');
+          if(major&&(!narrow||v%50===0))tag(g,String(v),x,y-6,'#d9c7ad',10,'center');
         }
         const colours=['#14b8a6','#dce2ec','#c87d4b'];
         bands.forEach((band,i)=>{
           const x=at(band.maximum_ltv);
           g.fillStyle=colours[i];g.beginPath();g.moveTo(x,y+beam);g.lineTo(x-5,y+beam+9);g.lineTo(x+5,y+beam+9);g.fill();
-          tag(g,fmt(band.maximum_ltv*100,0)+'%',x,y+beam+24+i*13,colours[i],11,'center');
+          if(narrow)tag(g,fmt(band.maximum_ltv*100,0)+'%',left+i*span/3,y+beam+h*.17+12,colours[i],11);
+          else tag(g,fmt(band.maximum_ltv*100,0)+'%',x,y+beam+24+i*13,colours[i],11,'center');
         });
         g.fillStyle=gradient(g,[left-w*.02,0],[left,0],[[0,'#c8ced3'],[1,'#7d858c']]);g.fillRect(left-w*.02,y+beam,w*.02,h*.16);
         if(ltv!==null){
           const x=at(Math.min(1,ltv.stressed));
           g.fillStyle='rgba(245,184,65,.92)';g.fillRect(x-w*.012,y-h*.035,w*.024,beam+h*.035+h*.16);
           g.fillStyle='#070605';g.fillRect(x-.6,y-h*.03,1.2,beam+h*.03);
-          tag(g,'POST-SHOCK LTV '+fmt(ltv.stressed*100,2)+'%',Math.min(x,right-w*.12),y-h*.06,ltv.stressed>ltv.cap?'#ffb08a':'#ffe2a0',12,'center');
+          if(narrow)tag(g,'LTV '+fmt(ltv.stressed*100,2)+'%',left-w*.02,y-h*.15,ltv.stressed>ltv.cap?'#ffb08a':'#ffe2a0',12);
+          else tag(g,'POST-SHOCK LTV '+fmt(ltv.stressed*100,2)+'%',Math.min(x,right-w*.12),y-h*.06,ltv.stressed>ltv.cap?'#ffb08a':'#ffe2a0',12,'center');
         }
-        tag(g,w>700?'RBI CONSUMPTION-LOAN CEILINGS':'RBI LTV CEILINGS',left,y+h*.3,'#a9937a',10);
+        tag(g,w>700?'RBI CONSUMPTION-LOAN CEILINGS':'RBI LTV CEILINGS',left,y+h*(narrow?.35:.3),'#a9937a',10);
       },
     },
     {
@@ -957,12 +1009,12 @@ function installResearchCharts(T, data, form) {
           g.fillStyle=gradient(g,[-size*.14,0],[size*.14,0],[[0,dark],[.5,light],[1,dark]]);g.fill();g.restore();}};
         crystal(w*.58,h*.78,w*.05,'#fff1a8','#a8861c');
         crystal(w*.68,h*.8,w*.04,'#f1ecd8','#8f8a74');
-        tag(g,'SULPHUR',w*.53,h*.87,'#e8c547',11);tag(g,'PHOSPHATE',w*.64,h*.88,'#d9d3b8',11);
+        tag(g,'SULPHUR',w*.58,h*.87,'#e8c547',11,'center');tag(g,'PHOSPHATE',w*.68,h*.87,'#d9d3b8',11,'center');
         g.strokeStyle='rgba(20,184,166,.8)';g.lineWidth=1;g.beginPath();g.moveTo(w*.8,h*.47);g.lineTo(w*.76,h*.26);g.lineTo(w*.7,h*.26);g.stroke();
         tag(g,'STRAIT OF HORMUZ',w*.69,h*.24,'#5fe0cf',12,'right');
         tag(g,'COPPER '+pct(change('copper')),w*.1,h*.12,'#e2a476',12);
         tag(g,'SILVER '+pct(change('silver')),w*.28,h*.12,'#dce2ec',12);
-        tag(g,'DAP '+pct(change('DAP'))+' · UREA '+pct(change('urea_eastern_europe')),w*.53,h*.12,'#e8c547',12);
+        tag(g,'DAP '+pct(change('DAP')),w*.53,h*.12,'#e8c547',12);tag(g,'UREA '+pct(change('urea_eastern_europe')),w*.53+(w>700?150:0),h*.12,'#e8c547',12);
       },
     },
   ];
@@ -990,6 +1042,8 @@ function installResearchCharts(T, data, form) {
         canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
         const g=canvas.getContext('2d');
         g.setTransform(ratio,0,0,ratio,0,0);g.clearRect(0,0,w,h);
+        const boxes=item.boxes||(item.boxes={});boxes[name]=[];
+        Object.assign(g,{__w:w,__h:h,__boxes:boxes,__layer:name});
         plate[name](g,w,h);
       });
     }

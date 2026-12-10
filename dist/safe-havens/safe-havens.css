@@ -176,3 +176,6 @@ thead th{color:#ffd888;background:#21180e}
 @media(max-width:768px){.plate-stage{aspect-ratio:4/3}}
 @media(prefers-reduced-motion:reduce){.opening .scene-copy h1{animation:none}.plate-stage canvas{transform:none}}
 .plate-caption{background:rgba(7,6,5,.72);backdrop-filter:blur(6px);padding:.85rem .8rem .7rem}
+
+.chart-label{transition:opacity .25s ease}.chart-label.is-crowded{opacity:0}
+@media (max-width:768px){.chart-frame{min-width:0}.chart-scroll{overflow:visible}.chart-label{font-size:.64rem}}

@@ -652,7 +652,10 @@ const safeHavensScroll = (() => {
       opening?.style.setProperty('--hero-depth',(motion?shot.hero:0).toFixed(4));
       opening?.style.setProperty('--price-fill',(motion?Math.min(1,shot.hero*1.6)*100:100)+'%');
     }
-    const fade=shot.dim??0;
+    // On phones the stage recedes behind long reading sections so charts and copy stay clear.
+    const readLane=Math.min(lastLane,Math.floor(journey)),readLocal=journey-readLane;
+    const reading=innerWidth<=768&&readLane%2===1?1-clamp(1-Math.min(readLocal,1-readLocal)*6):0;
+    const fade=Math.max(shot.dim??0,reading*1.2);
     if(Math.abs(fade-dim)>.002){dim=fade;canvas.style.opacity=(1-.62*fade).toFixed(3);}
     // Cavern: walls glow, foreground formations part as the camera reaches them.
     cavern.visible=camera.position.z>station(1)-2;

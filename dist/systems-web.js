@@ -1,3 +1,27 @@
+// Frame pacing shared by the full-screen scenes: a pixel budget, a one-way resolution governor and a 30 fps idle drift.
+window.atwPace=window.atwPace||(()=>{
+  let input=-1e9;
+  const poke=()=>{input=performance.now();};
+  for(const type of ['scroll','wheel','pointermove','touchmove','keydown'])addEventListener(type,poke,{passive:true,capture:true});
+  return cap=>{
+    let scale=1,total=0,samples=0,painted=0;
+    const pace={
+      onChange:null,
+      ratio(width,height){return Math.max(.75,Math.min(devicePixelRatio||1,cap(width),Math.sqrt(3.8e6/Math.max(1,width*height)))*scale);},
+      busy(now){return now-input<650;},
+      skip(now){return !pace.busy(now)&&now-painted<31;},
+      mark(now,dt){
+        painted=now;
+        if(!pace.busy(now)||!(dt>0))return;
+        total+=dt;samples+=1;
+        if(samples<40)return;
+        const average=total/samples;total=samples=0;
+        if(average>.0215&&scale>.6){scale*=.85;pace.onChange&&pace.onChange();}
+      }
+    };
+    return pace;
+  };
+})();
 (async function mountSystemsWeb() {
   const page = document.querySelector('.web-experience');
   if (!page) return;
@@ -586,6 +610,9 @@
   let heading=0, angularVelocity=0;
   let width=1,height=1,scrollEnd=1, progress=0, targetProgress=0;
   let hovered=-1,pinned=-1,selected=-1,frame=0,last=0,time=0,paused=false,contextLost=false;
+  const pace=atwPace(w=>w<=768?1.5:1.6);
+  const applyRatio=()=>{renderer.setPixelRatio(pace.ratio(width,height));renderer.setSize(width,height,false);glintsDraw.material.uniforms.density.value=renderer.getPixelRatio();};
+  pace.onChange=applyRatio;
   let previousPointerTime=-100, litHub=-1;
   function updateSelection() {
     selected=hovered<0?pinned:hovered;
@@ -617,9 +644,7 @@
     camera.aspect=width/height;
     camera.updateProjectionMatrix();
     uniforms.aspect.value=camera.aspect;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,width<=768?1.75:2.25));
-    renderer.setSize(width,height,false);
-    glintsDraw.material.uniforms.density.value=renderer.getPixelRatio();
+    applyRatio();
     scrollEnd=Math.max(1,document.documentElement.scrollHeight-innerHeight);
     for(let i=0;i<letters.length;i++){
       const letter=letters[i];
@@ -650,6 +675,7 @@
   function draw(now) {
     frame=0;
     if(contextLost||document.hidden)return;
+    if(!paused&&!reduced.matches&&Math.abs(targetProgress-progress)<.002&&pace.skip(now)){frame=requestAnimationFrame(draw);return;}
     const dt=last?Math.min(.05,(now-last)/1000):1/60;
     last=now;
     const moving=!paused&&!reduced.matches;
@@ -812,6 +838,7 @@
     filamentAttribute.needsUpdate=strands>0;
     filamentGeometry.setDrawRange(0,strands*2);
     renderer.render(scene,camera);
+    pace.mark(now,dt);
     if(!page.dataset.webReady)page.dataset.webReady='true';
     if(moving)invalidate();
   }

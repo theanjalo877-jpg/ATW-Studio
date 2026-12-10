@@ -1,3 +1,27 @@
+// Frame pacing shared by the full-screen scenes: a pixel budget, a one-way resolution governor and a 30 fps idle drift.
+window.atwPace=window.atwPace||(()=>{
+  let input=-1e9;
+  const poke=()=>{input=performance.now();};
+  for(const type of ['scroll','wheel','pointermove','touchmove','keydown'])addEventListener(type,poke,{passive:true,capture:true});
+  return cap=>{
+    let scale=1,total=0,samples=0,painted=0;
+    const pace={
+      onChange:null,
+      ratio(width,height){return Math.max(.75,Math.min(devicePixelRatio||1,cap(width),Math.sqrt(3.8e6/Math.max(1,width*height)))*scale);},
+      busy(now){return now-input<650;},
+      skip(now){return !pace.busy(now)&&now-painted<31;},
+      mark(now,dt){
+        painted=now;
+        if(!pace.busy(now)||!(dt>0))return;
+        total+=dt;samples+=1;
+        if(samples<40)return;
+        const average=total/samples;total=samples=0;
+        if(average>.0215&&scale>.6){scale*=.85;pace.onChange&&pace.onChange();}
+      }
+    };
+    return pace;
+  };
+})();
 const stage = document.querySelector('#intro');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const canAnimate = () => !reduced.matches;
@@ -38,8 +62,10 @@ if (stage) {
   const points = [...hotspots.querySelectorAll('a')];
   const touchLayout = matchMedia('(hover: none), (max-width: 700px)');
   function placeHotspots() {
-    const parent = touchLayout.matches ? stage : desk;
-    if (hotspots.parentElement !== parent) parent.append(hotspots);
+    // On touch and narrow screens the desk labels join the hero copy block, so they never sit on top of it.
+    const copy = stage.querySelector('.hero-bottom');
+    const parent = touchLayout.matches ? (copy || stage) : desk;
+    if (hotspots.parentElement !== parent) parent.prepend(hotspots);
   }
   hotspots.hidden = false;
   hotspots.inert = true;
@@ -1077,44 +1103,46 @@ function mountLandscape3D(canvas, T) {
   }
   formation(peakGeometry, stone, [1.8,-2.5,-27],[8,11,6],.24);
   formation(rockGeometry, stone, [-2,-2.8,-7],[4.7,1.6,4.2],.2);
-  const lookout=new T.Shape();
-  lookout.moveTo(-.09,0);
-  lookout.lineTo(-.18,0); lookout.quadraticCurveTo(-.198,.021,-.157,.038);
-  lookout.lineTo(-.118,.069); lookout.lineTo(-.09,.42);
-  lookout.quadraticCurveTo(-.173,.398,-.199,.425);
-  lookout.quadraticCurveTo(-.142,.55,-.143,.65);
-  lookout.quadraticCurveTo(-.169,.563,-.206,.54);
-  lookout.quadraticCurveTo(-.246,.54,-.227,.591);
-  lookout.lineTo(-.188,.741);
-  lookout.quadraticCurveTo(-.163,.795,-.077,.817);
-  lookout.lineTo(-.048,.86);
-  lookout.quadraticCurveTo(-.115,.967,-.037,1.016);
-  lookout.quadraticCurveTo(.049,1.052,.086,.962);
-  lookout.lineTo(.105,.926); lookout.lineTo(.078,.918);
-  lookout.quadraticCurveTo(.09,.877,.04,.861);
-  lookout.lineTo(.047,.821);
-  lookout.quadraticCurveTo(.141,.8,.163,.721);
-  lookout.lineTo(.191,.617); lookout.quadraticCurveTo(.2,.581,.167,.572);
-  lookout.lineTo(.128,.62); lookout.quadraticCurveTo(.145,.51,.176,.48);
-  lookout.quadraticCurveTo(.13,.442,.085,.447);
-  lookout.lineTo(.105,.28); lookout.lineTo(.12,.058);
-  lookout.quadraticCurveTo(.199,.034,.185,.003);
-  lookout.lineTo(.084,.003); lookout.lineTo(.057,.035);
-  lookout.lineTo(.005,.404); lookout.lineTo(-.035,.244);
-  lookout.lineTo(-.069,.021); lookout.closePath();
-  const coatBreeze={value:0};
+  // Two observers: an architect on the mountain ledge and a second figure deeper in the cavern shaft.
+  // Outlines are drawn as smooth splines with human proportions (head about one eighth of the height).
+  function figureShape(pose) {
+    const coat = pose === 'lookout'
+      ? [[.03,.85],[.064,.83],[.112,.812],[.136,.788],[.145,.735],[.143,.66],[.138,.585],[.146,.515],[.153,.44],[.166,.36],[.184,.3],[.176,.279]]
+      : [[.03,.85],[.066,.831],[.114,.81],[.14,.784],[.178,.715],[.214,.645],[.222,.604],[.196,.588],[.146,.57],[.142,.5],[.15,.43],[.16,.35],[.171,.292],[.163,.278]];
+    const far = pose === 'lookout'
+      ? [[.03,.85],[.064,.831],[.11,.814],[.134,.79],[.14,.735],[.137,.655],[.133,.58],[.14,.51],[.146,.44],[.154,.365],[.163,.305],[.155,.281]]
+      : [[.03,.85],[.062,.832],[.108,.815],[.131,.792],[.136,.735],[.134,.66],[.13,.585],[.136,.51],[.141,.44],[.149,.37],[.157,.31],[.15,.282]];
+    const leg = [[.122,.272],[.076,.268],[.069,.2],[.063,.11],[.058,.045],[.084,.02],[.089,.003],[.022,.002],[.024,.06],[.02,.17],[.013,.258]];
+    const right = [[0,1],[.037,.991],[.055,.955],[.053,.905],[.039,.874], ...coat, ...leg, [0,.268]];
+    const left = [...leg].reverse().map(([x,y]) => [-x*.97,y]).concat(far.slice().reverse().map(([x,y]) => [-x,y]), [[-.039,.874],[-.054,.908],[-.056,.955],[-.036,.992]]);
+    const points = [...right, ...left].map(([x,y]) => new T.Vector2(x,y));
+    const shape = new T.Shape();
+    shape.moveTo(points[0].x, points[0].y);
+    shape.splineThru(points.slice(1).concat(points[0]));
+    return shape;
+  }
+  const coatBreeze={value:0}, coatClock={value:0};
   silhouette.onBeforeCompile=shader=>{
     shader.uniforms.coatBreeze=coatBreeze;
-    shader.vertexShader='uniform float coatBreeze;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
+    shader.uniforms.coatClock=coatClock;
+    shader.vertexShader='uniform float coatBreeze;\nuniform float coatClock;\n'+shader.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
-      float hem=smoothstep(.35,.43,position.y)*(1.-smoothstep(.47,.62,position.y));
-      float looseEdge=smoothstep(.075,.18,abs(position.x));
-      transformed.x+=hem*looseEdge*coatBreeze*.019;
-      transformed.z+=hem*looseEdge*coatBreeze*.012;
+      // The coat moves from the hem upward: a slow gust plus two travelling ripples; the legs stay planted.
+      float coat=smoothstep(.255,.3,position.y)*(1.-smoothstep(.3,.62,position.y));
+      float edge=smoothstep(.06,.17,abs(position.x));
+      float ripple=sin(coatClock*2.1+position.y*19.+position.x*11.)*.55+sin(coatClock*3.7-position.y*31.)*.25;
+      float lift=coat*edge*(coatBreeze*.85+ripple*.5);
+      transformed.x+=lift*.024*(.6+.4*sign(position.x));
+      transformed.y+=coat*edge*abs(ripple)*.006;
+      transformed.z+=coat*edge*ripple*.022;
     `);
   };
-  const person=new T.ExtrudeGeometry(lookout,{depth:.058,bevelEnabled:true,bevelSize:.01,bevelThickness:.014,bevelSegments:2});
-  mesh(person,silhouette,[-2.9,-1.67,-8.1],[1,1,1],-.24);
+  const figureDepth={depth:.05,bevelEnabled:true,bevelSize:.009,bevelThickness:.013,bevelSegments:3,curveSegments:10};
+  const person=new T.ExtrudeGeometry(figureShape('lookout'),figureDepth);
+  const architect=mesh(person,silhouette,[-2.9,-1.67,-8.1],[1.18,1.18,1.18],-.24);
+  const observerGeometry=new T.ExtrudeGeometry(figureShape('observer'),figureDepth);
+  formation(rockGeometry, wetStone, [2.35,-2.5,-49.3],[1.25,.62,1.05],.6,0);
+  const observer=mesh(observerGeometry,silhouette,[2.42,-1.94,-49.4],[-.93,.93,.93],.3);
 
   for (let i=0; i<14; i++) {
     const side = i%2 ? -1 : 1;
@@ -1167,6 +1195,8 @@ function mountLandscape3D(canvas, T) {
   const clamp = n => Math.max(0,Math.min(1,n));
   let bounds, progress, frame, lastTime;
   let pointerX=0, pointerY=0, aimX=0, aimY=0, clock=0;
+  const landscapePace = atwPace(() => 1.5);
+  landscapePace.onChange = () => resize();
   let painted = false;
 
   function measure() {
@@ -1182,7 +1212,7 @@ function mountLandscape3D(canvas, T) {
     ambient.groundColor.setHex(0x0a121e);
     scene.fog.color.setHex(mobile ? 0x162436 : 0x111923);
     scene.fog.density = mobile ? .029 : .027;
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1,1.75));
+    renderer.setPixelRatio(landscapePace.ratio(innerWidth,innerHeight));
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
@@ -1200,6 +1230,7 @@ function mountLandscape3D(canvas, T) {
     if (!visible) { progress=lastTime=undefined; return; }
     const segment = (a,b)=>clamp((scroll-a)/Math.max(1,b-a));
     const target = .35*segment(start,cave)+.35*segment(cave,closing)+.3*segment(closing,end);
+    if (painted && progress !== undefined && Math.abs(target-progress) < .0005 && landscapePace.skip(now)) { wake(); return; }
     const motion = canAnimate();
     const delta = lastTime === undefined ? 16.67 : Math.min(65,now-lastTime);
     const weight = 1-.94**(delta/16.67); // lerp 0.06 per 60 Hz frame
@@ -1225,9 +1256,13 @@ function mountLandscape3D(canvas, T) {
     progressUniform.value=progress;
     if (motion) clock += delta;
     coatBreeze.value=Math.sin(clock*.0019)*.72+Math.sin(clock*.0031)*.28;
+    coatClock.value=clock*.001;
+    architect.rotation.z=Math.sin(clock*.00071)*.007;
+    observer.rotation.z=Math.sin(clock*.00063+1.7)*.006;
     dust.position.x=.35*Math.sin(clock*.00022);
     dust.position.y=.4*Math.sin(clock*.00017);
     renderer.render(scene,camera);
+    landscapePace.mark(now,delta/1000);
     painted=true;
     canvas.classList.add('is-visible');
     if (motion) wake();
@@ -1414,53 +1449,100 @@ else initializeHomeLandscape();
           const style = getComputedStyle(el);
           if (style.translate !== 'none' || style.scale !== 'none') continue;
           el.dataset.depth = kind;
-          if (style.filter === 'none' && style.animationName === 'none') {
-            el.classList.add('depth-focus');
-            if (kind === 'type' && style.transitionDuration.split(',').every(d => parseFloat(d) === 0)) {
-              el.style.setProperty('--type-track', style.letterSpacing === 'normal' ? '0px' : style.letterSpacing);
-              el.classList.add('depth-track');
-            }
-          }
+          const props = style.transitionProperty.split(','), times = style.transitionDuration.split(',');
+          const moves = props.filter((name, i) => parseFloat(times[i % times.length]) > 0).join(' ');
+          const fades = kind !== 'media' && (style.opacity !== '1' || /opacity|\ball\b/.test(moves));
+          if (fades || style.animationName !== 'none' || /\ball\b|translate|scale/.test(moves)) { delete el.dataset.depth; continue; }
           items.push({ el, kind, value: 0, lit: false });
         }
       }
     };
-    let raf = 0, last = 0, rest = 0;
+    // Positions are read once per layout change (never per frame), so the loop only writes transforms.
+    let raf = 0, last = 0, rest = 0, dirty = true;
+    const measure = () => {
+      dirty = false;
+      const y = scrollY;
+      for (const item of items) {
+        const rect = item.el.getBoundingClientRect();
+        item.height = rect.height;
+        item.mid = rect.top + rect.height / 2 + y - (item.shift || 0);
+      }
+    };
     const frame = now => {
       const dt = Math.min(.05, (now - (last || now)) / 1000); last = now;
-      const view = innerHeight, mobile = innerWidth < 768, ease = 1 - Math.pow(1 - .11, dt * 60);
-      const reads = items.map(item => item.el.getBoundingClientRect());
+      if (dirty) measure();
+      const view = innerHeight, y = scrollY, mobile = innerWidth < 768, ease = 1 - Math.pow(1 - .11, dt * 60);
       let moving = false;
-      items.forEach((item, i) => {
-        const rect = reads[i];
-        if (!rect.height) return;
-        const centre = (rect.top + rect.height / 2) / view * 2 - 1;
-        const target = Math.max(-1.4, Math.min(1.4, centre));
+      for (const item of items) {
+        if (!item.height) continue;
+        const target = Math.max(-1.4, Math.min(1.4, (item.mid - y) / view * 2 - 1));
+        if (Math.abs(target - item.value) < .002 && item.done) continue;
         item.value += (target - item.value) * ease;
-        if (Math.abs(target - item.value) > .002) moving = true;
+        const settled = Math.abs(target - item.value) < .002;
+        if (settled) item.value = target; else moving = true;
+        item.done = settled;
+        // Off-screen items take their final pose once and are then left alone.
+        if (Math.abs(item.value) > 1.38 && Math.abs(item.painted ?? 9) > 1.38 && item.painted !== undefined) continue;
+        item.painted = item.value;
         const away = Math.abs(item.value), focus = 1 - Math.min(1, Math.max(0, (away - .64) / .6));
-        const lift = (1 - focus) * Math.sign(item.value) * (mobile ? 26 : 46);
         const style = item.el.style;
         if (item.kind === 'media') {
-          style.setProperty('--depth-scale', (1.1 - .1 * focus + .03 * Math.max(0, -item.value)).toFixed(4));
-          style.setProperty('--depth-y', `${(-item.value * (mobile ? 10 : 20)).toFixed(2)}px`);
+          item.shift = -item.value * (mobile ? 10 : 20);
+          style.translate = `0 ${item.shift.toFixed(1)}px`;
+          style.scale = (1.1 - .1 * focus + .03 * Math.max(0, -item.value)).toFixed(3);
         } else {
-          style.setProperty('--depth-scale', (item.kind === 'type' ? .93 + .07 * focus : .98 + .02 * focus).toFixed(4));
-          style.setProperty('--depth-y', `${lift.toFixed(2)}px`);
-          style.setProperty('--depth-blur', `${((1 - focus) * (item.kind === 'type' ? 6 : 2.5)).toFixed(2)}px`);
-          style.setProperty('--depth-fade', (.22 + .78 * focus).toFixed(3));
+          item.shift = (1 - focus) * Math.sign(item.value) * (mobile ? 10 : 16);
+          style.translate = `0 ${item.shift.toFixed(1)}px`;
+          style.opacity = (.3 + .7 * focus).toFixed(2);
         }
-        if (!item.lit && focus > .72) { item.lit = true; item.el.classList.add('depth-lit'); }
-      });
+      }
       if (moving) rest = 0; else rest += 1;
-      raf = rest < 20 ? requestAnimationFrame(frame) : 0;
+      raf = rest < 6 ? requestAnimationFrame(frame) : 0;
     };
     const wake = () => { rest = 0; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
-    const start = () => { scan(); body.classList.add('depth-scroll'); wake(); };
+    const relayout = () => { dirty = true; wake(); };
+    const start = () => { scan(); body.classList.add('depth-scroll'); relayout(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-    addEventListener('load', () => { scan(); wake(); });
-    setTimeout(() => { scan(); wake(); }, 1600);
-    addEventListener('scroll', wake, { passive: true, capture: true });
+    addEventListener('load', () => { scan(); relayout(); });
+    setTimeout(() => { scan(); relayout(); }, 1600);
+    new ResizeObserver(relayout).observe(document.querySelector('main') || body);
+    addEventListener('scroll', wake, { passive: true });
     addEventListener('resize', wake, { passive: true });
+  }
+}
+
+// Home intro: multi-plane cursor parallax (fine pointers only). The desk, the dust and the copy sit at different depths.
+{
+  const stage = document.querySelector('#intro');
+  const fine = matchMedia('(hover: hover) and (pointer: fine)');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const planes = stage ? [
+    [stage.querySelector('.office-shot'), 11, 7],
+    [stage.querySelector('.hero-dust'), 24, 15],
+    [stage.querySelector('.hero-bottom'), -6, -4]
+  ].filter(([el]) => el) : [];
+  if (planes.length && fine.matches) {
+    const desk = planes[0][0];
+    desk.style.scale = '1.03';
+    let aimX = 0, aimY = 0, x = 0, y = 0, raf = 0, last = 0, inView = true;
+    const frame = now => {
+      const dt = Math.min(.05, (now - (last || now)) / 1000 || 1 / 60); last = now;
+      const k = 1 - Math.pow(1 - .08, dt * 60);
+      x += (aimX - x) * k; y += (aimY - y) * k;
+      for (const [el, dx, dy] of planes) el.style.translate = `${(x * dx).toFixed(2)}px ${(y * dy).toFixed(2)}px`;
+      const moving = Math.abs(aimX - x) + Math.abs(aimY - y) > .001;
+      raf = moving && inView ? requestAnimationFrame(frame) : 0;
+      if (!raf) last = 0;
+    };
+    const wake = () => { if (!raf && inView) raf = requestAnimationFrame(frame); };
+    stage.addEventListener('pointermove', event => {
+      if (event.pointerType !== 'mouse' || calm.matches) return;
+      const box = stage.getBoundingClientRect();
+      aimX = ((event.clientX - box.left) / box.width) * 2 - 1;
+      aimY = ((event.clientY - box.top) / box.height) * 2 - 1;
+      wake();
+    }, { passive: true });
+    stage.addEventListener('pointerleave', () => { aimX = aimY = 0; wake(); });
+    new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; if (inView) wake(); }).observe(stage);
   }
 }

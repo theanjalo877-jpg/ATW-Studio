@@ -1,3 +1,27 @@
+// Frame pacing shared by the full-screen scenes: a pixel budget, a one-way resolution governor and a 30 fps idle drift.
+window.atwPace=window.atwPace||(()=>{
+  let input=-1e9;
+  const poke=()=>{input=performance.now();};
+  for(const type of ['scroll','wheel','pointermove','touchmove','keydown'])addEventListener(type,poke,{passive:true,capture:true});
+  return cap=>{
+    let scale=1,total=0,samples=0,painted=0;
+    const pace={
+      onChange:null,
+      ratio(width,height){return Math.max(.75,Math.min(devicePixelRatio||1,cap(width),Math.sqrt(3.8e6/Math.max(1,width*height)))*scale);},
+      busy(now){return now-input<650;},
+      skip(now){return !pace.busy(now)&&now-painted<31;},
+      mark(now,dt){
+        painted=now;
+        if(!pace.busy(now)||!(dt>0))return;
+        total+=dt;samples+=1;
+        if(samples<40)return;
+        const average=total/samples;total=samples=0;
+        if(average>.0215&&scale>.6){scale*=.85;pace.onChange&&pace.onChange();}
+      }
+    };
+    return pace;
+  };
+})();
 // Shared spatial stage for all editorial stations on Brands & Concepts.
 function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   const canvas=stage.querySelector('.orbit-canvas');
@@ -293,14 +317,16 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   for(const event of ['pointerleave','pointercancel','pointerup']){
     stage.addEventListener(event,()=>target.set(0,0),{passive:true});
   }
-  let time=0,last=0,width=1,height=1,lost=false,portrait=false;
+  let time=0,last=0,width=1,height=1,lost=false,portrait=false,paced=0;
+  const pace=atwPace(w=>w<=768?1.5:2);
+  pace.onChange=()=>resize();
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
   canvas.addEventListener('webglcontextrestored',()=>{lost=false;resize();});
   function resize(){
     width=stage.clientWidth; height=stage.clientHeight;
     if(!width||!height)return;
     portrait=width<=768;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,portrait?1.5:2));
+    renderer.setPixelRatio(pace.ratio(width,height));
     renderer.setSize(width,height,false);
     moteMaterial.uniforms.pixelRatio.value=renderer.getPixelRatio();
     camera.aspect=width/height;
@@ -381,6 +407,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     }
     fragments.instanceMatrix.needsUpdate=true;
     renderer.render(scene,camera);
+    pace.mark(now,paced?Math.min(.1,(now-paced)/1000):0);paced=now;
     if(!canvas.hasAttribute('data-orbit-ready'))canvas.dataset.orbitReady='';
   };
 }

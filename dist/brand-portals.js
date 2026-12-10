@@ -180,7 +180,7 @@
     // Let the active media have the frame budget while the orbit is nearly stationary.
     const travelling=Math.abs(targetProgress-currentProgress)>.0004;
     // Throttle only while the orbit is at rest, so scrolling always renders at full rate without stepping.
-    const interval=(mobile.matches||rendering||active?.video)&&!travelling ? 31 : 0;
+    const interval=travelling ? 0 : 31;
     if(orbit&&onScreen&&!document.hidden&&now-lastOrbit>=interval){
       lastOrbit=now;
       orbit(now,currentProgress,index,hovered,animated);
