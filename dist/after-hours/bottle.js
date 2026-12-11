@@ -1011,7 +1011,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
 
   const inspection = story ? {
-    cap: ['Crystal cap','Smoked optical crystal · 1.58 IOR · brushed chrome liner'],
+    cap: ['Lacquer cap','Satin-black lacquer · smooth unfaceted crown · brushed chrome liner'],
     atomizer: ['Atomizer','Mirror chrome actuator · radial-brushed champagne collar'],
     liquid: ['Liquid extract','32% extrait · mineral-blue depth and amber caustics'],
     punt: ['Glass punt','Thick optical crystal · recessed base with refractive edge'],
