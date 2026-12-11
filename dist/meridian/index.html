@@ -916,6 +916,14 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const visibleArt=new Set();
   let active=-1,progress=0,x=0,y=0,px=0,py=0,frame=0,width=0,height=0;
   let chapterLight=1,keySettled=false;
+  // The watch turns as a body with mass: a spring (stiffness 26, damping ratio .74) gives it momentum and a soft settle.
+  let turnX=0,turnY=0,turnVX=0,turnVY=0;
+  function turnSpring(delta){
+    const k=26,c=2*.74*Math.sqrt(k);let left=Math.min(delta,100)/1000;
+    while(left>0){const dt=Math.min(left,1/120);
+      turnVX+=((x-turnX)*k-turnVX*c)*dt;turnVY+=((y-turnY)*k-turnVY*c)*dt;
+      turnX+=turnVX*dt;turnY+=turnVY*dt;left-=dt;}
+  }
   const keyAim=new T.Vector3(),keyBase=keyLight.intensity;
   // A travelling glint follows the cursor, so engraving, indices, hands, crown and pushers catch a crisp highlight.
   const glint=new T.PointLight(0xfff0d2,0,14,1.15);scene.add(glint);
@@ -1128,8 +1136,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     updateCalibre(chapter,expansion);
     // Sweeping the cursor across the stage turns the watch through a full 360 degrees; the close-up keeps a gentler arc.
     const spin=chapter===1?.5:Math.PI,tilt=chapter===1?.13:.3;
-    model.rotation.set((chapter===0?.19:-.1)+py*tilt,chapter===0?-.31+progress*Math.PI*2+px*spin:
-      chapter===2?-.93+progress*.59+px*spin:-.28+progress*.46+px*spin,chapter===2?-.13:0);
+    turnSpring(delta);
+    model.rotation.set((chapter===0?.19:-.1)+turnY*tilt,chapter===0?-.31+progress*Math.PI*2+turnX*spin:
+      chapter===2?-.93+progress*.59+turnX*spin:-.28+progress*.46+turnX*spin,chapter===2?-.13:0);
     const portrait=width<height;
     if(chapter===1){
       const wide=ease(.22,.85,progress);

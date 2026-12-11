@@ -325,8 +325,17 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       outgoingLight = outgoingLight - specular + specular * mix(.21, .62, edge);
       outgoingLight += vec3(.025, .032, .044) * edge;
       outgoingLight += vec3(.0065, .018, .044) * blueGlow * (.24 + edge * 1.35);
-      ${story ? 'outgoingLight += vec3(.30, .40, .55) * pow(edge, 14.0) * .55;' : ''}
-      diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);
+      ${story ? `outgoingLight += vec3(.30, .40, .55) * pow(edge, 14.0) * .55;
+      // Physically led glass: Schlick Fresnel for n = 1.54 (F0 = .045), and Beer-Lambert absorption along the
+      // slanted path through the wall, so light passing through deepens to sapphire as the glass thickens.
+      float cosView = max(dot(normal, normalize(vViewPosition)), .0);
+      float fresnel = .045 + .955 * pow(1. - cosView, 5.);
+      float wall = mix(1.15, .32, blue) / max(cosView, .22);
+      vec3 through = exp(-vec3(4.4, 2.9, 1.25) * wall);
+      outgoingLight += through * vec3(.02, .045, .10) * (1. - fresnel) * (.3 + blue);
+      outgoingLight += specular * fresnel * .55;
+      diffuseColor.a = clamp(1. - (1. - fresnel) * dot(through, vec3(.2126, .7152, .0722)) * .9, .30, 1.0);` :
+      'diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);'}
       #include <opaque_fragment>
     `);
   };
@@ -387,11 +396,11 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
         float facing = abs(dot(normal, normalize(vViewPosition)));
         float pathLength = mix(.16, .90, facing);
         vec3 transmission = exp(-vec3(2.15, 1.28, .57) * pathLength);
-        float filament = pow(.5 + .5 * sin(vViewPosition.x * 33. + vViewPosition.y * 22.
-          + sin(vViewPosition.y * 32. + causticTime) + fluidMotion.x * 11. + fluidMotion.y * 9. + fluidMotion.z * 5.), 9.);
+        // A soft, low-frequency glow in place of hard filaments, so no lines or grid read through the glass.
+        float swell = .5 + .5 * sin(vViewPosition.x * 6. + vViewPosition.y * 5. + causticTime * .6 + fluidMotion.z * 4.);
         outgoingLight += transmission * vec3(.037,.077,.13) * (.65 + grazing);
-        outgoingLight += vec3(.65,.29,.085) * filament * (.12 + causticEnergy) * (.35 + grazing);
-        diffuseColor.a = clamp(diffuseColor.a + .05 + .15 * filament, 0., .57);
+        outgoingLight += vec3(.65,.29,.085) * swell * swell * (.03 + causticEnergy * .25) * (.35 + grazing);
+        diffuseColor.a = clamp(diffuseColor.a + .04, 0., .4);
       ` : ''}
       #include <opaque_fragment>
     `);
@@ -406,7 +415,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }, 80, {openTop: true});
   const liquid = new T.Group();
   bottle.add(liquid);
-  for (const geometry of [walls, meniscus.surface]) {
+  // On the After Hours page the sapphire glass carries the liquid's colour, so no inner shell is drawn
+  // (it read as a second, transparent cylinder); only the free surface remains, clipped to the cavity.
+  for (const geometry of story ? [meniscus.surface] : [walls, meniscus.surface]) {
     const liquidSurface = new T.Mesh(geometry, filmMaterial);
     liquidSurface.renderOrder = 1;
     liquid.add(liquidSurface);
@@ -415,6 +426,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     color: 0xa5caff, transparent: true, opacity: .24, depthWrite: false, toneMapped: false,
   }));
   rimLine.renderOrder = 1;
+  rimLine.visible = !story;
   liquid.add(rimLine);
 
   const dropSeeds = Array.from({length: 32}, (_, i) => ({
@@ -487,8 +499,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     previousPitch = bottle.rotation.x;
     previousYaw = bottle.rotation.y;
     previousZoom = camera.zoom;
-    const goalX = motionReduced ? 0 : T.MathUtils.clamp(-yawDelta * 2.6, -.18, .18);
-    const goalZ = motionReduced ? 0 : T.MathUtils.clamp(pitchDelta * 2.9 - zoomDelta * .7, -.14, .14);
+    const reach = story ? .55 : 1;
+    const goalX = motionReduced ? 0 : T.MathUtils.clamp(-yawDelta * 2.6, -.18 * reach, .18 * reach);
+    const goalZ = motionReduced ? 0 : T.MathUtils.clamp(pitchDelta * 2.9 - zoomDelta * .7, -.14 * reach, .14 * reach);
     // Fixed-size integration steps keep the spring stable on slower devices.
     const steps = Math.max(1, Math.ceil(elapsed));
     const dt = elapsed / steps;
@@ -512,7 +525,15 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       const offset = i * 3;
       const x = liquidRest[offset], y = liquidRest[offset + 1], z = liquidRest[offset + 2];
       const ripple = Math.sin(radii[i] * 10 - now * .005) * rippleAmp + Math.sin(radii[i] * 14 - rippleAge * 13) * strikeRipple;
-      const height = y + (moving ? sloshX * x + sloshZ * z + ripple : 0);
+      let height = y + (moving ? sloshX * x + sloshZ * z + ripple : 0);
+      if (story) {
+        // Keep the tilted surface inside the glass: cap its rise below the shoulder and pull its edge in
+        // wherever the cavity narrows at that height.
+        height = Math.min(height, lipHeight + .02);
+        const [wide, , deep] = crystalProfile(height);
+        surface.setX(i, x * Math.min(1, wide * .88 / cavityWidth / .91));
+        surface.setZ(i, z * Math.min(1, deep * .88 / cavityDepth / .91));
+      }
       surface.setY(i, height);
       const slope = radii[i] ? (Math.cos(radii[i] * 10 - now * .005) * rippleAmp * 10 + Math.cos(radii[i] * 14 - rippleAge * 13) * strikeRipple * 14) / radii[i] : 0;
       tiltNormal(waterNormal, waterRestNormal, i, moving ? sloshX + slope * x : 0, moving ? sloshZ + slope * z : 0);
@@ -563,10 +584,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   cut.computeVertexNormals();
   const stopper = new T.MeshPhysicalMaterial({
-    color:story ? 0x0b0c0f : 0x111317, metalness:story ? .35 : .94,
-    roughness:story ? .38 : .24, ior:1.58, clearcoat:story ? .32 : .85,
+    color:story ? 0x08090b : 0x111317, metalness:story ? .2 : .94,
+    roughness:story ? .16 : .24, ior:1.58, clearcoat:story ? 1 : .85,
     transmission:0, thickness:.28, attenuationDistance:.4,
-    attenuationColor:new T.Color(0x8e8178), clearcoatRoughness:story ? .34 : .12, envMapIntensity:story ? 1.1 : 2.2,
+    attenuationColor:new T.Color(0x8e8178), clearcoatRoughness:story ? .035 : .12, envMapIntensity:story ? 2.6 : 2.2,
   });
   if (story) {
     const liner = new T.Mesh(new T.CylinderGeometry(.201,.217,.39,56,1,true),
@@ -576,7 +597,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     stopper.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
         float rim = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 3.5);
-        outgoingLight += .03 * vec3(.55,.62,.72) * rim;
+        // Lacquer Fresnel: the satin-black curves brighten towards grazing angles, tracing the cap's silhouette.
+        outgoingLight += .09 * vec3(.62,.70,.82) * rim + .22 * vec3(.75,.82,.95) * pow(rim, 4.);
         #include <opaque_fragment>
       `);
     };
@@ -806,6 +828,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const chapterYaw = [0, .35, 1.15, 2.45, Math.PI * 2, Math.PI * 2];
   const basePitch = .025;
   let pitch = basePitch;
+  // The After Hours flacon moves as a weighted body: a lightly under-damped spring gives it inertia and a soft settle.
+  let pitchVelocity = 0, yawVelocity = 0, springYaw = null;
   const baseYaw = story ? 0 : -.25;
   const smooth = value => {
     const t = T.MathUtils.clamp(value, 0, 1);
@@ -1226,9 +1250,28 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const phase = Number(slider?.value ?? 100) / 50;
     const scrubWeight = slider?.dataset.touched === 'true' ? smooth(currentProgress - 3) * (1 - smooth(currentProgress - 4)) : 0;
     if (story) storm?.setMood(chapter, step, phase, scrubWeight);
-    pitch = T.MathUtils.lerp(pitch, basePitch + hoverY * (orbit ? .045 : .08), weight);
-    bottle.rotation.x = pitch;
-    bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, baseYaw + spin + yawOffset + chapterAngle + hoverX * (orbit ? .08 : .14) + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches), weight);
+    const pitchTarget = basePitch + hoverY * (orbit ? .045 : .08);
+    const yawTarget = baseYaw + spin + yawOffset + chapterAngle + hoverX * (orbit ? .08 : .14) + depth * Math.sin(now * .00036) * .26 * Number(!reduced.matches);
+    if (story && !reduced.matches) {
+      // Semi-implicit Euler in short sub-steps: stiffness 30, damping ratio .78 (a heavy glass body, no wobble).
+      if (springYaw === null) springYaw = yawTarget;
+      const stiffness = 30, damping = 2 * .78 * Math.sqrt(stiffness);
+      let remaining = Math.min(seconds, .1);
+      while (remaining > 0) {
+        const dt = Math.min(remaining, 1 / 120);
+        yawVelocity += ((yawTarget - springYaw) * stiffness - yawVelocity * damping) * dt;
+        pitchVelocity += ((pitchTarget - pitch) * stiffness - pitchVelocity * damping) * dt;
+        springYaw += yawVelocity * dt;
+        pitch += pitchVelocity * dt;
+        remaining -= dt;
+      }
+      bottle.rotation.x = pitch;
+      bottle.rotation.y = springYaw;
+    } else {
+      pitch = T.MathUtils.lerp(pitch, pitchTarget, weight);
+      bottle.rotation.x = pitch;
+      bottle.rotation.y = T.MathUtils.lerp(bottle.rotation.y, yawTarget, weight);
+    }
     terrainX = T.MathUtils.lerp(terrainX, hoverX, weight);
     terrainY = T.MathUtils.lerp(terrainY, hoverY, weight);
     const faceAngle = Math.cos(bottle.rotation.y);
