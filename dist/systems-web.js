@@ -74,30 +74,63 @@ window.atwPace=window.atwPace||(()=>{
     clock:{value:0}, medallionOrigin:{value:vector(0,0,0)}, ignition:{value:-10}, copper:{value:copper}, strike:{value:-10}, selected:{value:-1}, aspect:{value:1},
   };
 
+  uniforms.resolution={value:new T.Vector2(1,1)};
+  uniforms.pixelRatio={value:1};
+  uniforms.beatOrigin={value:vector(0,0,-74)};
+  uniforms.beatRadius={value:-10};
+  uniforms.beatLevel={value:0};
+  const hash=i=>{const v=Math.sin(i*127.18+19.73)*43758.5453;return v-Math.floor(v);};
+  // Shared silk motion. A slow two-frequency breeze displaces every thread in world space
+  // (anchors stay put, mid-span silk flexes most) and the cursor pluck ripples in screen space.
+  const MOTION=`
+    uniform vec2 pointer, pluck; uniform float clock, strike, aspect;
+    vec3 breeze(vec3 p,float tension){
+      float gust=.62+.38*sin(clock*.21+p.z*.02);
+      float a=sin(clock*.83+p.x*.41+p.z*.07)+.55*sin(clock*1.37+p.y*.73-p.z*.05);
+      float b=sin(clock*.61+p.y*.37+p.x*.29);
+      return vec3(.032*b,.07*a,.055*sin(clock*.71+p.x*.33+p.y*.21))*tension*gust;
+    }
+    float nearCursor(vec4 clip){
+      vec2 screen=clip.xy/max(.01,clip.w);
+      return exp(-22.*length((screen-pointer)*vec2(aspect,1.)));
+    }
+    float ripple(vec4 clip,float tension){
+      vec2 screen=clip.xy/max(.01,clip.w), metric=vec2(aspect,1.);
+      float nearStrike=exp(-14.*length((screen-pluck)*metric));
+      float age=max(0.,clock-strike);
+      float wave=sin(age*27.-length((screen-pluck)*metric)*32.)*exp(-age*3.8);
+      return clip.w*tension*(.033*nearCursor(clip)+.13*nearStrike*wave);
+    }`;
+  // Every thread is a screen-space ribbon: radial anchor spokes are drawn thicker than the viscid spiral,
+  // and both thin with distance like real silk catching light.
   const silkMaterial = new T.ShaderMaterial({
-    uniforms, transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+    uniforms, transparent:true, depthWrite:false, blending:T.AdditiveBlending, side:T.DoubleSide,
     vertexShader:`
-      attribute float strength;
-      attribute float hub;
-      attribute float previousHub;
-      attribute float tension;
-      varying float light;
-      varying float inspect;
-      varying float pulse;
-      uniform vec2 pointer, pluck;
-      uniform float clock, strike, selected, aspect, ignition;
-      uniform vec3 medallionOrigin;
+      attribute vec3 tip;
+      attribute float side, end, strength, hub, previousHub, tension, tipTension, thickness, kind;
+      varying float light, inspect, pulse, edge, vKind, sheen;
+      uniform float selected, ignition, beatRadius, beatLevel, pixelRatio;
+      uniform vec3 medallionOrigin, beatOrigin;
       uniform vec4 aperture;
+      uniform vec2 resolution;
+      ${MOTION}
+      vec4 place(vec3 p,float t){
+        vec4 c=projectionMatrix*modelViewMatrix*vec4(p+breeze(p,t),1.);
+        c.y+=ripple(c,t);
+        return c;
+      }
       void main(){
         vec4 view = modelViewMatrix * vec4(position,1.);
-        vec4 clip = projectionMatrix * view;
-        vec2 screen = clip.xy / max(.01,clip.w);
-        vec2 metric = vec2(aspect,1.);
-        float nearPointer = exp(-22.*length((screen-pointer)*metric));
-        float nearStrike = exp(-14.*length((screen-pluck)*metric));
-        float age = max(0.,clock-strike);
-        float wave = sin(age*27.-length((screen-pluck)*metric)*32.)*exp(-age*3.8);
-        clip.y += clip.w*tension*(.033*nearPointer+.13*nearStrike*wave);
+        vec4 clip = place(position,tension), other = place(tip,tipTension);
+        vec2 s0 = clip.xy/max(.01,clip.w)*resolution, s1 = other.xy/max(.01,other.w)*resolution;
+        vec2 dir = s1-s0; dir = length(dir)>1e-4 ? normalize(dir) : vec2(1.,0.);
+        vec2 normal = vec2(-dir.y,dir.x)*(end<.5?1.:-1.);
+        float depth = max(.5,-view.z);
+        float px = pixelRatio*clamp(thickness*9./depth,.62,thickness*1.35);
+        clip.xy += normal*side*px/resolution*clip.w;
+        edge = side; vKind = kind;
+        sheen = .5+.5*sin(position.x*1.7+position.y*2.3+clock*.35);
+        float nearPointer = nearCursor(clip);
         float current = step(.5,hub)*(1.-step(.1,abs(hub-selected)));
         float previous = step(.5,previousHub)*(1.-step(.1,abs(previousHub-selected)));
         inspect = max(current,previous);
@@ -105,96 +138,114 @@ window.atwPace=window.atwPace||(()=>{
         float radius = distance(position,medallionOrigin);
         float front = (radius-travel*12.)*.77;
         pulse = inspect*step(0.,travel)*exp(-travel*1.65-front*front);
-        light = strength * (1.+nearPointer*.9) * smoothstep(2.,6.,-view.z)
-          * (1.-smoothstep(18.,52.,-view.z));
-        // The empty area spans nearby silk planes so far threads don't fill
-        // the opening as the camera passes from one layer to the next.
+        // Sub-pixel threads keep their energy instead of flickering out.
+        light = strength * (1.+nearPointer*.9) * smoothstep(2.,6.,depth)
+          * (1.-smoothstep(18.,52.,depth)) * clamp(.75/px+.55,.55,1.3);
+        // The heartbeat ring lights the finished web as it passes through it.
+        float beatDistance = length((position-beatOrigin).xy);
+        light *= 1.+beatLevel*2.6*exp(-pow(beatDistance-beatRadius,2.)*1.4)*step(abs(position.z-beatOrigin.z),3.);
         vec3 gap = position-aperture.xyz;
         gap.z *= .35;
         light *= smoothstep(aperture.w*.72,aperture.w+.18,length(gap));
         gl_Position=clip;
       }`,
     fragmentShader:`
-      varying float light, inspect, pulse;
+      varying float light, inspect, pulse, edge, vKind, sheen;
       uniform vec3 silk, emerald, copper;
       void main(){
-        vec3 hue = mix(silk,emerald,.48*inspect);
+        // Anchor spokes read cool white; capture spiral carries a faint silver-teal interference sheen.
+        vec3 anchor = vec3(.886,.910,.941);
+        vec3 spiral = mix(silk, vec3(.70,.93,.90), .22*sheen);
+        vec3 hue = mix(anchor, spiral, vKind);
+        hue = mix(hue,emerald,.48*inspect);
         hue = mix(hue,mix(emerald,copper,smoothstep(.15,.8,pulse)),clamp(pulse*2.,0.,1.));
-        gl_FragColor=vec4(hue,light*(1.+.70*inspect+5.*pulse));
+        float profile = 1.-edge*edge*.8;
+        gl_FragColor=vec4(hue,light*profile*(1.+.70*inspect+5.*pulse));
         #include <colorspace_fragment>
       }`,
   });
+  const unspool=(geometry,fraction)=>geometry.setDrawRange(0,6*Math.floor(geometry.userData.segments*clamp(fraction,0,1)));
 
   const identities = [
-    {mark:'CV', label:'CASH FORECAST / MARGIN', accent:'#14B8A6', metal:'#DCE2EC'},
-    {mark:'CA', label:'COHORTS / CLTV', accent:'#10B981', metal:'#74998E'},
-    {mark:'FR', label:'AL AIN / DISPATCH', accent:'#C87D4B', metal:'#DCE2EC'},
-    {mark:'VD', label:'DUAL VERIFICATION', accent:'#D8A657', metal:'#14B8A6'},
-    {mark:'.PULSE', label:'72 BPM', accent:'#C87D4B', metal:'#14B8A6'},
+    {mark:'CV', label:'30-DAY AED CASH BUFFER', sub:'WEEKLY DECISION DESK', accent:'#2DD4BF', metal:'#C9D3DE', glass:'#0b2a2f'},
+    {mark:'CA', label:'COHORT RETENTION · CLTV / CAC', sub:'88% PREDICTIVE ACCURACY', accent:'#10B981', metal:'#A7F3D0', glass:'#06261d', badge:'88%'},
+    {mark:'FR', label:'UAE ROUNDABOUT · DUAL DISPATCH', sub:'SCHOOL BUS + RECOVERY', accent:'#F59E0B', metal:'#14B8A6', glass:'#2a1c07'},
+    {mark:'VD', label:'MAKER · CHECKER', sub:'IBAN · TRN SHIELD', accent:'#5EEAD4', metal:'#0F766E', glass:'#05211f'},
+    {mark:'PULSE', label:'CONCEPT LAB · 5TH PROJECT', sub:'72 BPM', accent:'#C87D4B', metal:'#14B8A6', glass:'#22140c'},
   ];
   const medallionRadius = 1.21;
+  const faceScale = (medallionRadius-.035)/512;   // canvas pixels -> medallion units
   const bezelGeometry = new T.TorusGeometry(medallionRadius, .034, 10, 64);
   const glassGeometry = new T.CylinderGeometry(medallionRadius, medallionRadius-.055, .18, 64)
     .rotateX(Math.PI/2);
   const faceGeometry = new T.CircleGeometry(medallionRadius-.035, 64);
   const traceGlowGeometry = new T.SphereGeometry(.041, 10, 8);
-  const dispatchRoute = [[-.57,-.58],[-.43,-.35],[-.18,-.42],[-.04,-.23],[.14,-.35],[.34,-.24],[.54,-.48]];
-  const heartbeat = [[-.62,-.40],[-.44,-.40],[-.34,-.32],[-.24,-.40],[-.12,-.40],
-    [-.06,-.55],[.02,-.12],[.11,-.62],[.19,-.37],[.31,-.37],[.40,-.29],[.51,-.40],[.62,-.40]];
+  const unitBox = new T.BoxGeometry(1,1,1);
+  const heartbeat = [[-.62,-.28],[-.44,-.28],[-.34,-.20],[-.24,-.28],[-.12,-.28],
+    [-.06,-.43],[.02,0],[.11,-.50],[.19,-.25],[.31,-.25],[.40,-.17],[.51,-.28],[.62,-.28]];
 
-  function makeFace({mark,label,accent,metal}) {
+  function makeFace({mark,label,sub,accent,metal,glass:tone,badge}) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1024;
     const ctx = canvas.getContext('2d');
-    const glass = ctx.createRadialGradient(430,240,45,512,512,560);
-    glass.addColorStop(0,'#243338');
-    glass.addColorStop(.62,'#0b171b');
-    glass.addColorStop(1,'#070b10');
+    const glass = ctx.createRadialGradient(420,250,40,512,512,560);
+    glass.addColorStop(0,'#26363b');
+    glass.addColorStop(.55,tone);
+    glass.addColorStop(1,'#05080c');
     ctx.fillStyle = glass;
     ctx.fillRect(0,0,1024,1024);
     ctx.lineWidth = 2;
     ctx.strokeStyle = metal;
     ctx.globalAlpha = .65;
-    ctx.beginPath();
-    ctx.arc(512,512,466,0,Math.PI*2);
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(512,512,466,0,Math.PI*2); ctx.stroke();
+    ctx.globalAlpha = .28;
+    ctx.setLineDash([3,9]);
+    ctx.beginPath(); ctx.arc(512,512,438,0,Math.PI*2); ctx.stroke();
+    ctx.setLineDash([]);
     ctx.globalAlpha = .52;
     ctx.strokeStyle = accent;
-    ctx.beginPath();
-    ctx.moveTo(250,513);
-    ctx.lineTo(774,513);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(262,452); ctx.lineTo(762,452); ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = '600 27px sans-serif';
-    ctx.fillStyle = '#cce3e3';
-    ctx.fillText(label,512,824);
-    ctx.font = mark === '.PULSE' ? '700 154px sans-serif' : '700 236px sans-serif';
-    const lettering = ctx.createLinearGradient(0,190,0,495);
+    ctx.font = '600 26px sans-serif';
+    ctx.fillStyle = '#d6e6e6';
+    ctx.fillText(label,512,808);
+    ctx.font = '700 22px sans-serif';
+    ctx.fillStyle = accent;
+    ctx.fillText(sub,512,850);
+    if(badge){
+      ctx.font = '700 40px sans-serif';
+      ctx.fillStyle = '#eafff6';
+      ctx.fillText(badge,668,615);
+    }
+    ctx.font = mark.length>2 ? '700 150px sans-serif' : '700 226px sans-serif';
+    const lettering = ctx.createLinearGradient(0,200,0,440);
     lettering.addColorStop(0,'#f6fafc');
-    lettering.addColorStop(.65,accent);
+    lettering.addColorStop(.62,accent);
     lettering.addColorStop(1,metal);
     ctx.shadowColor = accent;
-    ctx.shadowBlur = 25;
+    ctx.shadowBlur = 26;
     ctx.fillStyle = lettering;
-    ctx.fillText(mark,512,371);
+    ctx.fillText(mark,512,322);
     const texture = new T.CanvasTexture(canvas);
     texture.colorSpace = T.SRGBColorSpace;
-    texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    texture.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
     return texture;
   }
 
-  function trace(points, material) {
-    const path = new T.CurvePath();
-    points.slice(1).forEach(([x,y],i) => {
-      path.add(new T.LineCurve3(vector(...points[i],0),vector(x,y,0)));
-    });
-    return {
-      path,
-      mesh:new T.Mesh(new T.TubeGeometry(path,points.length*4,.011,5,false),material),
-    };
+  function trace(points, material, radius=.011, closed=false) {
+    const curve = new T.CatmullRomCurve3(points.map(([x,y,z=0])=>vector(x,y,z)),closed,'centripetal',.2);
+    return {path:curve, mesh:new T.Mesh(new T.TubeGeometry(curve,points.length*8,radius,5,closed),material)};
   }
+  function polyline(points, material, radius=.011) {
+    const path = new T.CurvePath();
+    points.slice(1).forEach(([x,y],i) => path.add(new T.LineCurve3(vector(...points[i],0),vector(x,y,0))));
+    return {path, mesh:new T.Mesh(new T.TubeGeometry(path,points.length*4,radius,5,false),material)};
+  }
+  const glowMaterial=(color,intensity=.35)=>new T.MeshStandardMaterial({
+    color, emissive:color, emissiveIntensity:intensity, roughness:.27, transparent:true, depthWrite:false,
+  });
 
   function makeEmblem(identity, index) {
     const crown = new T.Group();
@@ -211,10 +262,8 @@ window.atwPace=window.atwPace||(()=>{
       map:texture, emissiveMap:texture, emissive:0xffffff, emissiveIntensity:.35,
       roughness:.14, clearcoat:1, transparent:true, opacity:.88, depthWrite:false,
     });
-    const detail = new T.MeshStandardMaterial({
-      color:identity.metal, emissive:identity.accent, emissiveIntensity:.35,
-      roughness:.27, transparent:true, depthWrite:false,
-    });
+    const detail = glowMaterial(identity.accent);
+    const second = glowMaterial(identity.metal,.5);
     const backlight = new T.ShaderMaterial({
       transparent:true, depthWrite:false, blending:T.AdditiveBlending,
       uniforms:{tint:{value:new T.Color(identity.accent)}, level:{value:0}},
@@ -235,64 +284,149 @@ window.atwPace=window.atwPace||(()=>{
     const preview = new T.Group();
     preview.position.z = .19;
     crown.add(housing,enamel,bezel,preview);
-    let runner, runnerPath, seal;
+    const fades=[glass,rim,face,detail,second];
+    let tick=()=>{};
 
     if(index===0) {
-      const bars = new T.BoxGeometry(.068,1,.055);
-      [.08,.16,.12,.23,.27,.21].forEach((height,i) => {
-        const bar = new T.Mesh(bars,detail);
-        bar.scale.y = height;
-        bar.position.set(-.53+i*.114,-.61+height/2,0);
-        preview.add(bar);
-      });
-      preview.add(trace([[-.6,-.51],[-.40,-.43],[-.17,-.48],[.03,-.33],[.22,-.37],[.54,-.24]],detail).mesh);
+      // ClearView: thirty daily AED cash-buffer bars above a safety floor, with the weekly decision-desk waveform.
+      const bars=[];
+      for(let day=0;day<30;day++){
+        const level=.13+.11*(.5+.5*Math.sin(day*.47+.6))-.07*Math.exp(-((day-19)**2)/6)+.004*day;
+        const bar=new T.Mesh(unitBox,day>=17&&day<=21?second:detail);
+        bar.scale.set(.021,level,.03);
+        bar.position.set(-.5+day*.0345,-.5+level/2,0);
+        bar.userData.level=level;
+        bars.push(bar); preview.add(bar);
+      }
+      for(let i=0;i<16;i++){
+        const dash=new T.Mesh(unitBox,second);
+        dash.scale.set(.034,.007,.01); dash.position.set(-.51+i*.068,-.5+.12,.02);
+        preview.add(dash);
+      }
+      const wave=Array.from({length:33},(_,i)=>{const x=-.55+i*1.1/32;return [x,-.11+.055*Math.sin(i/32*Math.PI*8)*(.6+.4*Math.sin(i*.3))];});
+      const desk=trace(wave,second,.009);
+      const runner=new T.Mesh(traceGlowGeometry,detail);
+      preview.add(desk.mesh,runner);
+      tick=(time,glow)=>{
+        bars.forEach((bar,day)=>{const h=bar.userData.level*(1+(.05+.08*glow)*Math.sin(time*1.7-day*.38));bar.scale.y=h;bar.position.y=-.5+h/2;});
+        desk.path.getPointAt((time*.16)%1,runner.position);
+      };
     } else if(index===1) {
-      for(const [radius,sweep,angle] of [[.17,4.7,.5],[.116,3.6,1.1]]) {
-        const ring = new T.Mesh(new T.TorusGeometry(radius,.016,8,35,sweep),detail);
-        ring.position.set(-.37,-.41,0);
-        ring.rotation.z = angle;
-        preview.add(ring);
+      // Careem: a 3D cohort retention triangle (cohort rows, month columns) beside the 88% telemetry arc.
+      const matrix=new T.Group();
+      matrix.position.set(-.3,-.25,0);
+      matrix.rotation.set(-.38,.3,0);
+      const cells=[];
+      const tones=[glowMaterial('#10B981',.55),glowMaterial('#34D399',.4),glowMaterial('#065F46',.3)];
+      fades.push(...tones);
+      for(let row=0;row<6;row++)for(let month=0;month<6-row;month++){
+        const retention=Math.pow(.86-row*.012,month);
+        const cell=new T.Mesh(unitBox,tones[retention>.75?0:retention>.55?1:2]);
+        cell.scale.set(.062,.062,.02+.2*retention);
+        cell.position.set(-.2+month*.078,.2-row*.078,cell.scale.z/2);
+        cell.userData={retention,row,month};
+        cells.push(cell); matrix.add(cell);
       }
-      const curve = new T.CubicBezierCurve3(vector(-.09,-.54,0),vector(.11,-.54,0),
-        vector(.21,-.23,0),vector(.56,-.26,0));
-      preview.add(new T.Mesh(new T.TubeGeometry(curve,24,.014,6,false),detail));
+      preview.add(matrix);
+      const track=new T.Mesh(new T.TorusGeometry(.15,.01,8,64),second);
+      track.position.set(.33,-.27,0);
+      const arc=new T.Mesh(new T.TorusGeometry(.15,.021,8,64,Math.PI*2*.88),detail);
+      arc.position.copy(track.position); arc.rotation.z=Math.PI/2;
+      preview.add(track,arc);
+      tick=time=>{
+        for(const cell of cells){
+          const depth=(.02+.2*cell.userData.retention)*(1+.18*Math.sin(time*2.2-(cell.userData.row+cell.userData.month)*.7));
+          cell.scale.z=depth; cell.position.z=depth/2;
+        }
+        arc.scale.setScalar(1+.04*Math.sin(time*2.4));
+        matrix.rotation.y=.3+.1*Math.sin(time*.5);
+      };
     } else if(index===2) {
-      const route = trace(dispatchRoute,detail);
-      runnerPath = route.path;
-      preview.add(route.mesh,trace([[-.43,-.35],[-.37,-.58],[-.12,-.60],[.14,-.35]],detail).mesh);
-      for(const [x,y] of dispatchRoute) {
-        const node = new T.Mesh(traceGlowGeometry,detail);
-        node.scale.setScalar(.65);
-        node.position.set(x,y,0);
-        preview.add(node);
+      // FleetRelay: a counter-clockwise UAE roundabout loop with the school bus (amber) and the recovery unit (teal).
+      const hub=vector(-.16,-.27,0), ringR=.12;
+      const ring=new T.Mesh(new T.TorusGeometry(ringR,.016,8,48),second);
+      ring.position.copy(hub);
+      const island=new T.Mesh(new T.CircleGeometry(ringR*.55,32),second);
+      island.position.copy(hub);
+      preview.add(ring,island);
+      for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
+        const arm=new T.Mesh(unitBox,second);
+        const len=dy?.1:.24;
+        arm.scale.set(dx?len:.02,dy?len:.02,.01);
+        arm.position.set(hub.x+dx*(ringR+len/2),hub.y+dy*(ringR+len/2),0);
+        preview.add(arm);
       }
-      runner = new T.Mesh(traceGlowGeometry,detail);
-      preview.add(runner);
+      const loop=[[-.58,-.27],[-.34,-.27]];
+      for(let k=0;k<=9;k++){const a=Math.PI+k*Math.PI/9;loop.push([hub.x+Math.cos(a)*ringR,hub.y+Math.sin(a)*ringR]);}
+      loop.push([.12,-.27],[.42,-.22],[.55,-.4],[.3,-.52],[-.3,-.52],[-.58,-.42]);
+      const busRoute=trace(loop,detail,.008,true);
+      const recovery=polyline([[.56,-.02],[.3,-.1],[.06,-.2]],second,.008);
+      const arrow=new T.Mesh(new T.ConeGeometry(.035,.08,12),second);
+      arrow.position.set(.06,-.2,0); arrow.rotation.z=Math.PI/2+Math.atan2(.1,.24);
+      const bus=new T.Mesh(unitBox,detail); bus.scale.set(.085,.04,.04);
+      const truck=new T.Mesh(unitBox,second); truck.scale.set(.075,.036,.04);
+      preview.add(busRoute.mesh,recovery.mesh,arrow,bus,truck);
+      const tangent=vector(0,0,0);
+      tick=time=>{
+        const u=(time*.09)%1;
+        busRoute.path.getPointAt(u,bus.position);
+        busRoute.path.getTangentAt(u,tangent);
+        bus.rotation.z=Math.atan2(tangent.y,tangent.x);
+        const v=(time*.22)%1;
+        recovery.path.getPointAt(v,truck.position);
+        truck.rotation.z=Math.atan2(-.1,-.26);
+        arrow.scale.setScalar(.85+.25*Math.max(0,Math.sin(time*5)));
+      };
     } else if(index===3) {
-      const shield = [[-.15,.12],[0,.16],[.15,.12],[.13,-.015],[.07,-.10],[0,-.145],
-        [-.07,-.10],[-.13,-.015],[-.15,.12]];
-      seal = new T.Group();
-      seal.position.y = -.42;
-      for(const x of [-.14,.14]) {
-        const outline = trace(shield,detail).mesh;
-        outline.position.set(x,0,x>0?.04:0);
-        seal.add(outline);
+      // VerifyDesk: dual counter-rotating maker / checker rings around an IBAN-TRN shield.
+      const seal=new T.Group();
+      seal.position.y=-.27;
+      const makerRing=new T.Group(), checkerRing=new T.Group();
+      makerRing.add(new T.Mesh(new T.TorusGeometry(.23,.009,6,64),second));
+      checkerRing.add(new T.Mesh(new T.TorusGeometry(.17,.009,6,64),detail));
+      for(let i=0;i<24;i++){
+        const tickMark=new T.Mesh(unitBox,second), a=i/24*Math.PI*2;
+        tickMark.scale.set(.008,i%6?.025:.045,.01);
+        tickMark.position.set(Math.cos(a)*.255,Math.sin(a)*.255,0); tickMark.rotation.z=a-Math.PI/2;
+        makerRing.add(tickMark);
       }
-      seal.add(trace([[-.06,-.01],[-.01,-.06],[.085,.05]],detail).mesh);
+      for(let i=0;i<12;i++){
+        const tickMark=new T.Mesh(unitBox,detail), a=i/12*Math.PI*2;
+        tickMark.scale.set(.008,.024,.01);
+        tickMark.position.set(Math.cos(a)*.145,Math.sin(a)*.145,0); tickMark.rotation.z=a-Math.PI/2;
+        checkerRing.add(tickMark);
+      }
+      const maker=new T.Mesh(traceGlowGeometry,second); maker.position.set(0,.23,0); makerRing.add(maker);
+      const checker=new T.Mesh(traceGlowGeometry,detail); checker.position.set(0,.17,0); checkerRing.add(checker);
+      const shield=[[-.09,.07],[0,.1],[.09,.07],[.08,-.01],[.04,-.06],[0,-.09],[-.04,-.06],[-.08,-.01],[-.09,.07]];
+      const outline=polyline(shield,detail,.009).mesh;
+      const check=polyline([[-.035,-.005],[-.005,-.035],[.05,.03]],second,.011).mesh;
+      seal.add(makerRing,checkerRing,outline,check);
       preview.add(seal);
+      tick=time=>{
+        makerRing.rotation.z=time*.55; checkerRing.rotation.z=-time*.85;
+        // The seal flares when maker and checker meet at the top: both approvals recorded.
+        const meet=Math.cos(makerRing.rotation.z)*.5+Math.cos(checkerRing.rotation.z)*.5;
+        check.scale.setScalar(1+.35*Math.max(0,meet-.8)*5);
+        seal.rotation.y=Math.sin(time*.6)*.35;
+      };
     } else {
-      const waveform = trace(heartbeat,detail);
-      runnerPath = waveform.path;
-      runner = new T.Mesh(traceGlowGeometry,detail);
+      const waveform = polyline(heartbeat,detail);
+      const runner = new T.Mesh(traceGlowGeometry,detail);
       preview.add(waveform.mesh,runner);
+      tick=(time,glow,beat,beatLight)=>{
+        waveform.path.getPointAt(beat,runner.position);
+        runner.scale.setScalar(.45+beatLight*.85);
+      };
     }
     scene.add(crown);
-    return {crown,glass,rim,face,detail,backlight,runner,runnerPath,seal,glow:0};
+    return {crown,glass,rim,face,detail,second,fades,backlight,tick,glow:0};
   }
 
   const hubs = chapters.map((chapter,index) => {
     const center = vector(2.5 + Math.sin(index*1.65)*1.2, Math.cos(index*1.43)*1.05, -11-index*12);
     const emblem = makeEmblem(identities[index],index);
+    emblem.lightFalloff = 0;
     emblem.crown.position.copy(center);
     const button = document.createElement('button');
     button.type = 'button';
@@ -304,44 +438,64 @@ window.atwPace=window.atwPace||(()=>{
     return {center,button,chapter,id:index+1,shown:false,...emblem};
   });
 
-  function silk(lines, strength, hub=0, previousHub=0) {
-    const position=[], tension=[], power=[], owners=[];
+  function silk(lines, strength, hub=0, previousHub=0, thickness=1, kind=1) {
+    const position=[], tip=[], side=[], end=[], tension=[], tipTension=[], index=[];
+    let vertex=0, segments=0;
     for (const points of lines) {
+      const last=points.length-1;
       for (let i=1;i<points.length;i++) {
-        for (const j of [i-1,i]) {
-          position.push(points[j].x,points[j].y,points[j].z);
-          tension.push(Math.sin(Math.PI*j/(points.length-1)));
-          power.push(strength);
-          owners.push(hub);
+        const a=points[i-1], b=points[i];
+        const ta=Math.sin(Math.PI*(i-1)/last), tb=Math.sin(Math.PI*i/last);
+        for (const [p,q,tp,tq,e] of [[a,b,ta,tb,0],[b,a,tb,ta,1]]) for (const s of [-1,1]) {
+          position.push(p.x,p.y,p.z); tip.push(q.x,q.y,q.z);
+          side.push(s); end.push(e); tension.push(tp); tipTension.push(tq);
         }
+        index.push(vertex,vertex+1,vertex+2,vertex,vertex+2,vertex+3);
+        vertex+=4; segments++;
       }
     }
+    const fill=value=>new T.BufferAttribute(new Float32Array(vertex).fill(value),1);
     const geometry=new T.BufferGeometry();
+    geometry.setIndex(index);
     geometry.setAttribute('position',new T.Float32BufferAttribute(position,3));
+    geometry.setAttribute('tip',new T.Float32BufferAttribute(tip,3));
+    geometry.setAttribute('side',new T.Float32BufferAttribute(side,1));
+    geometry.setAttribute('end',new T.Float32BufferAttribute(end,1));
     geometry.setAttribute('tension',new T.Float32BufferAttribute(tension,1));
-    geometry.setAttribute('strength',new T.Float32BufferAttribute(power,1));
-    geometry.setAttribute('hub',new T.Float32BufferAttribute(owners,1));
-    geometry.setAttribute('previousHub',new T.BufferAttribute(new Float32Array(owners.length).fill(previousHub),1));
-    const strands=new T.LineSegments(geometry,silkMaterial);
+    geometry.setAttribute('tipTension',new T.Float32BufferAttribute(tipTension,1));
+    geometry.setAttribute('strength',fill(strength));
+    geometry.setAttribute('hub',fill(hub));
+    geometry.setAttribute('previousHub',fill(previousHub));
+    geometry.setAttribute('thickness',fill(thickness));
+    geometry.setAttribute('kind',fill(kind));
+    geometry.userData.segments=segments;
+    const strands=new T.Mesh(geometry,silkMaterial);
+    strands.frustumCulled=false;
     scene.add(strands);
     return strands;
   }
 
-  const dew=[];
+  const dew=[], beads=[];
   const finalCenter=vector(0,0,-74);
   const finalThread=new T.LineCurve3(hubs.at(-1).center,finalCenter);
-  const finalSilk=silk([finalThread.getPoints(36)],.4,5).geometry;
+  const finalSilk=silk([finalThread.getPoints(36)],.4,5,0,1.9,0).geometry;
   const engaged=silk(Array.from({length:8},(_,i)=>{
     const angle=i*Math.PI/4;
     return new T.LineCurve3(finalCenter,vector(Math.cos(angle)*2.4,Math.sin(angle)*2.1,-74)).getPoints(12);
-  }),.24).geometry;
+  }),.24,0,0,1.5,0).geometry;
   const centerGlow=new T.Mesh(new T.TorusGeometry(.55,.012,6,48),
     new T.MeshBasicMaterial({color:teal,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
   centerGlow.position.copy(finalCenter);
   centerGlow.visible=false;
   scene.add(centerGlow);
-  engaged.setDrawRange(0,0);
-  finalSilk.setDrawRange(0,0);
+  const pulseRings=[0xC87D4B,0x14B8A6].map(color=>{
+    const ring=new T.Mesh(new T.TorusGeometry(1,.012,6,128),
+      new T.MeshBasicMaterial({color,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending}));
+    ring.position.copy(finalCenter); ring.visible=false; scene.add(ring);
+    return ring;
+  });
+  unspool(engaged,0);
+  unspool(finalSilk,0);
   const webCenters=[vector(2.3,.5,0),...hubs.map(hub=>hub.center),finalCenter];
   webCenters.forEach((center,layer) => {
     const spokes=12, rings=8;
@@ -353,23 +507,34 @@ window.atwPace=window.atwPace||(()=>{
     };
     const radial=Array.from({length:spokes},(_,ray)=>
       Array.from({length:19},(_,step)=>point(ray,step*.57)));
-    silk(radial,layer===0?.23:.16,layer<6?layer:0);
+    silk(radial,layer===0?.25:.18,layer<6?layer:0,0,2.3,0);
     const curves=[];
     for(let ring=1;ring<=rings;ring++){
       const radius=ring*1.19;
       for(let ray=0;ray<spokes;ray++){
         const a=point(ray,radius), b=point(ray+1,radius+.10);
-        const curve=Array.from({length:9},(_,i)=>{
-          const t=i/8;
+        // Viscid capture thread: a catenary that sags under gravity between the spokes.
+        const span=a.distanceTo(b), sag=.045+.05*span;
+        const curve=Array.from({length:11},(_,i)=>{
+          const t=i/10, arch=4*t*(1-t);
           const p=a.clone().lerp(b,t);
-          p.lerp(center,.14*Math.sin(Math.PI*t));
+          p.lerp(center,.05*arch);
+          p.y-=sag*arch*(1-.25*Math.abs(Math.cos(ray/spokes*Math.PI*2+layer*.24)));
           return p;
         });
         curves.push(curve);
-        if((ray+ring+layer)%3===0) dew.push(curve[(ray+ring)%7+1]);
+        // Dew condenses along the sticky spiral in uneven beads.
+        const seed=layer*977+ring*61+ray*7;
+        for(let k=0;k<3;k++){
+          if(hash(seed+k*3.1)>.5)continue;
+          const t=.1+.8*hash(seed+k*5.7), f=t*10, i0=Math.floor(f);
+          const at=curve[i0].clone().lerp(curve[Math.min(10,i0+1)],f-i0);
+          beads.push({at,tension:4*t*(1-t),size:.007+.015*hash(seed+k*9.3)**2});
+          if(k===0&&(ray+ring+layer)%2===0) dew.push(at);
+        }
       }
     }
-    silk(curves,layer===0?.23:.19,layer<6?layer:0);
+    silk(curves,layer===0?.22:.18,layer<6?layer:0,0,1.05,1);
   });
 
   const connections=hubs.map((hub,index)=>{
@@ -383,33 +548,31 @@ window.atwPace=window.atwPace||(()=>{
     // Interleave the five strands so they tension together.
     const sections=[];
     for(let i=1;i<paths[0].length;i++) for(const path of paths) sections.push(path.slice(i-1,i+1));
-    const connection=silk(sections,.38,hub.id,index);
+    const connection=silk(sections,.38,hub.id,index,1.6,0);
     connection.geometry.attributes.tension.array.fill(.8);
-    connection.geometry.setDrawRange(0,0);
+    connection.geometry.attributes.tipTension.array.fill(.8);
+    unspool(connection.geometry,0);
     return connection.geometry;
   });
 
   const glints = new T.BufferGeometry().setFromPoints(dew);
   glints.setAttribute('seed',new T.Float32BufferAttribute(dew.map((_,i)=>(i*.6180339)%1),1));
+  glints.setAttribute('beadTension',new T.Float32BufferAttribute(dew.map(()=>.8),1));
   const glintsDraw=new T.Points(glints,new T.ShaderMaterial({
     uniforms:{clock:uniforms.clock, density:{value:1}, pointer:uniforms.pointer, pluck:uniforms.pluck,
       strike:uniforms.strike, aspect:uniforms.aspect, aperture:uniforms.aperture},
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
-      attribute float seed; uniform float clock,density,strike,aspect;
-      uniform vec2 pointer,pluck; uniform vec4 aperture;
+      attribute float seed, beadTension; uniform float density; uniform vec4 aperture;
       varying float shine, blur;
+      ${MOTION}
       void main(){
-        vec4 view=modelViewMatrix*vec4(position,1.);
+        vec4 view=modelViewMatrix*vec4(position+breeze(position,beadTension),1.);
         float depth=-view.z;
-        // Beads ride the same pluck wave as the silk and catch extra light near the cursor.
+        // Glints ride the same breeze and pluck wave as the silk and catch extra light near the cursor.
         vec4 clip=projectionMatrix*view;
-        vec2 screen=clip.xy/max(.01,clip.w), metric=vec2(aspect,1.);
-        float nearPointer=exp(-22.*length((screen-pointer)*metric));
-        float nearStrike=exp(-14.*length((screen-pluck)*metric));
-        float age=max(0.,clock-strike);
-        float wave=sin(age*27.-length((screen-pluck)*metric)*32.)*exp(-age*3.8);
-        clip.y+=clip.w*.8*(.033*nearPointer+.13*nearStrike*wave);
+        float nearPointer=nearCursor(clip);
+        clip.y+=ripple(clip,beadTension);
         vec3 gap=position-aperture.xyz; gap.z*=.35;
         float open=smoothstep(aperture.w*.72,aperture.w+.18,length(gap));
         blur=clamp(abs(depth-10.)*.07,0.,1.);
@@ -432,6 +595,38 @@ window.atwPace=window.atwPace||(()=>{
       }`,
   }));
   scene.add(glintsDraw);
+
+  // Dew micro-droplets: instanced clear-coated beads with a thin-film silver-teal rim glint.
+  const beadMaterial=new T.MeshPhysicalMaterial({
+    color:0x9fb8c6, roughness:.04, metalness:0, clearcoat:1, clearcoatRoughness:.02,
+    iridescence:1, iridescenceIOR:1.33, iridescenceThicknessRange:[160,540],
+    emissive:0x6fd6c8, emissiveIntensity:.04, transparent:true, opacity:.62, depthWrite:false,
+  });
+  beadMaterial.onBeforeCompile=shader=>{
+    for(const key of ['clock','pointer','pluck','strike','aspect','aperture'])shader.uniforms[key]=uniforms[key];
+    shader.vertexShader='attribute float beadTension;\nuniform vec4 aperture;\n'+MOTION+'\n'+shader.vertexShader.replace('#include <project_vertex>',`
+      vec3 beadWorld=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).xyz;
+      vec3 beadGap=beadWorld-aperture.xyz; beadGap.z*=.35;
+      transformed*=smoothstep(aperture.w*.72,aperture.w+.18,length(beadGap));
+      #include <project_vertex>
+      mvPosition.xyz+=(viewMatrix*vec4(breeze(beadWorld,beadTension),0.)).xyz;
+      gl_Position=projectionMatrix*mvPosition;
+      gl_Position.y+=ripple(gl_Position,beadTension);`);
+  };
+  const beadMesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),beadMaterial,beads.length);
+  {
+    const place=new T.Object3D(), tensions=new Float32Array(beads.length);
+    beads.forEach((bead,i)=>{
+      place.position.copy(bead.at);
+      place.scale.set(bead.size,bead.size*1.12,bead.size);
+      place.updateMatrix();
+      beadMesh.setMatrixAt(i,place.matrix);
+      tensions[i]=bead.tension;
+    });
+    beadMesh.geometry.setAttribute('beadTension',new T.InstancedBufferAttribute(tensions,1));
+    beadMesh.frustumCulled=false;
+  }
+  scene.add(beadMesh);
 
   scene.add(new T.HemisphereLight(0xdce2ec,0x482618,2.05));
   const edgeLight=new T.DirectionalLight(0xd7e8ff,2.4);
@@ -518,6 +713,8 @@ window.atwPace=window.atwPace||(()=>{
     joint(eyes,.43,side*.055,.13,.019,.019,.019);
     palps.push(joint(copperShell,.48,side*.13,.01,.116,.039,.052));
   }
+  const spinnerets=[joint(copperShell,-.745,.026,-.035,.032,.022,.024),joint(copperShell,-.745,-.026,-.035,.032,.022,.024)];
+  const abdomenRest=abdomen.position.clone();
   const legs=[];
   for(const side of [-1,1]) for(let i=0;i<4;i++){
     const hip=vector(.35-i*.18,side*.13,0);
@@ -535,26 +732,108 @@ window.atwPace=window.atwPace||(()=>{
     mesh.scale.set(radius,delta.length(),radius);
     mesh.quaternion.setFromUnitVectors(up,delta.normalize());
   }
-  let gait=0;
+  let gait=0, stride=0;
   const lastPosition=vector(0,0,0);
-  function stepSpider(time, weaving) {
+  // Alternating tetrapod gait: L1 R2 L3 R4 swing while R1 L2 R3 L4 stay planted, then the sets swap.
+  // Stance feet slide back at body speed (gripping the silk); swing feet lift clear and reach forward.
+  function stepSpider(cycle, weaving, speed) {
+    stride+=((weaving?.06:clamp(.1+speed*2.4,.1,.3))-stride)*.15;
     for(const leg of legs){
       const {side,i,hip,upper,lower,knee}=leg;
-      const phase=time+i*1.72+(side===1?Math.PI:0);
-      const reach=weaving?(i<2?.13:.035):.23;
-      foot.set(hip.x+(.5-i*.29)+reach*Math.cos(phase),
-        side*(.83+.23*Math.sin((i+.35)*.8)),-.22+reach*Math.max(0,Math.sin(phase)));
+      const set=(i+(side>0?1:0))%2;
+      const u=(((cycle/(Math.PI*2))+set*.5)%1+1)%1;
+      const reach=weaving&&i<2?.12:stride*(1-.12*i);
+      let along, lift;
+      if(u<.5){ along=reach*(1-4*u); lift=0; }
+      else { const s=(u-.5)*2; along=-reach+2*reach*ease(s); lift=Math.sin(Math.PI*s)*(.1+reach*.55); }
+      foot.set(hip.x+(.5-i*.29)+along, side*(.83+.23*Math.sin((i+.35)*.8)), -.22+lift);
       delta.subVectors(foot,hip);
       const distance=delta.length(), fore=.64, hind=.77;
       delta.multiplyScalar(1/distance);
-      const along=(fore*fore-hind*hind+distance*distance)/(2*distance);
+      const span=(fore*fore-hind*hind+distance*distance)/(2*distance);
       bend.set(.16,side*.08,1).addScaledVector(delta,-delta.dot(bend)).normalize();
-      kneePos.copy(hip).addScaledVector(delta,along)
-        .addScaledVector(bend,Math.sqrt(Math.max(.01,fore*fore-along*along)));
+      kneePos.copy(hip).addScaledVector(delta,span)
+        .addScaledVector(bend,Math.sqrt(Math.max(.01,fore*fore-span*span)));
       knee.position.copy(kneePos);
       boneBetween(upper,hip,kneePos,.035);
       boneBetween(lower,kneePos,foot,.024);
     }
+    // Body rides the gait: two bobs per cycle, abdomen counter-sways and pumps while spinning.
+    const bob=Math.sin(cycle*2);
+    thorax.position.z=.012*bob;
+    abdomen.position.set(abdomenRest.x-.01*Math.cos(cycle*2),abdomenRest.y+.018*Math.sin(cycle),abdomenRest.z+.016*bob);
+    abdomen.rotation.set(.05*Math.sin(cycle),-.06*bob,.08*Math.sin(cycle));
+  }
+
+  // Silk filament: a luminous dragline paid out from the spinnerets, plus the bridging thread to the stitch being woven.
+  const TRAIL=30;
+  const filamentGeometry2=new T.BufferGeometry();
+  const fP=new Float32Array((TRAIL+2)*12), fQ=new Float32Array((TRAIL+2)*12), fS=new Float32Array((TRAIL+2)*4), fE=new Float32Array((TRAIL+2)*4), fG=new Float32Array((TRAIL+2)*4);
+  {
+    const order=[];
+    for(let i=0;i<TRAIL+2;i++){const v=i*4;order.push(v,v+1,v+2,v,v+2,v+3);for(let k=0;k<4;k++){fS[v+k]=k%2?1:-1;fE[v+k]=k<2?0:1;}}
+    filamentGeometry2.setIndex(order);
+  }
+  const fPosition=new T.BufferAttribute(fP,3).setUsage(T.DynamicDrawUsage), fTip=new T.BufferAttribute(fQ,3).setUsage(T.DynamicDrawUsage), fGlow=new T.BufferAttribute(fG,1).setUsage(T.DynamicDrawUsage);
+  filamentGeometry2.setAttribute('position',fPosition);
+  filamentGeometry2.setAttribute('tip',fTip);
+  filamentGeometry2.setAttribute('side',new T.BufferAttribute(fS,1));
+  filamentGeometry2.setAttribute('end',new T.BufferAttribute(fE,1));
+  filamentGeometry2.setAttribute('glow',fGlow);
+  const dragline=new T.Mesh(filamentGeometry2,new T.ShaderMaterial({
+    transparent:true, depthWrite:false, blending:T.AdditiveBlending, side:T.DoubleSide,
+    uniforms:{resolution:uniforms.resolution, pixelRatio:uniforms.pixelRatio, clock:uniforms.clock},
+    vertexShader:`
+      attribute vec3 tip; attribute float side, end, glow;
+      uniform vec2 resolution; uniform float pixelRatio;
+      varying float vGlow, vEdge;
+      void main(){
+        vec4 c=projectionMatrix*modelViewMatrix*vec4(position,1.), o=projectionMatrix*modelViewMatrix*vec4(tip,1.);
+        vec2 d=o.xy/max(.01,o.w)*resolution-c.xy/max(.01,c.w)*resolution;
+        d=length(d)>1e-4?normalize(d):vec2(1.,0.);
+        vec2 n=vec2(-d.y,d.x)*(end<.5?1.:-1.);
+        c.xy+=n*side*(1.2+1.6*glow)*pixelRatio/resolution*c.w;
+        vGlow=glow; vEdge=side; gl_Position=c;
+      }`,
+    fragmentShader:`
+      varying float vGlow, vEdge; uniform float clock;
+      void main(){
+        float core=1.-vEdge*vEdge;
+        vec3 tone=mix(vec3(.78,.9,1.),vec3(1.),core*core);
+        gl_FragColor=vec4(tone,core*vGlow*(.85+.15*sin(clock*9.)));
+        #include <colorspace_fragment>
+      }`,
+  }));
+  dragline.frustumCulled=false;
+  scene.add(dragline);
+  const trail=[];
+  const spinneret=vector(0,0,0), stitchHead=vector(0,0,0);
+  function setStrand(i,a,b,ga,gb){
+    for(let k=0;k<4;k++){
+      const v=(i*4+k)*3, here=k<2?a:b, there=k<2?b:a;
+      fP[v]=here.x;fP[v+1]=here.y;fP[v+2]=here.z;fQ[v]=there.x;fQ[v+1]=there.y;fQ[v+2]=there.z;
+      fG[i*4+k]=k<2?ga:gb;
+    }
+  }
+  function updateDragline(active, bridge) {
+    spider.updateMatrixWorld();
+    spinneret.set(-.79,0,-.05);
+    spider.localToWorld(spinneret);
+    if(!trail.length||trail[0].distanceToSquared(spinneret)>.0064){
+      trail.unshift(spinneret.clone());
+      if(trail.length>TRAIL)trail.pop();
+    }
+    let n=0;
+    if(active){
+      setStrand(n++,spinneret,trail[0],.95,.95);
+      for(let i=0;i+1<trail.length&&n<TRAIL;i++){
+        const fade=Math.pow(1-(i+1)/TRAIL,1.6)*.85;
+        setStrand(n++,trail[i],trail[i+1],Math.pow(1-i/TRAIL,1.6)*.85,fade);
+      }
+      if(bridge) setStrand(n++,spinneret,stitchHead,1,.7);
+    }
+    fPosition.needsUpdate=fTip.needsUpdate=fGlow.needsUpdate=true;
+    filamentGeometry2.setDrawRange(0,n*6);
   }
 
   const letterTargets=letters.map(()=>({x:0,y:0}));
@@ -581,8 +860,9 @@ window.atwPace=window.atwPace||(()=>{
           center.z-.16*radius*Math.sin(twist));
       });
     });
-    const mesh=silk(curves,.28,hub.id);
-    mesh.geometry.setDrawRange(0,0);
+    const mesh=silk(curves,.28,hub.id,0,1.15,1);
+    unspool(mesh.geometry,0);
+    mesh.geometry.userData.points=curves.flatMap(curve=>curve.slice(1));
     return mesh.geometry;
   });
 
@@ -606,12 +886,35 @@ window.atwPace=window.atwPace||(()=>{
     }
   }
 
+  // Screen-space clearance: whatever the depth difference, the spider (legs included) never overlaps an emblem
+  // on screen. Inside the keep-out disc (medallion radius + .75) it is lifted onto the upper rim.
+  const clearProbe=vector(0,0,0), hubProbe=vector(0,0,0);
+  function screenClear(point) {
+    const focal=height/(2*Math.tan(T.MathUtils.degToRad(camera.fov)/2));
+    const body=spider.scale.x;
+    for(let pass=0;pass<2;pass++)for(const hub of hubs){
+      const fade=clamp(hub.lightFalloff*(1-(hub.veil??0))/.2,0,1);
+      if(fade<=0)continue;
+      hubProbe.copy(hub.crown.position).applyMatrix4(camera.matrixWorldInverse);
+      clearProbe.copy(point).applyMatrix4(camera.matrixWorldInverse);
+      const hubDepth=-hubProbe.z, depth=-clearProbe.z;
+      if(hubDepth<.6||depth<.6)continue;
+      const r=medallionRadius*hub.crown.scale.x;
+      const need=Math.max((r+.75)*focal/hubDepth, r*focal/hubDepth+1.1*body*focal/depth);
+      const cx=hubProbe.x/hubDepth*focal, cy=hubProbe.y/hubDepth*focal;
+      const sx=clearProbe.x/depth*focal, sy=clearProbe.y/depth*focal;
+      const dx=sx-cx;
+      if(Math.abs(dx)>=need)continue;
+      const floor=cy+Math.sqrt(need*need-dx*dx);
+      if(sy<floor) point.y+=(floor-sy)*fade*depth/focal;
+    }
+  }
   const screenPoint=vector(0,0,0), traveler=vector(0,0,0), aim=vector(0,0,0), projected=vector(0,0,0);
   let heading=0, angularVelocity=0;
   let width=1,height=1,scrollEnd=1, progress=0, targetProgress=0;
   let hovered=-1,pinned=-1,selected=-1,frame=0,last=0,time=0,paused=false,contextLost=false;
-  const pace=atwPace(w=>w<=768?1.5:1.6);
-  const applyRatio=()=>{renderer.setPixelRatio(pace.ratio(width,height));renderer.setSize(width,height,false);glintsDraw.material.uniforms.density.value=renderer.getPixelRatio();};
+  const pace=atwPace(w=>w<=768?1.75:2.25);
+  const applyRatio=()=>{renderer.setPixelRatio(pace.ratio(width,height));renderer.setSize(width,height,false);const ratio=renderer.getPixelRatio();glintsDraw.material.uniforms.density.value=ratio;uniforms.pixelRatio.value=ratio;uniforms.resolution.value.set(width*ratio,height*ratio);};
   pace.onChange=applyRatio;
   let previousPointerTime=-100, litHub=-1;
   function updateSelection() {
@@ -684,15 +987,28 @@ window.atwPace=window.atwPace||(()=>{
     progress=moving?progress+(targetProgress-progress)*(1-Math.pow(.94,dt*60)):targetProgress;
     if(Math.abs(targetProgress-progress)<.0002)progress=targetProgress;
     const approach=ease((progress-.85)/.15);
-    finalSilk.setDrawRange(0,2*Math.floor(36*approach));
-    engaged.setDrawRange(0,approach>.99?engaged.attributes.position.count:0);
+    unspool(finalSilk,approach);
+    unspool(engaged,approach>.99?1:0);
     centerGlow.visible=approach>.83;
     centerGlow.material.opacity=ease((approach-.83)/.17)*(.32+.25*Math.sin(time*3.1)**2);
+    // PULSE: a 72 BPM lub-dub. Each beat sends a light ring out through the finished web.
+    const beat=(time*72/60)%1;
+    const heartbeatLight=moving?Math.exp(-((beat-.10)**2)/.0012)+.48*Math.exp(-((beat-.34)**2)/.002):0;
     const tension=engaged.attributes.strength;
     if(approach>.99){
-      tension.array.fill(.25+.13*Math.sin(time*3.1));
+      tension.array.fill(.22+.2*heartbeatLight);
       tension.needsUpdate=true;
     }
+    const beatAge=beat<.34?beat-.10:beat-.34;
+    uniforms.beatOrigin.value.copy(finalCenter);
+    uniforms.beatRadius.value=beatAge<0?-10:.6+beatAge*14;
+    uniforms.beatLevel.value=approach>.8&&moving?ease((approach-.8)/.2)*Math.exp(-Math.max(0,beatAge)*2.2)*(beat<.34?1:.6):0;
+    pulseRings.forEach((ring,i)=>{
+      const age=((beat-(i?.34:.10))%1+1)%1;
+      ring.visible=uniforms.beatLevel.value>0||(approach>.8&&!moving);
+      ring.scale.setScalar(.7+age*13);
+      ring.material.opacity=ease((approach-.8)/.2)*(i?.32:.55)*Math.exp(-age*3.2)*(moving?1:.4);
+    });
     const path=routeParameter(progress);
     const spiderPath=routeParameter(clamp(progress+.055,0,1));
     const ahead=clamp(progress+.08,0,1);
@@ -700,21 +1016,30 @@ window.atwPace=window.atwPace||(()=>{
     else route.getPoint(routeParameter(ahead),holeCenter);
     const opening=2.9*ease((progress-.085)/.08)*(1-ease((progress-.92)/.08));
     uniforms.aperture.value.set(holeCenter.x,holeCenter.y,holeCenter.z,opening);
+    let weavingStitch=false;
     stitches.forEach((geometry,i)=>{
       const start=(i+.63)/6;
       const completed=ease((spiderPath-start)/.11);
-      geometry.setDrawRange(0,2*Math.floor(geometry.attributes.position.count*completed/2));
+      unspool(geometry,completed);
+      if(completed>0&&completed<1){
+        const points=geometry.userData.points;
+        stitchHead.copy(points[Math.min(points.length-1,Math.floor(points.length*completed))]);
+        weavingStitch=true;
+      }
     });
     route.getPoint(path,aim);
     const mobile=width<700;
-    camera.position.set(aim.x-(mobile?.28:camera.aspect*1.16),aim.y-(mobile?2.35:0),aim.z+10.8);
+    // Scroll zoom: pull back to reveal the web between systems, push in as each emblem arrives.
+    const leg=(path*6)%1, travel=Math.sin(Math.PI*leg)*(progress>.02&&progress<.97?1:0);
+    camera.fov=45+5*travel;
+    camera.updateProjectionMatrix();
+    camera.position.set(aim.x-(mobile?.28:camera.aspect*1.16),aim.y-(mobile?2.35:0),aim.z+10.8+2.6*travel);
     camera.rotation.set(mobile?.025:0,0,0);
     camera.updateMatrixWorld();
     for(let i=0;i<hubs.length;i++){
       const hub=hubs[i];
       const weave=ease((progress-(stops[i]+.035))/(stops[i+1]-stops[i]));
-      const geometry=connections[i];
-      geometry.setDrawRange(0,2*Math.floor(geometry.attributes.position.count*weave/2));
+      unspool(connections[i],weave);
       if(hub.id===5) finalThread.getPoint(approach,hub.crown.position);
       const distance=camera.position.z-hub.crown.position.z;
       hub.lightFalloff=(1-ease((distance-16)/15))*ease((distance-5.3)/3);
@@ -752,7 +1077,7 @@ window.atwPace=window.atwPace||(()=>{
     }else{
       route.getPoint(spiderPath,traveler);
     }
-    if(!assembling) clearEmblems(traveler);
+    if(!assembling){ clearEmblems(traveler); screenClear(traveler); }
     const vx=traveler.x-spider.position.x,vy=traveler.y-spider.position.y;
     if(vx*vx+vy*vy>.000006){
       const turn=Math.atan2(vy,vx)-heading;
@@ -761,7 +1086,7 @@ window.atwPace=window.atwPace||(()=>{
     }else angularVelocity*=Math.exp(-dt*8);
     if(moving)heading+=angularVelocity*dt;
     spider.position.lerp(traveler,moving?1-Math.pow(.81,dt*60):1);
-    if(!assembling) clearEmblems(spider.position);
+    if(!assembling){ clearEmblems(spider.position); screenClear(spider.position); }
     // Hover takes priority over a scroll arrival. Use the existing spider route
     // so ignition never changes the camera, the spider, or the web geometry.
     const nearest = hubs.reduce((closest,hub) => {
@@ -779,9 +1104,6 @@ window.atwPace=window.atwPace||(()=>{
       }
     }
     if(active) uniforms.medallionOrigin.value.copy(active.crown.position);
-    const beat = (time*72/60)%1;
-    const heartbeatLight = moving ? Math.exp(-((beat-.10)**2)/.0012)
-      + .48*Math.exp(-((beat-.34)**2)/.002) : 0;
     const damping = moving ? 1-Math.pow(.92,dt*60) : 1;
     for(const hub of hubs){
       hub.glow = T.MathUtils.lerp(hub.glow,Number(hub===active),damping);
@@ -791,16 +1113,13 @@ window.atwPace=window.atwPace||(()=>{
       hub.crown.rotation.set(.10,Math.sin(time*.78+hub.id)*.17,.025);
       hub.crown.scale.setScalar(1+.12*hub.glow);
       hub.crown.visible = opacity>.008;
-      hub.glass.opacity = hub.face.opacity = hub.rim.opacity = hub.detail.opacity = opacity;
+      for(const material of hub.fades) material.opacity = opacity;
       hub.backlight.uniforms.level.value = opacity*(.16+.5*hub.glow+beatLight*.25);
       hub.face.emissiveIntensity = .35+.90*hub.glow;
       hub.rim.emissiveIntensity = .08+.7*hub.glow;
       hub.detail.emissiveIntensity = .35+.90*hub.glow + beatLight*.55;
-      if(hub.runner) {
-        hub.runnerPath.getPointAt(hub.id===5 ? beat : (time*.55)%1,hub.runner.position);
-        if(hub.id===5) hub.runner.scale.setScalar(.45+beatLight*.85);
-      }
-      if(hub.seal) hub.seal.rotation.y = time*.82;
+      hub.second.emissiveIntensity = .3+.6*hub.glow;
+      if(hub.crown.visible) hub.tick(time,hub.glow,beat,beatLight);
     }
     spider.scale.setScalar(mobile?.72:1);
     const tracking=Math.abs(pointer.x)<=1&&Math.abs(pointer.y)<=1;
@@ -809,12 +1128,19 @@ window.atwPace=window.atwPace||(()=>{
     const look=tracking?clamp(Math.sin(cursorHeading),-.7,.7):0;
     spider.rotation.set(.13,0,heading);
     thorax.rotation.z=look*.29;
-    palps.forEach((palp,i)=>{palp.rotation.z=look*.62+(i?1:-1)*Math.sin(time*3.1)*.16;});
+    // Pedipalps tap the silk alternately, faster while walking.
+    palps.forEach((palp,i)=>{
+      palp.rotation.z=look*.62+(i?1:-1)*Math.sin(time*3.1)*.16;
+      palp.position.z=.01+.035*Math.max(0,Math.sin(gait*2+(i?Math.PI:0)));
+    });
     const weaving=approach>.98;
     const travelled=Math.min(.5,spider.position.distanceTo(lastPosition));
     lastPosition.copy(spider.position);
     if(moving)gait+=weaving?dt*3.1:travelled*16+dt*.35;
-    stepSpider(gait,weaving);
+    stepSpider(gait,weaving,dt>0?travelled/dt*.02:0);
+    spinnerets.forEach((gland,i)=>gland.scale.set(.032+.006*Math.sin(time*7+i),.022,.024));
+    if(weaving) stitchHead.copy(finalCenter);
+    updateDragline(!assembling&&!reduced.matches, weavingStitch||weaving);
     let strands=0;
     for(let i=0;i<letters.length;i++){
       const p=ease((reveal-.48-i*.32)/.83);
@@ -840,7 +1166,20 @@ window.atwPace=window.atwPace||(()=>{
     renderer.render(scene,camera);
     pace.mark(now,dt);
     if(!page.dataset.webReady)page.dataset.webReady='true';
+    page.webProbe=webProbe;
     if(moving)invalidate();
+  }
+  // Read-only geometry probe for automated checks: screen-space gap (px) between the spider body and each visible emblem rim.
+  function webProbe() {
+    const focal=height/(2*Math.tan(T.MathUtils.degToRad(camera.fov)/2));
+    clearProbe.copy(spider.position).applyMatrix4(camera.matrixWorldInverse);
+    const depth=-clearProbe.z, sx=clearProbe.x/depth*focal, sy=clearProbe.y/depth*focal;
+    return hubs.filter(hub=>hub.crown.visible&&hub.lightFalloff*(1-(hub.veil??0))>.5).map(hub=>{
+      hubProbe.copy(hub.crown.position).applyMatrix4(camera.matrixWorldInverse);
+      const hd=-hubProbe.z, r=medallionRadius*hub.crown.scale.x*focal/hd;
+      const gap=Math.hypot(sx-hubProbe.x/hd*focal,sy-hubProbe.y/hd*focal)-r-.47*spider.scale.x*focal/depth;
+      return {id:hub.id,gap:Math.round(gap),rim:Math.round(r)};
+    });
   }
   function invalidate() {
     if(!frame&&!document.hidden&&!contextLost)frame=requestAnimationFrame(draw);
