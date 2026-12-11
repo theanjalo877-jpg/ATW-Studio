@@ -316,7 +316,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     shader.fragmentShader = 'varying float glassHeight; uniform vec3 pitchBlack, sapphire;\n' + shader.fragmentShader;
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
-      float blue = 1.0 - smoothstep(.06, .35, glassHeight);
+      float blue = 1.0 - smoothstep(.06, ${story ? '.46' : '.35'}, glassHeight);
       diffuseColor.rgb = mix(pitchBlack, sapphire, blue);
     `).replace('#include <opaque_fragment>', `
       float edge = pow(1.0 - max(dot(normal, normalize(vViewPosition)), 0.0), 5.0);
@@ -325,6 +325,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       outgoingLight = outgoingLight - specular + specular * mix(.21, .62, edge);
       outgoingLight += vec3(.025, .032, .044) * edge;
       outgoingLight += vec3(.0065, .018, .044) * blueGlow * (.24 + edge * 1.35);
+      ${story ? 'outgoingLight += vec3(.30, .40, .55) * pow(edge, 14.0) * .55;' : ''}
       diffuseColor.a = clamp(.99 - blue * .61 + edge * .28, .30, 1.0);
       #include <opaque_fragment>
     `);
@@ -551,7 +552,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   });
   const cut = new T.LatheGeometry(capLathe,192);
   const cutPoints = cut.attributes.position;
-  for (let i = 0; i < cutPoints.count; i++) {
+  // On the After Hours page the closure stays a smooth, unfaceted satin-black monolith.
+  for (let i = 0; i < (story ? 0 : cutPoints.count); i++) {
     const x = cutPoints.getX(i), z = cutPoints.getZ(i);
     const slice = Math.PI / 4;
     const face = ((Math.atan2(x,z) + Math.PI * 2 + slice / 2) % slice) - slice / 2;
@@ -561,10 +563,10 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   }
   cut.computeVertexNormals();
   const stopper = new T.MeshPhysicalMaterial({
-    color:0x111317, metalness:story ? .16 : .94,
-    roughness:story ? .085 : .24, ior:1.58, clearcoat:.85,
-    transmission:story ? .32 : 0, thickness:.28, attenuationDistance:.4,
-    attenuationColor:new T.Color(0x8e8178), clearcoatRoughness:.12, envMapIntensity:2.2,
+    color:story ? 0x0b0c0f : 0x111317, metalness:story ? .35 : .94,
+    roughness:story ? .38 : .24, ior:1.58, clearcoat:story ? .32 : .85,
+    transmission:0, thickness:.28, attenuationDistance:.4,
+    attenuationColor:new T.Color(0x8e8178), clearcoatRoughness:story ? .34 : .12, envMapIntensity:story ? 1.1 : 2.2,
   });
   if (story) {
     const liner = new T.Mesh(new T.CylinderGeometry(.201,.217,.39,56,1,true),
@@ -574,8 +576,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     stopper.onBeforeCompile = shader => {
       shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
         float rim = pow(1. - max(0., dot(normal, normalize(vViewPosition))), 3.5);
-        vec3 split = .5 + .5 * cos(vec3(.1,1.9,3.6) + normal.x * 4. + normal.y * 2.);
-        outgoingLight += .035 * split * rim;
+        outgoingLight += .03 * vec3(.55,.62,.72) * rim;
         #include <opaque_fragment>
       `);
     };
@@ -879,20 +880,110 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     scene.add(silk);
   }
   const footCaustic = story ? new T.Mesh(new T.PlaneGeometry(1.75,1.3),new T.ShaderMaterial({
-    uniforms:{causticTime,causticEnergy}, transparent:true,depthWrite:false,
+    uniforms:{causticTime,causticEnergy,causticPointer:{value:new T.Vector2()},causticFlash:{value:0}}, transparent:true,depthWrite:false,
     vertexShader:'varying vec2 p; void main(){p=uv-.5;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader:`varying vec2 p;
-      uniform float causticTime, causticEnergy;
+      uniform float causticTime, causticEnergy, causticFlash; uniform vec2 causticPointer;
       void main(){
-        float r=length(p*vec2(1.,1.4));
-        float filament=pow(.5+.5*sin(83.*r+2.*sin(20.*p.x-16.*p.y+causticTime)),8.);
+        // Light refracted through the liquid lands on the ledge; the pointer steers the focus and lightning sharpens it.
+        vec2 q=p-causticPointer*vec2(.10,-.07);
+        float r=length(q*vec2(1.,1.4));
+        float filament=pow(.5+.5*sin(83.*r+2.*sin(20.*q.x-16.*q.y+causticTime)),8.);
+        float net=pow(.5+.5*sin(41.*q.x+9.*sin(23.*q.y+causticTime*.7))*sin(37.*q.y-7.*sin(19.*q.x-causticTime*.6)),10.);
         float fade=1.-smoothstep(.05,.49,r);
-        gl_FragColor=vec4(mix(vec3(.25,.41,.65),vec3(.67,.39,.17),smoothstep(-.27,.28,p.x)),filament*fade*(.14+causticEnergy*.14));
+        vec3 tint=mix(vec3(.25,.41,.65),vec3(.67,.39,.17),smoothstep(-.27,.28,q.x));
+        float energy=(.14+causticEnergy*.14)*(filament+net*.55)+causticFlash*(filament*.6+net*.9);
+        gl_FragColor=vec4(mix(tint,vec3(.72,.84,1.),causticFlash*.6),energy*fade);
       }`,
   })) : null;
   if (footCaustic) {
     footCaustic.rotation.x = -Math.PI / 2;
     scene.add(footCaustic,mist);
+  }
+
+  // Exploded flacon: hairline callouts follow each component as the closure lifts along the vertical axis.
+  const callouts = story ? [
+    ['Weighted Satin-Black Monolith Cap','Magnetic architectural closure',() => [1.36 + cap.position.y, .45]],
+    ['Micro-Milled Atomiser Collar','Precision mist dispersion',() => [.93 + atomizer.position.y, .27]],
+    ['Heavy-Base Ink-Sapphire Crystal Flacon','UV-shielding, thick-walled glass',() => [-.95, .66]],
+    ['Extrait de Parfum Concentration','Black cardamom · smoked iris · aged oud',() => [.28, .5]],
+  ] : [];
+  let calloutLayer = null, calloutShown = false;
+  const calloutPoint = new T.Vector3();
+  if (callouts.length) {
+    calloutLayer = document.createElement('div');
+    calloutLayer.className = 'flacon-callouts';
+    calloutLayer.setAttribute('aria-hidden', 'true');
+    calloutLayer.innerHTML = '<svg class="flacon-leaders"></svg>' + callouts.map(([title, detail], i) =>
+      `<p class="flacon-callout"><span>0${i + 1}</span><strong>${title}</strong><em>${detail}</em></p>`).join('');
+    mount.append(calloutLayer);
+    const svg = calloutLayer.firstChild;
+    callouts.forEach(item => {
+      const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
+      const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+      dot.setAttribute('r', '2.4');
+      svg.append(line, dot);
+      item.push(line, dot);
+    });
+  }
+  function updateCallouts() {
+    if (!calloutLayer) return;
+    const show = expansion > .06 && manualAssembly !== false;
+    if (!show) {
+      if (calloutShown) { calloutLayer.style.opacity = '0'; calloutShown = false; }
+      return;
+    }
+    calloutShown = true;
+    calloutLayer.style.opacity = '1';
+    const width = renderer.domElement.clientWidth, height = renderer.domElement.clientHeight;
+    const unit = height * camera.zoom / (camera.top - camera.bottom) * bottle.scale.x;
+    const cards = [...calloutLayer.querySelectorAll('.flacon-callout')];
+    const spots = callouts.map(([, , anchor], i) => {
+      const [y, radius] = anchor();
+      calloutPoint.set(0, y, 0);
+      bottle.localToWorld(calloutPoint).project(camera);
+      const x = (calloutPoint.x + 1) / 2 * width, top = (1 - calloutPoint.y) / 2 * height;
+      return {i, x, y: top, edge: radius * unit};
+    });
+    // Desktop keeps the notes in the quiet column right of the flacon, away from the chapter copy;
+    // phones show one note at a time, for the part nearest the centre of view. Parts out of frame stay unlabelled.
+    const narrow = width < 760;
+    const centre = spots[2].x;
+    const column = Math.min(centre + spots[2].edge + 28, width - 250);
+    const inView = spot => spot.y > 28 && spot.y < height - 40;
+    const focus = narrow ? [...spots].filter(inView).sort((a, b) => Math.abs(a.y - height * .5) - Math.abs(b.y - height * .5))[0] : null;
+    let floor = -Infinity;
+    for (const spot of [...spots].sort((a, b) => a.y - b.y)) {
+      const card = cards[spot.i];
+      const cardHeight = card.offsetHeight || 48;
+      const cardWidth = card.offsetWidth || 200;
+      const [, , , line, dot] = callouts[spot.i];
+      const shown = narrow ? spot === focus : inView(spot) && spot.y < height - 110;
+      const reveal = shown ? smooth((expansion - .12 - (narrow ? 0 : spot.i * .1)) / .3) : 0;
+      card.style.opacity = line.style.opacity = dot.style.opacity = reveal.toFixed(3);
+      card.classList.toggle('is-left', false);
+      card.classList.toggle('is-centred', narrow);
+      if (!shown) continue;
+      let left, top, cx, cy, ax = spot.x + spot.edge * .92, ay = spot.y, elbow;
+      if (narrow) {
+        left = Math.max(12, (width - cardWidth) / 2);
+        top = height - cardHeight - 118;
+        ax = spot.x; cx = width / 2; cy = top - 8;
+        elbow = Math.max(ay + 12, cy - 22);
+        line.setAttribute('points', `${ax.toFixed(1)},${ay.toFixed(1)} ${ax.toFixed(1)},${elbow.toFixed(1)} ${cx.toFixed(1)},${elbow.toFixed(1)} ${cx.toFixed(1)},${cy.toFixed(1)}`);
+      } else {
+        top = Math.max(16, spot.y - cardHeight / 2, floor + 12);
+        top = Math.min(top, height - cardHeight - 104);
+        floor = top + cardHeight;
+        left = Math.min(column, width - cardWidth - 20);
+        cx = left - 6; cy = top + Math.min(18, cardHeight / 2);
+        elbow = Math.max(ax + 14, cx - 26);
+        line.setAttribute('points', `${ax.toFixed(1)},${ay.toFixed(1)} ${elbow.toFixed(1)},${cy.toFixed(1)} ${cx.toFixed(1)},${cy.toFixed(1)}`);
+      }
+      card.style.transform = `translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
+      dot.setAttribute('cx', ax.toFixed(1));
+      dot.setAttribute('cy', ay.toFixed(1));
+    }
   }
 
   const inspection = story ? {
@@ -1217,6 +1308,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
         mist.position.set(camera.position.x + Math.sin(drift)*.72 + terrainX*.18, Math.cos(drift)*.055,0);
       }
       footCaustic.position.set(bottle.position.x,-1.695,.44);
+      footCaustic.material.uniforms.causticPointer.value.set(terrainX,terrainY);
+      footCaustic.material.uniforms.causticFlash.value = Math.min(1, (storm?.flash ?? 0) * 1.6);
+      updateCallouts();
       footCaustic.rotation.z = bottle.rotation.y * .17;
       camera.updateMatrixWorld();
       inspectPointer();

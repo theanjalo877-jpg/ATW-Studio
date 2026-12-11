@@ -261,8 +261,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const brushing=new T.CanvasTexture(grainCanvas);
   brushing.wrapS=brushing.wrapT=T.RepeatWrapping;brushing.repeat.set(1,2);
   brushing.anisotropy=render.capabilities.getMaxAnisotropy();
-  const metal=(color,roughness=.36,brushed=false)=>new T.MeshStandardMaterial({
+  // On the Meridian page brushed metals stretch their highlights along the grain; polished bevels carry a thin clear coat.
+  const metal=(color,roughness=.36,brushed=false)=>preview?new T.MeshStandardMaterial({
     color,metalness:.90,flatShading:false,roughness,roughnessMap:brushed?brushing:null,envMapIntensity:1.24,
+  }):new T.MeshPhysicalMaterial({
+    color,metalness:.90,roughness,roughnessMap:brushed?brushing:null,envMapIntensity:1.24,
+    anisotropy:brushed?.72:0,anisotropyRotation:Math.PI/2,clearcoat:brushed?0:.42,clearcoatRoughness:.06,
   });
   const titanium=metal(0x414a4e,.28,true), bevel=metal(0x9ba3a8,.14);
   const bronze=metal(0xd1a766,.37,true), goldEdge=metal(0xe7be7c,.14);
@@ -911,6 +915,99 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }));
   const visibleArt=new Set();
   let active=-1,progress=0,x=0,y=0,px=0,py=0,frame=0,width=0,height=0;
+  let chapterLight=1,keySettled=false;
+  const keyAim=new T.Vector3(),keyBase=keyLight.intensity;
+  // A travelling glint follows the cursor, so engraving, indices, hands, crown and pushers catch a crisp highlight.
+  const glint=new T.PointLight(0xfff0d2,0,14,1.15);scene.add(glint);
+  const glintAim=new T.Vector3(),glintRight=new T.Vector3(),glintUp=new T.Vector3();
+  const shineSet=[titanium,bevel,bronze,goldEdge,steel,bluedSteel,geneva].map(m=>[m,m.envMapIntensity,m.clearcoat||0]);
+  let closeUp=0,glintSettled=false;
+  function updateShine(delta,chapter){
+    closeUp=damp(closeUp,chapter===1?1:chapter===2?.55:.3,delta);
+    for(const [m,base,coat] of shineSet){
+      m.envMapIntensity=base*(1+.5*closeUp);
+      if('clearcoat' in m)m.clearcoat=Math.max(coat,.28*closeUp);
+    }
+    camera.matrixWorld.extractBasis(glintRight,glintUp,glintAim);
+    const drift=Math.sin(lightTime*.55)*.55*(1-Math.min(1,Math.abs(px)*3));
+    glintAim.copy(camera.position).multiplyScalar(.42)
+      .addScaledVector(glintRight,(px+drift)*2.4).addScaledVector(glintUp,-py*1.7+.55);
+    if(glintSettled)glint.position.lerp(glintAim,1-Math.pow(1-.12,delta/16.67));
+    else{glint.position.copy(glintAim);glintSettled=true;}
+    glint.intensity=(4.5+6*closeUp)*(.55+.45*smooth(Math.min(1,chapterLight)));
+  }
+  // Desert air: fine champagne motes drift through the stage and part around the pointer.
+  const airCount=innerWidth<=768?90:180,airSeed=new Float32Array(airCount*3),airGeometry=new T.BufferGeometry();
+  for(let i=0;i<airCount;i++){airSeed[i*3]=Math.random()*12-6;airSeed[i*3+1]=Math.random()*7-3.5;airSeed[i*3+2]=Math.random()*5-1.5;}
+  airGeometry.setAttribute('position',new T.BufferAttribute(airSeed.slice(),3));
+  const airUniforms={clock:{value:0},pointer:{value:new T.Vector2()},ratio:{value:1},fade:{value:0}};
+  const air=new T.Points(airGeometry,new T.ShaderMaterial({uniforms:airUniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:`uniform float clock,ratio;uniform vec2 pointer;varying float glow;
+      void main(){vec3 p=position;float t=clock*.06;
+        p.x=mod(p.x+t*(.6+.25*sin(p.y*1.7))+6.,12.)-6.;p.y+=.25*sin(t*3.+p.x*.8)+.1*sin(t*7.+p.z*2.);
+        vec4 view=modelViewMatrix*vec4(p,1.);vec4 clip=projectionMatrix*view;
+        vec2 away=clip.xy/clip.w-pointer;float near=exp(-dot(away,away)*18.);
+        clip.xy+=normalize(away+1e-4)*near*.05*clip.w;
+        glow=.35+.65*near;gl_PointSize=ratio*(1.4+2.2*near)*(7./-view.z);gl_Position=clip;}`,
+    fragmentShader:`uniform float fade;varying float glow;void main(){vec2 c=gl_PointCoord-.5;float d=1.-smoothstep(.1,.5,length(c));
+      gl_FragColor=vec4(vec3(1.,.86,.62)*d,d*glow*.42*fade);}`}));
+  air.frustumCulled=false;air.visible=!preview;scene.add(air);
+  function updateAir(delta,chapter){
+    if(preview)return;
+    airUniforms.clock.value+=delta/1000;
+    airUniforms.ratio.value=render.getPixelRatio();
+    airUniforms.pointer.value.set(px,-py);
+    airUniforms.fade.value+=((chapter===2?.55:1)-airUniforms.fade.value)*.04;
+  }
+  // Exploded calibre: five hairline callouts walk through the movement layer by layer.
+  const calibreStory=[
+    ['Domed anti-reflective sapphire crystal','Optical clarity at macro depth.',bezel,[0,1.42,.1]],
+    ['Open-worked multi-tiered dial & live hands','Real-time mechanical cadence, set to your local hour.',dial,[-.95,.55,0]],
+    ['6 o’clock flying tourbillon · 28,800 vph','A one-minute cage and a 4 Hz balance even out gravity.',cage,[0,0,0]],
+    ['Grade-5 brushed titanium monocoque case & fluted crown','One-piece chassis, sealed at the crown.',body,[1.7,.35,0]],
+    ['Engraved exhibition caseback','The L. Calderis signature, engraved on the reverse.',back,[-1.1,-.9,0]],
+  ];
+  const engineering=viewport.findIndex(({section})=>section.id==='engineering');
+  let calibreLayer=null;
+  if(engineering>=0&&!preview){
+    calibreLayer=document.createElement('div');
+    calibreLayer.className='calibre-story';
+    calibreLayer.setAttribute('aria-hidden','true');
+    calibreLayer.innerHTML='<svg class="calibre-leaders"><polyline/><circle r="3"/><circle class="calibre-halo" r="9"/></svg>'+
+      calibreStory.map(([title,detail],i)=>`<p class="calibre-note"><span>${String(i+1).padStart(2,'0')} / 05</span><strong>${title}</strong><em>${detail}</em></p>`).join('');
+    // Mounted on the stage, not the art panel, so the story column beside the watch is never clipped.
+    viewport[engineering].stage.append(calibreLayer);
+  }
+  const calibrePoint=new T.Vector3();let calibreStep=-1,calibreAlpha=0;
+  function updateCalibre(chapter,expansion){
+    if(!calibreLayer)return;
+    const on=chapter===engineering&&expansion>.18;
+    calibreAlpha+=((on?1:0)-calibreAlpha)*.12;
+    calibreLayer.style.opacity=calibreAlpha.toFixed(3);
+    if(calibreAlpha<.01)return;
+    const step=Math.min(4,Math.floor(clamp(progress/.62,0,.999)*5));
+    const notes=calibreLayer.querySelectorAll('.calibre-note');
+    if(step!==calibreStep){notes.forEach((note,i)=>note.classList.toggle('is-active',i===step));calibreStep=step;}
+    const [, ,group,offset]=calibreStory[step];
+    model.updateMatrixWorld();
+    calibrePoint.set(...offset);group.localToWorld(calibrePoint).project(camera);
+    const w=calibreLayer.clientWidth,h=calibreLayer.clientHeight;
+    const box=calibreLayer.getBoundingClientRect(),art=viewport[engineering].art.getBoundingClientRect();
+    const ax=art.left-box.left+(calibrePoint.x+1)/2*art.width,ay=art.top-box.top+(1-calibrePoint.y)/2*art.height;
+    const note=notes[step],nw=note.offsetWidth,nh=note.offsetHeight,narrow=w<700;
+    // Wide screens read the story in the quiet column under the chapter title; phones read it just beneath the title, above the watch.
+    const cap=viewport[engineering].stage.querySelector('.caption')?.getBoundingClientRect();
+    const column=cap&&!narrow&&cap.right-box.left<ax-60;
+    const left=narrow?(cap?cap.left-box.left:14):column?cap.left-box.left:ax<w*.5?Math.min(w-nw-24,ax+Math.max(90,w*.12)):Math.max(24,ax-Math.max(90,w*.12)-nw);
+    const top=narrow?(cap?cap.bottom-box.top+14:24):column?Math.min(h-nh-150,cap.bottom-box.top+44):Math.max(24,Math.min(h-nh-24,ay-nh*.6));
+    note.style.transform=`translate3d(${left.toFixed(1)}px,${top.toFixed(1)}px,0)`;
+    const ex=narrow?Math.min(w-20,left+nw*.75):column||ax>=w*.5?left+nw+12:left-8,ey=narrow?top+nh+8:top+30;
+    const mid=narrow?ey+Math.max(14,(ay-ey)*.45):ey;
+    const [line,dot,halo]=calibreLayer.querySelector('svg').children;
+    line.setAttribute('points',narrow?`${ax.toFixed(1)},${ay.toFixed(1)} ${ax.toFixed(1)},${mid.toFixed(1)} ${ex.toFixed(1)},${mid.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`
+      :`${ax.toFixed(1)},${ay.toFixed(1)} ${(ax+(ex-ax)*.55).toFixed(1)},${ey.toFixed(1)} ${ex.toFixed(1)},${ey.toFixed(1)}`);
+    for(const c of [dot,halo]){c.setAttribute('cx',ax.toFixed(1));c.setAttribute('cy',ay.toFixed(1));}
+  }
   let last=0,layout=[];
   let contextLost=false,signatureAge=0,lightTime=0;
   const clamp=T.MathUtils.clamp;
@@ -926,7 +1023,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const {art}=viewport[active];
     width=art.clientWidth;height=art.clientHeight;
     if(!width||!height)return;
-    render.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+    render.setPixelRatio(Math.min(window.devicePixelRatio || 1, innerWidth<=768?1.75:2.25));
     render.setSize(width,height,false);
     camera.aspect=width/height;camera.updateProjectionMatrix();
   }
@@ -994,11 +1091,12 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const target=clamp((top-rect.top)/rect.travel,0,1);
     if(active!==chapter){
       if(chapter===1)signatureAge=0;
-      progress=target;showChapter(chapter);last=0;
+      progress=target;showChapter(chapter);last=0;chapterLight=0;
     }
     const interval=last?now-last:16.67;last=now;
     const delta=Math.min(interval,100);
-    progress+=(target-progress)*(1-Math.pow(.92,delta/16.67));
+    progress+=(target-progress)*(1-Math.pow(1-.055,delta/16.67));
+    chapterLight=damp(chapterLight,1,delta);
     px=damp(px,x,delta);py=damp(py,y,delta);
     const reveal=progress.toFixed(2);
     if(stage.dataset.progress!==reveal){
@@ -1023,9 +1121,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     updateMechanicalMovement();
     bridges.visible=openBridge.visible=expansion>.045;
     contactMaterial.opacity=.38-.17*expansion;
-    keyLight.position.set(-4+8*progress+px*6,6-py*4.2,6);
-    model.rotation.set((chapter===0?.19:-.1)+py*.13,chapter===0?-.31+progress*Math.PI*2+px*.17:
-      chapter===2?-.93+progress*.59+px*.15:-.28+progress*.46+px*.14,chapter===2?-.13:0);
+    keyAim.set(-4+8*progress+px*6,6-py*4.2,6);
+    if(keySettled)keyLight.position.lerp(keyAim,1-Math.pow(1-.055,delta/16.67));else{keyLight.position.copy(keyAim);keySettled=true;}
+    keyLight.intensity=keyBase*(.42+.58*smooth(Math.min(1,chapterLight)));
+    updateAir(delta,chapter);
+    updateCalibre(chapter,expansion);
+    // Sweeping the cursor across the stage turns the watch through a full 360 degrees; the close-up keeps a gentler arc.
+    const spin=chapter===1?.5:Math.PI,tilt=chapter===1?.13:.3;
+    model.rotation.set((chapter===0?.19:-.1)+py*tilt,chapter===0?-.31+progress*Math.PI*2+px*spin:
+      chapter===2?-.93+progress*.59+px*spin:-.28+progress*.46+px*spin,chapter===2?-.13:0);
     const portrait=width<height;
     if(chapter===1){
       const wide=ease(.22,.85,progress);
@@ -1039,6 +1143,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
         (portrait?12.65:11.9)+expansion*5/Math.max(.8,camera.aspect));
       camera.lookAt(expansion*.66,0,expansion*.45);
     }
+    camera.updateMatrixWorld();updateShine(delta,chapter);
     updateCaseback(delta);
     render.render(scene,camera);
     stage.dataset.gpu='active';

@@ -46,3 +46,17 @@
 .is-native .inspection-photo-area::-webkit-scrollbar{display:none}
 .is-native .inspection-photo-area img{width:auto;height:auto;max-width:none;max-height:none;margin:auto}
 @media(prefers-reduced-motion:reduce){.oled-slide{transition:none}}
+/* Exploded calibre story */
+.calibre-story{position:absolute;inset:0;z-index:3;pointer-events:none;opacity:0}
+.calibre-leaders{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.calibre-leaders polyline{fill:none;stroke:rgba(231,206,160,.72);stroke-width:.75;vector-effect:non-scaling-stroke}
+.calibre-leaders circle{fill:#f3dcae}
+.calibre-leaders .calibre-halo{fill:none;stroke:rgba(243,220,174,.45);stroke-width:.75}
+.calibre-note{position:absolute;left:0;top:0;margin:0;width:max-content;max-width:min(19rem,38vw);display:grid;gap:.22rem;
+  opacity:0;transition:opacity .45s cubic-bezier(.16,1,.3,1);will-change:transform,opacity;text-shadow:0 1px 14px #0a0908}
+.calibre-note.is-active{opacity:1}
+.calibre-note span{font:500 .6rem/1 system-ui,sans-serif;letter-spacing:.26em;color:#c9a46a}
+.calibre-note strong{font:500 1.02rem/1.2 'Playfair Display',Georgia,serif;color:#f4ead8}
+.calibre-note em{font:400 .74rem/1.4 system-ui,sans-serif;font-style:normal;letter-spacing:.02em;color:#bfb3a0}
+@media (max-width:700px){.calibre-note{max-width:min(20rem,calc(100vw - 48px))}.calibre-note strong{font-size:.9rem}.calibre-note em{font-size:.7rem}}
+@media (prefers-reduced-motion:reduce){.calibre-note{transition:none}}
