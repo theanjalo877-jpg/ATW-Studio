@@ -22,7 +22,7 @@
   let active;
   let focusStation;
   let frame = 0;
-  let lastDraw, lastOrbit = -Infinity, layoutDirty = true;
+  let lastDraw, layoutDirty = true;
   let staticWatch;
   let onScreen = false;
   let previewTimer, hoverTimer, hovered=-1, orbit, orbitRequested=false;
@@ -178,12 +178,7 @@
       previewFrame.detail.now=now;
       active.element.dispatchEvent(previewFrame);
     }
-    // Let the active media have the frame budget while the orbit is nearly stationary.
-    const travelling=Math.abs(targetProgress-currentProgress)>.0004;
-    // Throttle only while the orbit is at rest, so scrolling always renders at full rate without stepping.
-    const interval=travelling ? 0 : 31;
-    if(orbit&&onScreen&&!document.hidden&&now-lastOrbit>=interval){
-      lastOrbit=now;
+    if(orbit&&onScreen&&!document.hidden){
       orbit(now,currentProgress,index,hovered,animated);
     }
     if (targetProgress !== currentProgress || rendering || (orbit&&onScreen&&animated&&!document.hidden)) wake();
@@ -219,7 +214,7 @@
   new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
     if(onScreen)startOrbit();
-    else {hoverStone(-1);lastDraw=undefined;lastOrbit=-Infinity;}
+    else {hoverStone(-1);lastDraw=undefined;}
     syncMedia();
     queuePreview();
     wake();

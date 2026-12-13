@@ -160,6 +160,7 @@
 
   function updateBias() {
     biasFrame = 0;
+    assembleAtTop();
     const scrollBias = Math.min(1, scrollY / Math.max(1, innerHeight)) * 8;
     lettering.style.setProperty('--silk-bias', (cursorBias + scrollBias).toFixed(1) + '%');
   }
@@ -177,7 +178,6 @@
   window.addEventListener('scroll', () => {
     queueBias();
     if (scrollY > Math.min(250, innerHeight * .34)) armed = true;
-    assembleAtTop();
   }, {passive:true});
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;

@@ -1374,7 +1374,12 @@ else initializeHomeLandscape();
     function wake() { if (!frame && visible && !document.hidden) frame = ATWOptics.request(paint); }
 
     // Scroll exit: push in from 1.0 to 1.14 and draw an obsidian vignette as the hero leaves the viewport.
+    let exitFrame = 0;
+    function queueExit() {
+      if (!exitFrame) exitFrame = ATWOptics.request(exit);
+    }
     function exit() {
+      exitFrame = 0;
       const box = hero.getBoundingClientRect();
       const progress = Math.max(0, Math.min(1, -box.top / Math.max(1, box.height * .9)));
       const eased = progress * progress * (3 - 2 * progress);
@@ -1392,8 +1397,8 @@ else initializeHomeLandscape();
     stage.addEventListener('pointerleave', () => { aimX = aimY = 0; wake(); });
     new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) wake(); }).observe(stage);
     new ResizeObserver(size).observe(stage);
-    addEventListener('scroll', exit, {passive:true});
-    addEventListener('resize', exit, {passive:true});
+    addEventListener('scroll', queueExit, {passive:true});
+    addEventListener('resize', queueExit, {passive:true});
     document.addEventListener('visibilitychange', wake);
     document.addEventListener('studio-motion', () => { exit(); wake(); });
     size(); exit();
