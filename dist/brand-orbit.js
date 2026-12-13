@@ -1,38 +1,14 @@
-// Frame pacing shared by the full-screen scenes: a pixel budget, a one-way resolution governor and a 30 fps idle drift.
-window.atwPace=window.atwPace||(()=>{
-  let input=-1e9;
-  const poke=()=>{input=performance.now();};
-  for(const type of ['scroll','wheel','pointermove','touchmove','keydown'])addEventListener(type,poke,{passive:true,capture:true});
-  return cap=>{
-    let scale=1,total=0,samples=0,painted=0;
-    const pace={
-      onChange:null,
-      ratio(width,height){return Math.max(.75,Math.min(devicePixelRatio||1,cap(width),Math.sqrt(3.8e6/Math.max(1,width*height)))*scale);},
-      busy(now){return now-input<650;},
-      skip(now){return !pace.busy(now)&&now-painted<31;},
-      mark(now,dt){
-        painted=now;
-        if(!pace.busy(now)||!(dt>0))return;
-        total+=dt;samples+=1;
-        if(samples<40)return;
-        const average=total/samples;total=samples=0;
-        if(average>.0215&&scale>.6){scale*=.85;pace.onChange&&pace.onChange();}
-      }
-    };
-    return pace;
-  };
-})();
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 // Shared spatial stage for all editorial stations on Brands & Concepts.
 function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   const canvas=stage.querySelector('.orbit-canvas');
   const renderer=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
+  ATWOptics.calibrate(T, renderer);
   renderer.setClearColor(0x070605,0);
   renderer.outputColorSpace=T.SRGBColorSpace;
-  renderer.toneMapping=T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure=1.25;
   const scene=new T.Scene();
   const camera=new T.PerspectiveCamera(42,1,.1,75);
-  const gold=0xd8a657,copper=0xc87d4b;
+  const gold=0xe8b968,copper=0xc87d4b;
   const group=new T.Group();
   scene.add(group);
   const vector=(x,y,z)=>new T.Vector3(x,y,z);
@@ -56,10 +32,10 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
       }
     }
     ctx.putImageData(data,0,0);
-    const texture=new T.CanvasTexture(canvas);
+    const texture=ATWOptics.texture(T, renderer, new T.CanvasTexture(canvas));
     texture.wrapS=texture.wrapT=T.RepeatWrapping;
     texture.repeat.set(3,3);
-    texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+
     return texture;
   }
   // Studio light probe for physically based reflections: warm key softbox, cool fill, gold rim.
@@ -212,7 +188,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     (x,y,z)=>z+.035*Math.sin(Math.atan2(z,x)*9)*Math.max(0,Math.hypot(x,z)-.25),96);
   limb(chest,[[-.28,.45,.06],[-.12,.3,.21],[.06,.1,.24],[.22,-.1,.21],[.3,-.22,.1]],[.03,.05,.055,.05,.035],.45,.18,9);
   // Rim catches the halo: a warm light parented to the figure.
-  const figureRim=new T.PointLight(gold,9,4,2); figureRim.position.set(0,.9,-.9); figure.add(figureRim);
+  const figureRim=new T.PointLight(gold,11,4,2); figureRim.position.set(0,.9,-.9); figure.add(figureRim);
 
   const halo=new T.Group();
   scene.add(halo);
@@ -230,7 +206,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   // Fresnel rim shell: brightest where the ring turns edge-on, for a soft volumetric bloom.
   const rimBloom=new T.ShaderMaterial({
     transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    uniforms:{tint:{value:new T.Color(gold)},level:{value:.42}},
+    uniforms:{tint:{value:new T.Color(gold)},level:{value:.5}},
     vertexShader:`varying float facing; void main(){ vec4 view=modelViewMatrix*vec4(position,1.);
       facing=abs(dot(normalize(normalMatrix*normal),normalize(-view.xyz))); gl_Position=projectionMatrix*view; }`,
     fragmentShader:`varying float facing; uniform vec3 tint; uniform float level;
@@ -247,7 +223,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   light(0xffc677,4.8,1,3,-4);
   light(0xaab7cb,.65,-4,2,3);
   light(0xf9c886,1.4,3,1,3);
-  const rim=new T.PointLight(gold,27,9);
+  const rim=new T.PointLight(gold,31,9);
   rim.position.set(2.4,1.1,1.7);
   scene.add(rim);
 
@@ -317,16 +293,14 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
   for(const event of ['pointerleave','pointercancel','pointerup']){
     stage.addEventListener(event,()=>target.set(0,0),{passive:true});
   }
-  let time=0,last=0,width=1,height=1,lost=false,portrait=false,paced=0;
-  const pace=atwPace(w=>w<=768?1.5:2);
-  pace.onChange=()=>resize();
+  let time=0,last=0,width=1,height=1,lost=false,portrait=false;
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();lost=true;});
   canvas.addEventListener('webglcontextrestored',()=>{lost=false;resize();});
   function resize(){
     width=stage.clientWidth; height=stage.clientHeight;
     if(!width||!height)return;
-    portrait=width<=768;
-    renderer.setPixelRatio(pace.ratio(width,height));
+    portrait=width/height<.85 || width<=768;
+    renderer.setPixelRatio(ATWOptics.ratio());
     renderer.setSize(width,height,false);
     moteMaterial.uniforms.pixelRatio.value=renderer.getPixelRatio();
     camera.aspect=width/height;
@@ -334,6 +308,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(stage);
+  addEventListener('resize',resize,{passive:true});
   resize();
   return function draw(now,progress,index,hovered,animated){
     if(lost)return;
@@ -407,7 +382,6 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     }
     fragments.instanceMatrix.needsUpdate=true;
     renderer.render(scene,camera);
-    pace.mark(now,paced?Math.min(.1,(now-paced)/1000):0);paced=now;
     if(!canvas.hasAttribute('data-orbit-ready'))canvas.dataset.orbitReady='';
   };
 }

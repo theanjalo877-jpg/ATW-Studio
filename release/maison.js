@@ -1,0 +1,2 @@
+/*! © 2026 Anjalo Theophine Wilson · All Rights Reserved */
+(()=>{if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;const e=document.querySelectorAll(".portfolio main > section, .meridian main > section:not(.sequence)");const n=new IntersectionObserver((e=>{for(const{target:t,isIntersecting:o}of e){if(!o)continue;t.dataset.maisonReveal="visible";n.unobserve(t)}}),{rootMargin:"0px 0px -5% 0px"});for(const t of e){if(t.getBoundingClientRect().top<innerHeight*.93)continue;t.dataset.maisonReveal="";n.observe(t)}})();

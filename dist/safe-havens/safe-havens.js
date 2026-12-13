@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (async () => {
   const get = id => document.getElementById(id);
   const embedded = get('safe-havens-data');
@@ -180,6 +181,7 @@ function installResearchCharts(T, data, form) {
   const context = surface.getContext('webgl2',{alpha:true,antialias:true});
   if (!context) return;
   const renderer = new T.WebGLRenderer({canvas:surface,context,alpha:true,antialias:true});
+  ATWOptics.calibrate(T, renderer);
   renderer.outputColorSpace = T.SRGBColorSpace;
   const observed = data.observed_and_estimated;
   const colours = [0xf5b841,0xb78152,0x14b8a6,0xe5d2a3];
@@ -332,18 +334,14 @@ function installResearchCharts(T, data, form) {
     return entry;
   }
 
-  function wake(){if(!frame&&!document.hidden)frame=requestAnimationFrame(draw);}
-  let idleOnly=false,lastRender=0;
+  function wake(){if(!frame&&!document.hidden)frame=ATWOptics.request(draw);}
   function draw(now){
     frame=0;
     const viewport=innerHeight/2;
     const available=charts.filter(item=>item.visible&&!item.fig.hidden);
     if(!available.length)return;
-    // At rest only the idle float runs, so it is painted at 30 fps.
-    if(idleOnly&&now-lastRender<33&&!available.some(item=>item.dirty)){wake();return;}
     const delta=last?Math.min(50,now-last):16.67;
     last=now;
-    lastRender=now;
     const ease=reduced.matches?1:1-.94**(delta/16.67);
     available.sort((a,b)=>Math.abs(a.fig.getBoundingClientRect().top-viewport)-Math.abs(b.fig.getBoundingClientRect().top-viewport));
     const current=available.find(item=>item.dirty)||available[0];
@@ -352,7 +350,7 @@ function installResearchCharts(T, data, form) {
     const rect=canvas.getBoundingClientRect();
     if(!rect.width||!rect.height)return;
     const target=safeHavensScroll.measure(current.fig,true).progress;
-    current.progress+=(target-current.progress)*(reduced.matches?1:1-.92**(delta/16.67));
+    current.progress+=(target-current.progress)*(reduced.matches?1:1-.94**(delta/16.67));
     const depth=reduced.matches?.5:current.progress;
     const axis=depth-.5;
     current.target=axis*1.4;
@@ -363,7 +361,7 @@ function installResearchCharts(T, data, form) {
     const reveal=elapsed>=1?1:rise(elapsed);
     const idle=reduced.matches?0:now/1000;
     current.items.position.y=Math.sin(idle*1.1)*.025;
-    current.rimLight.intensity=1.4+.5*Math.sin(idle*1.7);
+    current.rimLight.intensity=1.65+.5*Math.sin(idle*1.7);
     const settling=current.update?.(ease,reveal,depth)||false;
     let hoverSettling=false;
     for(const mesh of current.items.children){
@@ -415,7 +413,7 @@ function installResearchCharts(T, data, form) {
     camera.aspect=rect.width/rect.height;
     camera.lookAt(lateral*.22,current.centreY||0,0);
     camera.updateProjectionMatrix();
-    const ratio=Math.min(devicePixelRatio||1,innerWidth<=768?1.75:2.25);
+    const ratio=ATWOptics.ratio();
     const cssWidth=canvas.clientWidth,cssHeight=canvas.clientHeight;
     const w=Math.floor(cssWidth*ratio),h=Math.floor(cssHeight*ratio);
     if(surface.width!==w||surface.height!==h){
@@ -459,7 +457,6 @@ function installResearchCharts(T, data, form) {
     display.drawImage(surface,0,0);
     current.dirty=false;
     const busy=settling||elapsed<1||hoverSettling||Math.abs(target-current.progress)>.002||Math.abs(current.target-current.angle)>.002||available.some(item=>item.dirty);
-    idleOnly=!busy;
     if(busy||!reduced.matches)wake();
   }
   const observer=new IntersectionObserver(entries=>{
@@ -766,7 +763,7 @@ function installResearchCharts(T, data, form) {
       node.style.translate=point.x+'px '+point.y+'px';
       followX=point.x;followY=point.y;
     });
-    if(settling)frame=requestAnimationFrame(draw);
+    if(settling)frame=ATWOptics.request(draw);
   }
   document.addEventListener('pointermove',event=>{
     if(event.pointerType!=='mouse'||!finePointer.matches||reduced.matches){clear();return;}
@@ -782,7 +779,7 @@ function installResearchCharts(T, data, form) {
       card.style.setProperty('--magnet-x',((.5-(y-box.top)/box.height)*5)+'deg');
       card.style.setProperty('--magnet-y',(((x-box.left)/box.width-.5)*5)+'deg');
     }
-    if(!frame)frame=requestAnimationFrame(draw);
+    if(!frame)frame=ATWOptics.request(draw);
   },{passive:true});
   document.documentElement.addEventListener('pointerleave',clear);
   document.addEventListener('visibilitychange',clear);
@@ -1035,7 +1032,7 @@ function installResearchCharts(T, data, form) {
       const box=figure.querySelector('.plate-stage').getBoundingClientRect();
       if(!box.width)return;
       const w=box.width*1.12,h=box.height*1.12;
-      const ratio=Math.min(devicePixelRatio||1,innerWidth<=768?1.75:2.25)*1.12;
+      const ratio=ATWOptics.ratio();
       layers.forEach((canvas,i)=>{
         const name=canvas.dataset.layer;
         if(only&&only!==name)return;

@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (() => {
   const contact = document.createElement('nav');
   contact.className = 'quick-contact';
@@ -50,7 +51,7 @@
   }
 
   function schedule() {
-    if (!frame && scrub.size && inMotion()) frame = requestAnimationFrame(updateFrames);
+    if (!frame && scrub.size && inMotion()) frame = ATWOptics.request(updateFrames);
   }
 
   function load(film) {
@@ -78,29 +79,45 @@
 
   for (const frame of document.querySelectorAll('[data-qame-sequence]')) {
     const [film, portrait] = frame.querySelectorAll('video');
-    async function showNext(current, next) {
-      next.currentTime = 0;
-      try {
-        await next.play();
-        current.hidden = true;
-        next.hidden = false;
-      } catch {
-        if (next === portrait) replay(film);
+    let visible = false, current = film, timer = 0;
+    function sync() {
+      if (!visible || document.hidden) {
+        film.pause();
+        portrait.pause();
+        return;
       }
+      if (current.ended || timer) return;
+      const next = current;
+      next.play().then(() => {
+        if (current !== next || !visible || document.hidden) return;
+        film.hidden = next !== film;
+        portrait.hidden = next !== portrait;
+      }).catch(error => {
+        if (next === portrait && error.name !== 'AbortError') returnToFilm();
+      });
     }
-    film.addEventListener('ended', () => showNext(film, portrait));
-    portrait.addEventListener('ended', () => window.setTimeout(() => showNext(portrait, film), 6000));
-    portrait.addEventListener('error', () => {
-      if (film.ended && !film.hidden) replay(film);
+    function returnToFilm() {
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = 0;
+        current = film;
+        film.currentTime = 0;
+        sync();
+      }, 6000);
+    }
+    film.addEventListener('ended', () => {
+      if (portrait.error) return returnToFilm();
+      current = portrait;
+      portrait.currentTime = 0;
+      sync();
     });
-  }
-
-  function replay(video) {
-    window.setTimeout(() => {
-      if (!video.ended) return;
-      video.currentTime = 0;
-      video.play().catch(() => {});
-    }, 6000);
+    portrait.addEventListener('ended', returnToFilm);
+    portrait.addEventListener('error', () => { if (current === portrait) returnToFilm(); });
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    }).observe(frame);
+    document.addEventListener('visibilitychange', sync);
   }
 
   for (const film of document.querySelectorAll('[data-film="loop"]')) {
@@ -267,7 +284,7 @@
       const target = event.target instanceof Element ? event.target : null;
       const over = !!target?.closest('canvas,.research-3d,.editorial-plate') && !target.closest('a[href],button,input,select,textarea');
       sheen.classList.toggle('is-on', over);
-      if (!raf) raf = requestAnimationFrame(paint);
+      if (!raf) raf = ATWOptics.request(paint);
     }, { passive: true });
     document.documentElement.addEventListener('pointerleave', () => sheen.classList.remove('is-on'));
   };

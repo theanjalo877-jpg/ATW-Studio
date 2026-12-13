@@ -1,10 +1,17 @@
+# © 2026 Anjalo Theophine Wilson · All Rights Reserved
 """Standalone Streamlit host for the ATW Studio portfolio."""
 from base64 import b64encode
-from functools import lru_cache
+from html import escape
+import logging
+import os
 from pathlib import Path
 import re
 
+from urllib.parse import quote
+
+import requests
 import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 
 if st.query_params.get("ping") == "1":
     st.write("ok")
@@ -13,51 +20,165 @@ if st.query_params.get("ping") == "1":
 from streamlit import runtime
 
 ASSETS = Path(__file__).with_name("dist")
+RELEASE = ASSETS.with_name("release")
 FRAGRANCE_POSTER = "after-hours/frames/orbit/poster.webp"
 
 
-PORTFOLIO_VIDEOS = (
-    "office-intro.mp4", "qame-film.mp4", "qame-portrait.mp4",
-    "studio-closing.mp4", "fab-preview.mp4", "pulse-teaser.mp4", "atw-automotive.mp4", "qame-orbit-preview.mp4",
-    *(f"assets/videos/{name}.mp4" for name in (
-        "qame_ultra", "systems_ultra", "brand-hand", "studies-atmosphere", "meridian-atmosphere", "afterhours-atmosphere",
-    )),
+def asset_text(path):
+    relative = path.relative_to(ASSETS)
+    if path.suffix == ".js":
+        # Never silently fall back to sending developer sources.
+        return (RELEASE / relative).read_text(encoding="utf-8")
+    text = path.read_text(encoding="utf-8")
+    if relative.as_posix() == "meridian/index.html":
+        # Leave the licensed Three.js and GSAP distributions byte-for-byte intact.
+        scripts = iter(("three", "watch-model", "gsap", "watch-motion"))
+
+        def embed(match):
+            name = next(scripts)
+            if name in {"three", "gsap"}:
+                return match[0]
+            return "<script>" + asset_text(path.with_name(name + ".js")) + "</script>"
+
+        text = re.sub(r"<script>.*?</script>", embed, text, flags=re.S)
+    if path.suffix == ".css":
+        return strip_style_comments(text)
+    if path.suffix == ".html":
+        text = text.replace("<!-- © 2026 Anjalo Theophine Wilson · All Rights Reserved -->", "")
+        text = re.sub(r"<style>(.*?)</style>",
+                      lambda m: "<style>" + strip_style_comments(m[1]) + "</style>", text, flags=re.S)
+    return text
+
+
+def strip_style_comments(text):
+    return re.sub(r'''("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|/\*.*?\*/''',
+                  lambda m: m[1] or "", text, flags=re.S)
+
+
+def finish_document(page):
+    script = asset_text(ASSETS / "optics.js")
+    style = asset_text(ASSETS / "optics.css")
+    page = re.sub(r'<script src="(?:\.\./)?optics.js"></script>',
+                  lambda _: f"<script>{script}</script>", page, count=1)
+    page = re.sub(r'<link rel="stylesheet" href="(?:\.\./)?optics.css">',
+                  lambda _: f"<style>{style}</style>", page, count=1)
+    heartbeat = asset_text(ASSETS / "heartbeat.js")
+    return page.replace("</body>", f"<script>{heartbeat}</script></body>", 1)
+
+
+MEDIA_BUCKET = "studio-media"
+VIDEO_URL = re.compile(
+    r"""(?P<attr>\b(?:src|data-source)\s*=\s*)(?P<q>["'])(?:\.\.?/)*(?P<name>[^"'<>:?#]+?\.mp4)(?P=q)""",
+    re.IGNORECASE,
 )
 
 
-@lru_cache(maxsize=16)
-def _video_bytes(path, _revision):
-    return path.read_bytes()
+def setting(name):
+    value = os.environ.get(name, "").strip()
+    if not value:
+        try:
+            value = str(st.secrets.get(name, "")).strip()
+        except (FileNotFoundError, StreamlitSecretNotFoundError):
+            pass
+    return value
 
 
-def portfolio_video_urls(page):
-    # Streamlit tracks media references per session.
-    manager = runtime.get_instance().media_file_mgr
-    urls = []
-    for name in PORTFOLIO_VIDEOS:
-        asset = ASSETS / name
-        if f'"{name}"' not in page and f'"../{name}"' not in page:
-            continue
-        if not asset.is_file():
-            continue
-        data = _video_bytes(asset, asset.stat().st_mtime_ns)
-        urls.append((name, manager.add(data, "video/mp4", f"portfolio-video:{name}")))
-    return tuple(urls)
+def video_manifest():
+    return tuple(sorted(path.relative_to(ASSETS).as_posix()
+                        for path in ASSETS.rglob("*.mp4") if path.is_file() and not path.is_symlink()))
+
+
+def stored_names(client, root, prefix):
+    # Storage lists one directory at a time. Finish pagination before adding objects.
+    names = set()
+    offset = 0
+    while True:
+        response = client.post(
+            f"{root}/list/{MEDIA_BUCKET}",
+            json={"prefix": prefix, "limit": 100, "offset": offset,
+                  "sortBy": {"column": "name", "order": "asc"}},
+            timeout=(4, 15), allow_redirects=False,
+        )
+        if response.status_code != 200:
+            raise RuntimeError("Storage listing failed")
+        rows = response.json()
+        if not isinstance(rows, list):
+            raise ValueError("Invalid storage listing")
+        names.update(item["name"] for item in rows if item.get("id") is not None)
+        if len(rows) < 100:
+            return names
+        offset += len(rows)
+
+
+@st.cache_resource(ttl=3600, max_entries=2, show_spinner=False)
+def sync_videos(project_url, service_key, manifest):
+    """Only missing objects are opened, as file streams, once per cached sync."""
+    if not project_url.startswith("https://"):
+        raise ValueError("Supabase storage requires HTTPS")
+    root = project_url.rstrip("/") + "/storage/v1/object"
+    uploaded = []
+    with requests.Session() as client:
+        client.headers["apikey"] = service_key
+        if not service_key.startswith("sb_secret_"):
+            client.headers["Authorization"] = "Bearer " + service_key
+        folders = {}
+        for name in manifest:
+            prefix, _, basename = name.rpartition("/")
+            if prefix not in folders:
+                folders[prefix] = stored_names(client, root, prefix)
+            if basename in folders[prefix]:
+                continue
+            with (ASSETS / name).open("rb") as stream:
+                response = client.post(
+                    f"{root}/{MEDIA_BUCKET}/{quote(name, safe='/')}", data=stream,
+                    headers={"Content-Type": "video/mp4", "x-upsert": "true"},
+                    timeout=(5, 90), allow_redirects=False,
+                )
+            if response.status_code not in (200, 201):
+                raise RuntimeError("Storage upload failed")
+            uploaded.append(name)
+    return tuple(uploaded)
+
+
+def mount_videos(page):
+    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
+    project = setting("SUPABASE_URL")
+    service_key = setting("SUPABASE_SERVICE_KEY")
+    if project and service_key:
+        try:
+            sync_videos(project, service_key, video_manifest())
+        except (requests.RequestException, OSError, ValueError, RuntimeError, KeyError, TypeError):
+            # Never log request headers, configuration values or upstream response bodies.
+            logging.getLogger(__name__).warning("Video sync incomplete. Check storage access and bucket settings.")
+
+    def replace(match):
+        name = match["name"]
+        if name.startswith("/") or ".." in name.split("/"):
+            return match[0]
+        if base:
+            url = f"{base}/{quote(name, safe='/')}"
+        else:
+            asset = ASSETS / name
+            if not asset.is_file():
+                return match[0]
+            # Register by path per session, without a second copy of the video in a Python cache.
+            manager = runtime.get_instance().media_file_mgr
+            url = manager.add(str(asset), "video/mp4", f"portfolio-video:{name}")
+            if url.startswith("/media/"):
+                url = url[1:]
+        return match["attr"] + match["q"] + escape(url, quote=True) + match["q"]
+
+    return VIDEO_URL.sub(replace, page)
 
 
 def mount_cinema(page):
-    styles = (ASSETS / "cinema.css").read_text(encoding="utf-8")
-    script = (ASSETS / "cinema.js").read_text(encoding="utf-8")
+    styles = asset_text(ASSETS / "cinema.css")
+    script = asset_text(ASSETS / "cinema.js")
     for pose in ("contact-look.webp", "contact-email.webp", "contact-whatsapp.webp"):
         script = script.replace(f'"{pose}"', f'"{webp_data_url(pose)}"')
     page = re.sub(r'<link rel="stylesheet" href="(?:\.\./)?cinema.css">', lambda _: f"<style>{styles}</style>", page)
     page = re.sub(r'<script src="(?:\.\./)?cinema.js" defer></script>', "", page)
     page = page.replace("</body>", f"<script>{script}</script></body>", 1)
-    for name, url in portfolio_video_urls(page):
-        path = url.removeprefix("/") if url.startswith("/media/") else url
-        page = page.replace(f'src="{name}"', f'src="{path}"')
-        for prefix in ("", "../"):
-            page = page.replace(f'data-source="{prefix}{name}"', f'data-source="{path}"')
     return page
 
 
@@ -69,22 +190,22 @@ WORK_PAGES = {
 
 @st.cache_data(max_entries=12, show_spinner=False)
 def portfolio_html(revision, view="home"):
-    page = (ASSETS / "index.html").read_text(encoding="utf-8")
+    page = asset_text(ASSETS / "index.html")
     allowed = {view} if view == "home" else {view, "subpage"}
     page = re.sub(r"<!-- portfolio:([\w,]+) -->(.*?)<!-- /portfolio -->",
                   lambda match: match[2] if allowed.intersection(match[1].split(",")) else "", page, flags=re.S)
     page = page.replace('data-portfolio-page=""', f'data-portfolio-page="{view}"')
     page = re.sub(r'href="(\?work=\w+)"', r'href="/\1" target="_blank" rel="noopener noreferrer"', page)
-    routes = (ASSETS / "portfolio-pages.js").read_text(encoding="utf-8")
+    routes = asset_text(ASSETS / "portfolio-pages.js")
     page = page.replace('<script src="portfolio-pages.js" defer></script>', "")
-    styles = (ASSETS / "studio.css").read_text(encoding="utf-8")
-    page = page.replace('<link rel="stylesheet" href="maison.css">', f"<style>{(ASSETS / 'maison.css').read_text(encoding='utf-8')}</style>")
+    styles = asset_text(ASSETS / "studio.css")
+    page = page.replace('<link rel="stylesheet" href="maison.css">', f"<style>{asset_text(ASSETS / 'maison.css')}</style>")
     page = inline_maison_script(page, "maison.js")
-    scene_styles = (ASSETS / "studio-scenes.css").read_text(encoding="utf-8")
+    scene_styles = asset_text(ASSETS / "studio-scenes.css")
     page = page.replace('<link rel="stylesheet" href="studio-scenes.css">', f"<style>{scene_styles}</style>")
     page = page.replace('href="qame/"', 'href="/?experience=qame" target="_blank" rel="noopener noreferrer"')
-    script = (ASSETS / "studio.js").read_text(encoding="utf-8")
-    scenes = (ASSETS / "studio-scenes.js").read_text(encoding="utf-8")
+    script = asset_text(ASSETS / "studio.js")
+    scenes = asset_text(ASSETS / "studio-scenes.js")
     page = page.replace('<script src="studio-scenes.js" defer></script>', "")
     page = page.replace('<script src="studio.js" defer></script>', "")
     page = page.replace('<script src="brand-portals.js" defer></script>', "")
@@ -105,62 +226,48 @@ def portfolio_html(revision, view="home"):
     page = page.replace('"meridian/frames/orbit/poster.webp"', f'"{watch_frame_url("orbit/poster.webp")}"')
     page = page.replace('href="after-hours/"', 'href="/?experience=after-hours" target="_blank" rel="noopener noreferrer"')
     page = page.replace(f'"{FRAGRANCE_POSTER}"', f'"{webp_data_url(FRAGRANCE_POSTER)}"')
-    watch_page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
+    watch_page = asset_text(ASSETS / "meridian" / "index.html")
     three, model, *_ = re.findall(r"<script>(.*?)</script>", watch_page, flags=re.S)
     runtime_script = f'<script type="text/plain" id="three-runtime">{three}</script>'
     scripts = f"<script>{routes}</script><script>{script}</script><script>{scenes}</script>"
     if view in scene_scripts:
-        scene_script = (ASSETS / scene_scripts[view]).read_text(encoding="utf-8")
+        scene_script = asset_text(ASSETS / scene_scripts[view])
         if view == "studies":
-            crucible = (ASSETS / "safe-havens" / "molten-stage.js").read_text(encoding="utf-8")
+            crucible = asset_text(ASSETS / "safe-havens" / "molten-stage.js")
             scripts += f"<script>{crucible}</script>"
         return page.replace("</body>", f"{runtime_script}{scripts}<script>{scene_script}</script></body>")
     if view not in {"brand", "home"}:
         return page.replace("</body>", f"{scripts}</body>")
     preview_script = f'{runtime_script}<script type="text/plain" id="watch-renderer">{model}</script>'
     if view == "brand":
-        orbit = (ASSETS / "brand-orbit.js").read_text(encoding="utf-8")
+        orbit = asset_text(ASSETS / "brand-orbit.js")
         preview_script += f"<script>{orbit}</script>"
-        portals = (ASSETS / "brand-portals.js").read_text(encoding="utf-8")
+        portals = asset_text(ASSETS / "brand-portals.js")
         preview_script += f"<script>{portals}</script>"
     else:
-        preview_script += """
-<script>
-const watchPreview = document.querySelector('.collection-watch');
-const watchLoader = new IntersectionObserver(async ([entry]) => {
-  if (!entry.isIntersecting) return;
-  watchLoader.disconnect();
-  await loadPortfolioThree();
-  const program = document.createElement('script');
-  program.textContent = document.getElementById('watch-renderer').textContent;
-  document.body.append(program);
-});
-if (watchPreview) watchLoader.observe(watchPreview);
-</script>"""
+        preview_script += f"<script>{asset_text(ASSETS / 'watch-preview.js')}</script>"
     fragrance = ASSETS / "after-hours"
-    storm = (fragrance / "storm.js").read_text(encoding="utf-8")
-    rocks = (fragrance / "rocks.js").read_text(encoding="utf-8")
-    bottle = (fragrance / "bottle.js").read_text(encoding="utf-8")
+    storm = asset_text(fragrance / "storm.js")
+    rocks = asset_text(fragrance / "rocks.js")
+    bottle = asset_text(fragrance / "bottle.js")
     return page.replace("</body>", f"<script>{storm}</script><script>{rocks}</script><script>{bottle}</script>{scripts}{preview_script}</body>")
 
 
 @st.cache_data(max_entries=2, show_spinner=False)
 def qame_html(revision):
     assets = ASSETS / "qame"
-    page = (assets / "index.html").read_text(encoding="utf-8")
-    styles = (assets / "editorial.css").read_text(encoding="utf-8")
-    script = (assets / "editorial.js").read_text(encoding="utf-8")
+    page = asset_text(assets / "index.html")
+    styles = asset_text(assets / "editorial.css")
+    script = asset_text(assets / "editorial.js")
     return (page.replace('<link rel="stylesheet" href="editorial.css">', f"<style>{styles}</style>")
             .replace('<script src="editorial.js" defer></script>', f"<script defer>{script}</script>")
-            .replace('src="../qame-film.mp4"', 'src="qame-film.mp4"')
-            .replace('src="../qame-portrait.mp4"', 'src="qame-portrait.mp4"')
             .replace('"../qame-portrait-poster.webp"', f'"{webp_data_url("qame-portrait-poster.webp")}"')
             .replace('"../qame-film-poster.webp"', f'"{webp_data_url("qame-film-poster.webp")}"')
             .replace('href="../?work=brand#qame"', 'href="/?work=brand#qame" target="_blank" rel="noopener noreferrer"'))
 
 
 def inline_maison_script(page, url):
-    script = (ASSETS / "maison.js").read_text(encoding="utf-8")
+    script = asset_text(ASSETS / "maison.js")
     return page.replace(f'<script src="{url}"></script>', f"<script>{script}</script>")
 
 
@@ -175,8 +282,8 @@ def webp_data_url(path):
 
 @st.cache_data(max_entries=2, show_spinner=False)
 def meridian_html(revision):
-    page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
-    page = page.replace('<link rel="stylesheet" href="../maison.css">', f"<style>{(ASSETS / 'maison.css').read_text(encoding='utf-8')}</style>")
+    page = asset_text(ASSETS / "meridian" / "index.html")
+    page = page.replace('<link rel="stylesheet" href="../maison.css">', f"<style>{asset_text(ASSETS / 'maison.css')}</style>")
     for name in ("calderis-together.jpg", "calderis-sand.jpg"):
         encoded = b64encode((ASSETS / "meridian" / name).read_bytes()).decode("ascii")
         page = page.replace(f'src="{name}"', f'src="data:image/jpeg;base64,{encoded}"')
@@ -185,10 +292,10 @@ def meridian_html(revision):
         page = page.replace(f'src="frames/{path}"', f'src="{watch_frame_url(path)}"')
     watch_assets = ASSETS / "meridian"
     page = page.replace('<link rel="stylesheet" href="editorial.css">',
-                        f'<style>{(watch_assets / "editorial.css").read_text(encoding="utf-8")}</style>')
+                        f'<style>{asset_text(watch_assets / "editorial.css")}</style>')
     for script in ("sand.js", "editorial.js"):
         page = page.replace(f'<script src="{script}"></script>',
-                            f'<script>{(watch_assets / script).read_text(encoding="utf-8")}</script>')
+                            f'<script>{asset_text(watch_assets / script)}</script>')
     page = inline_maison_script(page, "../maison.js")
     return page.replace('href="../"', 'href="/" target="_blank" rel="noopener noreferrer"')
 
@@ -196,20 +303,20 @@ def meridian_html(revision):
 @st.cache_data(max_entries=2, show_spinner=False)
 def after_hours_html(revision):
     assets = ASSETS / "after-hours"
-    page = (assets / "index.html").read_text(encoding="utf-8")
-    styles = (ASSETS / "studio.css").read_text(encoding="utf-8")
-    watch = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
+    page = asset_text(assets / "index.html")
+    styles = asset_text(ASSETS / "studio.css")
+    watch = asset_text(ASSETS / "meridian" / "index.html")
     three = re.search(r"<script>(.*?)</script>", watch, flags=re.S)[1]
-    bottle = (assets / "bottle.js").read_text(encoding="utf-8")
-    storm = (assets / "storm.js").read_text(encoding="utf-8")
+    bottle = asset_text(assets / "bottle.js")
+    storm = asset_text(assets / "storm.js")
     page = page.replace('<script src="storm.js"></script>', f"<script>{storm}</script>")
-    rocks = (assets / "rocks.js").read_text(encoding="utf-8")
+    rocks = asset_text(assets / "rocks.js")
     page = page.replace('<script src="rocks.js"></script>', f"<script>{rocks}</script>")
-    maison_styles = (ASSETS / "maison.css").read_text(encoding="utf-8")
+    maison_styles = asset_text(ASSETS / "maison.css")
     page = page.replace('<link rel="stylesheet" href="../maison.css">', f"<style>{maison_styles}</style>")
     page = page.replace('<link rel="stylesheet" href="../studio.css">', f"<style>{styles}</style>")
-    editorial_css = (assets / "editorial.css").read_text(encoding="utf-8")
-    editorial_js = (assets / "editorial.js").read_text(encoding="utf-8")
+    editorial_css = asset_text(assets / "editorial.css")
+    editorial_js = asset_text(assets / "editorial.js")
     page = page.replace('<link rel="stylesheet" href="editorial.css">', f"<style>{editorial_css}</style>")
     page = page.replace('<script src="editorial.js"></script>', f"<script>{editorial_js}</script>")
     page = page.replace('<script src="bottle.js"></script>',
@@ -219,7 +326,8 @@ def after_hours_html(revision):
 
 
 def asset_revision(files):
-    return tuple((str(path), path.stat().st_mtime_ns) for path in sorted(files))
+    paths = set(files) | set(RELEASE.rglob("*.js"))
+    return tuple((str(path), path.stat().st_mtime_ns) for path in sorted(paths))
 
 
 def experience_revisions():
@@ -244,40 +352,19 @@ def experience_revisions():
     )
 
 
-@st.cache_resource(max_entries=1, show_spinner=False)
-def warm_experiences(portfolio_revision, meridian_revision, fragrance_revision):
-    return (
-        portfolio_html(portfolio_revision),
-        meridian_html(meridian_revision),
-        after_hours_html(fragrance_revision),
-    )
-
-
-HEALTH_HEARTBEAT = """
-<script>
-(() => {
-  const health = new URL('_stcore/health', document.baseURI);
-  setInterval(() => {
-    if (!document.hidden) fetch(health, { cache: 'no-store' }).catch(() => {});
-  }, 240000);
-})();
-</script>
-"""
-
-
 @st.cache_data(max_entries=2, show_spinner=False)
 def _safe_havens_html(revision):
     assets = ASSETS / "safe-havens"
-    page = (assets / "index.html").read_text(encoding="utf-8")
-    css = (assets / "safe-havens.css").read_text(encoding="utf-8")
+    page = asset_text(assets / "index.html")
+    css = asset_text(assets / "safe-havens.css")
     page = page.replace('<link rel="stylesheet" href="safe-havens.css">', f"<style>{css}</style>")
     data = (assets / "safe_havens_data.json").read_text(encoding="utf-8").replace("<", "\\u003c")
-    watch_page = (ASSETS / "meridian" / "index.html").read_text(encoding="utf-8")
+    watch_page = asset_text(ASSETS / "meridian" / "index.html")
     three = re.search(r"<script>(.*?)</script>", watch_page, flags=re.S)[1]
     scripts = f'<script id="safe-havens-data" type="application/json">{data}</script>'
     scripts += f'<script id="safe-havens-three" type="text/plain">{three}</script>'
     for name in ("molten-stage.js", "safe-havens.js"):
-        script = (assets / name).read_text(encoding="utf-8")
+        script = asset_text(assets / name)
         page = page.replace(f'<script src="{name}" defer></script>', "")
         scripts += f"<script>{script}</script>"
     return page.replace("</body>", f"{scripts}</body>")
@@ -347,11 +434,11 @@ if is_safe_havens:
     assets = ASSETS / "safe-havens"
     page = _safe_havens_html(asset_revision((*assets.iterdir(), ASSETS / "meridian" / "index.html")))
 else:
-    portfolio, meridian, fragrance = warm_experiences(*experience_revisions())
+    portfolio_revision, watch_revision, fragrance_revision = experience_revisions()
     if is_watch:
-        page = meridian
+        page = meridian_html(watch_revision)
     elif is_fragrance:
-        page = fragrance
+        page = after_hours_html(fragrance_revision)
     elif is_qame:
         qame_assets = ASSETS / "qame"
         page = qame_html(asset_revision((
@@ -360,8 +447,8 @@ else:
             ASSETS / "qame-portrait-poster.webp",
         )))
     else:
-        page = portfolio if work_view == "home" else portfolio_html(experience_revisions()[0], work_view)
+        page = portfolio_html(portfolio_revision, work_view)
     page = mount_cinema(page)
 with st.container(key="portfolio_viewport"):
-    st.iframe(page.replace("</body>", f"{HEALTH_HEARTBEAT}</body>", 1),
+    st.iframe(finish_document(mount_videos(page)),
               height=850, alt=page_title)

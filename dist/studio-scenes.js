@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 document.querySelectorAll('[data-scene]').forEach(layer => {
 
   const theme = layer.dataset.scene;
@@ -30,7 +31,8 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
       ? await loadPortfolioThree()
       : await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js'));
     const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: 'low-power'});
-    renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+    ATWOptics.calibrate(T, renderer);
+
     const scene = new T.Scene();
     const camera = new T.PerspectiveCamera(36, 1, .1, 80);
     camera.position.z = 10;
@@ -43,14 +45,20 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
       renderer.domElement.remove();
       renderer.dispose();
       resizeObserver.disconnect();
+      removeEventListener('resize', fitLayer);
     });
-    const resizeObserver = new ResizeObserver(() => {
+    function fitLayer() {
+      if (!layer.clientWidth || !layer.clientHeight) return;
+      renderer.setPixelRatio(ATWOptics.ratio());
       camera.aspect = layer.clientWidth / Math.max(1, layer.clientHeight);
+      camera.fov = camera.aspect < .85 ? 46 : 36;
       camera.updateProjectionMatrix();
       renderer.setSize(layer.clientWidth, layer.clientHeight, false);
       schedule();
-    });
+    }
+    const resizeObserver = new ResizeObserver(fitLayer);
     resizeObserver.observe(layer);
+    addEventListener('resize', fitLayer, {passive:true});
     draw = (time, scroll, px, py) => {
       update(time, scroll, px, py, camera);
       renderer.render(scene, camera);
@@ -63,7 +71,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
   }
 
   function schedule() {
-    if (!replacedByFilm() && visible && !document.hidden && !frame) frame = requestAnimationFrame(render);
+    if (!replacedByFilm() && visible && !document.hidden && !frame) frame = ATWOptics.request(render);
   }
 
   function render(now) {
@@ -80,7 +88,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
     const dt = Math.min((now - (last || now - 16)) / 1000, .05);
     last = now;
     const moving = canMove();
-    const ease = theme === 'showcase' ? 1 - (1 - .055) ** (dt * 60) : 1 - Math.exp(-dt * 8);
+    const ease = 1 - .94 ** (dt * 60);
     progress += (target - progress) * ease;
     x += ((moving ? pointerX : 0) - x) * ease;
     y += ((moving ? pointerY : 0) - y) * ease;
@@ -107,7 +115,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
   new IntersectionObserver(([entry]) => {
     visible = entry.isIntersecting;
     if (!visible) {
-      cancelAnimationFrame(frame);
+      ATWOptics.cancel(frame);
       frame = 0;
       last = 0;
     }
@@ -347,7 +355,7 @@ document.querySelectorAll('[data-scene]').forEach(layer => {
       geometry.setAttribute('position',positions);
       const material = new T.ShaderMaterial({
         transparent:true, depthWrite:false,
-        uniforms:{size:{value:size * Math.min(devicePixelRatio || 1,1.5)}, tint:{value:new T.Color(color)}},
+        uniforms:{size:{value:size * ATWOptics.ratio()}, tint:{value:new T.Color(color)}},
         vertexShader:'uniform float size; void main(){gl_PointSize=size;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
         fragmentShader:`
           uniform vec3 tint;

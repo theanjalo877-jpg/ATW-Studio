@@ -1,3 +1,4 @@
+/* © 2026 Anjalo Theophine Wilson · All Rights Reserved */
 :root {
   --cinema-feather:radial-gradient(ellipse 50% 50% at 50% 50%, #000 24%, #000b 49%, #0004 72%, transparent 100%);
 }
@@ -88,7 +89,7 @@ body[data-portfolio-page="home"].at-closing-end > .quick-contact > .contact-guid
 .quick-contact svg { width:19px; height:19px; fill:none; stroke:currentColor; stroke-width:1.55; stroke-linecap:round; stroke-linejoin:round; }
 @media(max-width:620px) {
   .quick-contact { inset:auto auto calc(12px + env(safe-area-inset-bottom, 0px)) max(12px,env(safe-area-inset-left, 0px)); }
-  body:has(> .quick-contact) { padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px)); }
+  body:has(> .quick-contact) { padding-bottom:calc(110px + env(safe-area-inset-bottom, 0px)); }
   .quick-contact > .contact-guide { flex-basis:39px; width:39px; height:52px; }
   .quick-contact a { padding:0; }
   .quick-contact a > span { display:none; }

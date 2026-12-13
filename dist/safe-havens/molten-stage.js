@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 const safeHavensScroll = (() => {
   const ports = new WeakMap();
   const clamp = n => Math.min(1,Math.max(0,n));
@@ -32,9 +33,9 @@ const safeHavensScroll = (() => {
     last=now;
     let again=false;
     for(const task of tasks)again=task(now,dt)||again;
-    if(again)frame=requestAnimationFrame(loop);else last=0;
+    if(again)frame=ATWOptics.request(loop);else last=0;
   }
-  function wake(){if(!frame&&!document.hidden&&tasks.size)frame=requestAnimationFrame(loop);}
+  function wake(){if(!frame&&!document.hidden&&tasks.size)frame=ATWOptics.request(loop);}
   function add(task){tasks.add(task);wake();}
   addEventListener('scroll',wake,{passive:true,capture:true});
   addEventListener('resize',wake,{passive:true});
@@ -76,17 +77,16 @@ const safeHavensScroll = (() => {
   const T = window.THREE;
   document.dispatchEvent(new Event('safe-havens-three-ready'));
   const renderer = new T.WebGLRenderer({canvas,context,alpha:true,antialias:true});
+  ATWOptics.calibrate(T, renderer);
   renderer.outputColorSpace = T.SRGBColorSpace;
-  const debugRenderer=context.getExtension('WEBGL_debug_renderer_info');
-  const software=debugRenderer&&/swiftshader|llvmpipe|software/i.test(context.getParameter(debugRenderer.UNMASKED_RENDERER_WEBGL));
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(38,1,.1,60);
   camera.position.set(0,1.6,8);
   camera.lookAt(0,0,0);
   scene.add(new T.HemisphereLight(0xffdfaf,0x211407,2.1));
-  const key = new T.DirectionalLight(0xffbd59,4);
+  const key = new T.DirectionalLight(0xffbd59,4.5);
   key.position.set(-4,5,7);
-  const rim = new T.DirectionalLight(0x14b8a6,2.1);
+  const rim = new T.DirectionalLight(0x14b8a6,2.45);
   rim.position.set(4,2,-3);
   scene.add(key,rim);
 
@@ -150,9 +150,9 @@ const safeHavensScroll = (() => {
   ink.fillText('999.9 FINE GOLD',384,167);
   ink.font='30px Georgia';ink.fillText('24K',384,230);
   ink.strokeStyle='#9d632d';ink.lineWidth=2;ink.strokeRect(30,32,708,256);
-  const lettering=new T.CanvasTexture(stamp);
+  const lettering=ATWOptics.texture(T, renderer, new T.CanvasTexture(stamp));
   lettering.colorSpace=T.SRGBColorSpace;
-  lettering.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+
   const stampMaterial=new T.MeshStandardMaterial({map:lettering,transparent:true,alphaTest:.06,
     roughness:.29,metalness:.62,bumpMap:lettering,bumpScale:.026,polygonOffset:true,polygonOffsetFactor:-3});
   const stampPlane=new T.PlaneGeometry(2.21,.94);
@@ -202,12 +202,12 @@ const safeHavensScroll = (() => {
     camera.lookAt(0,.08,0);
 
     let visible=false, frame=0, pointerX=0,pointerY=0,x=0,y=0;
-    function schedule() { if(visible&&!frame&&!document.hidden) frame=requestAnimationFrame(drawThumbnail); }
+    function schedule() { if(visible&&!frame&&!document.hidden) frame=ATWOptics.request(drawThumbnail); }
     function drawThumbnail(now) {
       frame=0;
       if(!visible||document.hidden)return;
       const motion=!reduced.matches;
-      x+=(pointerX-x)*.08; y+=(pointerY-y)*.08;
+      x+=(pointerX-x)*.06; y+=(pointerY-y)*.06;
       camera.position.x=motion?x*.5:0;
       camera.position.y=2.6+(motion?y*.38:0);
       groups[0].rotation.y=motion?x*.14:0;
@@ -224,17 +224,19 @@ const safeHavensScroll = (() => {
     }
     new IntersectionObserver(([entry])=>{
       visible=entry.isIntersecting;
-      if(!visible){cancelAnimationFrame(frame);frame=0;}else schedule();
+      if(!visible){ATWOptics.cancel(frame);frame=0;}else schedule();
     }).observe(canvas);
-    new ResizeObserver(()=>{
+    function fitThumbnail(){
       const {clientWidth:w,clientHeight:h}=canvas;
       if(!w||!h)return;
-      renderer.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<=768?1.75:2.25,Math.sqrt((software?420000:2000000)/(w*h))));
+      renderer.setPixelRatio(ATWOptics.ratio());
       renderer.setSize(w,h,false);
       camera.aspect=w/h;
       camera.updateProjectionMatrix();
       schedule();
-    }).observe(canvas);
+    }
+    new ResizeObserver(fitThumbnail).observe(canvas);
+    addEventListener('resize', fitThumbnail, {passive:true});
     canvas.addEventListener('pointermove',event=>{
       const box=canvas.getBoundingClientRect();
       pointerX=(event.clientX-box.left)/box.width*2-1;
@@ -267,7 +269,7 @@ const safeHavensScroll = (() => {
   const rupee=n=>'₹'+new Intl.NumberFormat('en-IN',{maximumFractionDigits:0}).format(n);
   const pct=(n,d=2)=>(n>0?'+':n<0?'−':'')+fmt(Math.abs(n),d)+'%';
   const quarter=p=>p.replace(/(\d{4})-Q(\d)/,'Q$2 $1');
-  const anisotropy=renderer.capabilities.getMaxAnisotropy();
+
   const STEP=18, station=k=>-k*STEP;
   scene.fog=new T.FogExp2(0x070605,.04);
 
@@ -280,8 +282,8 @@ const safeHavensScroll = (() => {
   function plaque(kicker,headline,detail='',accent='#f5b841',width=1.75){
     const board=document.createElement('canvas');board.width=1024;board.height=288;
     const ink=board.getContext('2d');
-    const texture=new T.CanvasTexture(board);
-    texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=anisotropy;
+    const texture=ATWOptics.texture(T, renderer, new T.CanvasTexture(board));
+    texture.colorSpace=T.SRGBColorSpace;
     const sprite=new T.Sprite(new T.SpriteMaterial({map:texture,transparent:true,depthWrite:false,depthTest:false,fog:false}));
     sprite.center.set(.5,.5);sprite.scale.set(width,width*288/1024,1);sprite.renderOrder=10;
     function paint(k=kicker,h=headline,d=detail){
@@ -347,8 +349,8 @@ const safeHavensScroll = (() => {
   const cavern=new T.Group();scene.add(cavern);
   const wallMaterial=(()=>{
     const [stoneCanvas,glowCanvas]=cavernMaps();
-    const texture=(source,srgb)=>{const t=new T.CanvasTexture(source);t.wrapS=t.wrapT=T.RepeatWrapping;
-      t.repeat.set(2,3);t.anisotropy=anisotropy;if(srgb)t.colorSpace=T.SRGBColorSpace;return t;};
+    const texture=(source,srgb)=>{const t=ATWOptics.texture(T, renderer, new T.CanvasTexture(source));t.wrapS=t.wrapT=T.RepeatWrapping;
+      t.repeat.set(2,3);if(srgb)t.colorSpace=T.SRGBColorSpace;return t;};
     return new T.MeshStandardMaterial({map:texture(stoneCanvas,true),emissiveMap:texture(glowCanvas,true),emissive:0xf5b841,
       emissiveIntensity:1.25,bumpMap:texture(stoneCanvas),bumpScale:.09,roughness:.6,metalness:.28,side:T.BackSide,envMapIntensity:.55});
   })();
@@ -388,7 +390,7 @@ const safeHavensScroll = (() => {
     cavern.add(mount);
     formations.push({mount,base:mount.position.clone(),spin:(random()-.5)*.6});
   }
-  const lantern=new T.PointLight(0xffc06a,16,15,1.6);
+  const lantern=new T.PointLight(0xffc06a,18,15,1.6);
   const tealLight=new T.PointLight(0x14b8a6,9,13,1.8);
   scene.add(lantern,tealLight);
 
@@ -606,7 +608,7 @@ const safeHavensScroll = (() => {
     return {focus:lerp(station(k),station(k+1),e),distance:lerp(6.4,8.4,e),angle:lerp(.42,-.4,e)};
   }
 
-  let journey=readJourney(),time=0,lastPaint=-1,width=0,height=0,firstFrame=true,yaw=0,pitch=0,pointerX=0,pointerY=0,dim=-1;
+  let journey=readJourney(),time=0,width=0,height=0,yaw=0,pitch=0,pointerX=0,pointerY=0,dim=-1;
   let globalShown=-1;
   const sectionShown=new Map();
   document.addEventListener('pointermove',event=>{
@@ -615,13 +617,13 @@ const safeHavensScroll = (() => {
     safeHavensScroll.wake();
   },{passive:true});
   function resize(){
-    const w=innerWidth,h=innerHeight;
-    if(w===width&&h===height)return;
+    const w=canvas.clientWidth || innerWidth,h=canvas.clientHeight || innerHeight;
+    if(w===width&&h===height&&renderer.getPixelRatio()===ATWOptics.ratio())return;
     width=w;height=h;
     const mobile=w<=768;
-    renderer.setPixelRatio(Math.min(devicePixelRatio||1,mobile?1.75:2.25,Math.sqrt((software?420000:4200000)/(w*h))));
+    renderer.setPixelRatio(ATWOptics.ratio());
     renderer.setSize(w,h,false);
-    camera.aspect=w/h;camera.fov=mobile?52:38;
+    camera.aspect=w/h;camera.fov=mobile||camera.aspect<.85?52:38;
     if(w>=900)camera.setViewOffset(w,h,-w*.17,0,w,h);
     else camera.setViewOffset(w,h,0,-h*.1,w,h);
     camera.updateProjectionMatrix();
@@ -684,13 +686,10 @@ const safeHavensScroll = (() => {
       const legible=clamp(1-(distance-9.5)/7)*(1-part)*stageLabels;
       for(const sprite of entry.labels){sprite.material.opacity=legible;sprite.visible=legible>.01;}
     }
-    const interval=software?.066:moving||settling?0:.033;
-    if(firstFrame||!motion||moving||settling||now/1000-lastPaint>=interval){
-      renderer.render(scene,camera);
-      lastPaint=now/1000;firstFrame=false;
-    }
+    renderer.render(scene,camera);
     return motion||moving||settling;
   }
+  new ResizeObserver(safeHavensScroll.wake).observe(canvas);
   safeHavensScroll.add(tick);
   reduced.addEventListener('change',safeHavensScroll.wake);
   canvas.dataset.renderer='webgl';

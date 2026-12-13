@@ -1,27 +1,4 @@
-// Frame pacing shared by the full-screen scenes: a pixel budget, a one-way resolution governor and a 30 fps idle drift.
-window.atwPace=window.atwPace||(()=>{
-  let input=-1e9;
-  const poke=()=>{input=performance.now();};
-  for(const type of ['scroll','wheel','pointermove','touchmove','keydown'])addEventListener(type,poke,{passive:true,capture:true});
-  return cap=>{
-    let scale=1,total=0,samples=0,painted=0;
-    const pace={
-      onChange:null,
-      ratio(width,height){return Math.max(.75,Math.min(devicePixelRatio||1,cap(width),Math.sqrt(3.8e6/Math.max(1,width*height)))*scale);},
-      busy(now){return now-input<650;},
-      skip(now){return !pace.busy(now)&&now-painted<31;},
-      mark(now,dt){
-        painted=now;
-        if(!pace.busy(now)||!(dt>0))return;
-        total+=dt;samples+=1;
-        if(samples<40)return;
-        const average=total/samples;total=samples=0;
-        if(average>.0215&&scale>.6){scale*=.85;pace.onChange&&pace.onChange();}
-      }
-    };
-    return pace;
-  };
-})();
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (async function mountTesseractLibrary() {
   const library = document.querySelector('.tesseract-library');
   if (!library) return;
@@ -44,6 +21,7 @@ window.atwPace=window.atwPace||(()=>{
   let renderer;
   try {
     renderer = new T.WebGLRenderer({alpha:true, antialias:true, powerPreference:'high-performance'});
+    ATWOptics.calibrate(T, renderer);
   } catch {
     return;
   }
@@ -119,9 +97,9 @@ window.atwPace=window.atwPace||(()=>{
         ink.fillRect(x,y,1+random(i+31)*3,1+random(i+23)*2);
       }
     }
-    const texture=new T.CanvasTexture(canvas);
+    const texture=ATWOptics.texture(T, renderer, new T.CanvasTexture(canvas));
     texture.colorSpace=T.SRGBColorSpace;
-    texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+
     return texture;
   }
   // Warm reading-room light probe so leather and gold foil carry soft specular reflections.
@@ -332,15 +310,13 @@ window.atwPace=window.atwPace||(()=>{
   for(let i=0;i<beamUV.count;i++)beamUV.setY(i,1-beamUV.getY(i));
   const bays = Array.from({length:count},(_,i)=>makeBay(i));
   scene.add(new T.HemisphereLight(0xd7dfea,0x704126,1.15));
-  const key = new T.PointLight(bronze,55,26);
+  const key = new T.PointLight(bronze,63,26);
   key.position.set(0,1.8,-5);
-  const farLight = new T.PointLight(amber,66,27);
+  const farLight = new T.PointLight(amber,74,27);
   farLight.position.set(0,-1.1,-21);
   scene.add(key,farLight);
 
   const mod=(x,n)=>((x%n)+n)%n;
-  const pace=atwPace(w=>w<=768?1.5:1.6);
-  pace.onChange=()=>resize();
   let width=1,height=1,widthFactor=1,targetTravel=0,travel=0,travelVelocity=0,idle=0,time=0,last=0,request=0;
   let paused=false,lost=false,touchX=0,touchY=0;
   const moving=()=>!paused&&!reduced.matches;
@@ -353,10 +329,10 @@ window.atwPace=window.atwPace||(()=>{
     height=stage.clientHeight||innerHeight;
     camera.aspect=width/height;
     widthFactor=width<=768&&camera.aspect<1?1.45:1;
-    camera.fov=widthFactor>1?55:46;
+    camera.fov=camera.aspect<.85?58:widthFactor>1?55:46;
     camera.updateProjectionMatrix();
     corridor.scale.x=widthFactor;
-    renderer.setPixelRatio(pace.ratio(width,height));
+    renderer.setPixelRatio(ATWOptics.ratio());
     renderer.setSize(width,height,false);
     moteMaterial.uniforms.density.value=renderer.getPixelRatio();
     updateScroll();
@@ -364,8 +340,7 @@ window.atwPace=window.atwPace||(()=>{
 
   function draw(now) {
     request=0;
-    if(lost||document.hidden)return;
-    if(moving()&&Math.abs(targetTravel-travel)<.01&&pace.skip(now)){request=requestAnimationFrame(draw);return;}
+    if(lost||document.hidden||!inView)return;
     const dt=last?Math.min((now-last)/1000,.05):1/60;
     last=now;
     const animate=moving();
@@ -393,12 +368,18 @@ window.atwPace=window.atwPace||(()=>{
     camera.position.set(cursor.x*.6,cursor.y*.36,widthFactor>1?1.9:0);
     camera.rotation.set(cursor.y*.035,-cursor.x*.046,Math.sin(time*.23)*.046+bank-cursor.x*.023);
     renderer.render(scene,camera);
-    pace.mark(now,dt);
     if(!library.dataset.libraryReady)library.dataset.libraryReady='true';
     if(animate)invalidate();
   }
+  let inView = false;
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    last = 0;
+    if (inView) invalidate();
+  }).observe(stage);
   function invalidate() {
-    if(!request&&!lost&&!document.hidden)request=requestAnimationFrame(draw);
+    if (!inView) return;
+    if(!request&&!lost&&!document.hidden)request=ATWOptics.request(draw);
   }
 
   function pointer(event) {
@@ -427,6 +408,7 @@ window.atwPace=window.atwPace||(()=>{
   addEventListener('touchend',releasePointer,{passive:true});
   addEventListener('touchcancel',releasePointer,{passive:true});
   addEventListener('scroll',updateScroll,{passive:true});
+  new ResizeObserver(resize).observe(stage);
   addEventListener('resize',resize,{passive:true});
   control.hidden=reduced.matches;
   control.addEventListener('click',()=>{

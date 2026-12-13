@@ -1,4 +1,5 @@
-function basaltLandscape(T, preview) {
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
+function basaltLandscape(T, preview, renderer) {
   function hash(x, y, z) {
     const n = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453;
     return n - Math.floor(n);
@@ -46,10 +47,7 @@ function basaltLandscape(T, preview) {
   const bump = new T.DataTexture(pixels,size,size);
   bump.wrapS = bump.wrapT = T.RepeatWrapping;
   bump.repeat.set(3, 2);
-  bump.magFilter = T.LinearFilter;
-  bump.minFilter = T.LinearMipmapLinearFilter;
-  bump.generateMipmaps = true;
-  bump.needsUpdate = true;
+  ATWOptics.texture(T, renderer, bump);
 
   function sculpt(seed, foreground, distant, cliff = false) {
     // Five ridged octaves use a denser mesh than the engine's linear detail scale.

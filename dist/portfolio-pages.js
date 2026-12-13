@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 {
   const views = new Set(['home', 'web', 'studies', 'brand', 'skills', 'pulse']);
   const route = new URLSearchParams(location.search).get('work');

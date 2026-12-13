@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (() => {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const items = document.querySelectorAll(

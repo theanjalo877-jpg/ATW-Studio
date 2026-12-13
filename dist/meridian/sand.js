@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   if (!reduced.matches && window.IntersectionObserver) {
@@ -69,7 +70,7 @@
   let visible = false, fontReady = false, initial = true;
 
   function settle() {
-    cancelAnimationFrame(frame);
+    ATWOptics.cancel(frame);
     frame = 0;
     canvas.hidden = true;
     headline.removeAttribute('data-assembling');
@@ -83,7 +84,7 @@
     if (!width || !height) return;
     const inset = Math.ceil(width * .32);
     const fieldWidth = width + inset + 10, fieldHeight = height + 28;
-    const ratio = Math.min(window.devicePixelRatio || 1, innerWidth <= 768 ? 1.75 : 2.25);
+    const ratio = ATWOptics.ratio();
     // Read the actual display font at CSS resolution. The playback canvas uses DPR.
     canvas.width = fieldWidth;
     canvas.height = fieldHeight;
@@ -131,7 +132,7 @@
       const progress = (now - start) / duration;
       if (progress < 0) {
         headline.style.setProperty('--letter-ink', smooth((start - now) / lead).toFixed(3));
-        frame = requestAnimationFrame(paint);
+        frame = ATWOptics.request(paint);
         return;
       }
       if (progress >= 1) { settle(); return; }
@@ -152,9 +153,9 @@
           ink.fillRect(x, y, grain.size, grain.size);
         }
       });
-      frame = requestAnimationFrame(paint);
+      frame = ATWOptics.request(paint);
     }
-    frame = requestAnimationFrame(paint);
+    frame = ATWOptics.request(paint);
   }
 
   function updateBias() {
@@ -164,7 +165,7 @@
   }
 
   function queueBias() {
-    if (visible && !biasFrame && !reduced.matches) biasFrame = requestAnimationFrame(updateBias);
+    if (visible && !biasFrame && !reduced.matches) biasFrame = ATWOptics.request(updateBias);
   }
 
   function assembleAtTop() {
@@ -185,7 +186,7 @@
       queueBias();
     } else {
       settle();
-      cancelAnimationFrame(biasFrame);
+      ATWOptics.cancel(biasFrame);
       biasFrame = 0;
     }
   }).observe(headline);
@@ -201,6 +202,11 @@
   }, {passive:true});
   document.addEventListener('visibilitychange', () => { if (document.hidden) settle(); });
   reduced.addEventListener('change', () => { if (reduced.matches) settle(); });
+  let lastWidth = lettering.offsetWidth;
+  new ResizeObserver(() => {
+    if (lastWidth !== lettering.offsetWidth) settle();
+    lastWidth = lettering.offsetWidth;
+  }).observe(lettering);
   window.addEventListener('resize', settle, {passive:true});
   document.fonts.load('500 64px Cormorant Garamond').catch(() => {}).then(() => {
     fontReady = true;

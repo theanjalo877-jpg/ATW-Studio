@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (function mountBrandPortals() {
   const gallery = document.querySelector('body[data-portfolio-page="brand"] .portal-gallery');
   if (!gallery) return;
@@ -135,7 +136,7 @@
     if (!animated || Math.abs(targetProgress - currentProgress) < 0.0004) {
       currentProgress = targetProgress;
     } else {
-      currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-.055,dt/(1000/60))); // lerp 0.055 per 60 Hz frame
+      currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-.06,dt/(1000/60))); // lerp 0.06 per 60 Hz frame
     }
 
     let index=stops.findIndex((boundary,i)=>i>0&&currentProgress<boundary)-1;
@@ -189,7 +190,7 @@
   }
 
   function wake() {
-    if (!frame) frame = requestAnimationFrame(draw);
+    if (!frame) frame = ATWOptics.request(draw);
   }
 
   function updateTarget() {

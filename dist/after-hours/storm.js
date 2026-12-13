@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 function createLuxuryStorm(T, rimLight, preview, lightTarget = document.documentElement) {
   const scene = new T.Scene();
   const uniforms = {

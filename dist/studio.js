@@ -1,27 +1,4 @@
-// Frame pacing shared by the full-screen scenes: a pixel budget, a one-way resolution governor and a 30 fps idle drift.
-window.atwPace=window.atwPace||(()=>{
-  let input=-1e9;
-  const poke=()=>{input=performance.now();};
-  for(const type of ['scroll','wheel','pointermove','touchmove','keydown'])addEventListener(type,poke,{passive:true,capture:true});
-  return cap=>{
-    let scale=1,total=0,samples=0,painted=0;
-    const pace={
-      onChange:null,
-      ratio(width,height){return Math.max(.75,Math.min(devicePixelRatio||1,cap(width),Math.sqrt(3.8e6/Math.max(1,width*height)))*scale);},
-      busy(now){return now-input<650;},
-      skip(now){return !pace.busy(now)&&now-painted<31;},
-      mark(now,dt){
-        painted=now;
-        if(!pace.busy(now)||!(dt>0))return;
-        total+=dt;samples+=1;
-        if(samples<40)return;
-        const average=total/samples;total=samples=0;
-        if(average>.0215&&scale>.6){scale*=.85;pace.onChange&&pace.onChange();}
-      }
-    };
-    return pace;
-  };
-})();
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 const stage = document.querySelector('#intro');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const canAnimate = () => !reduced.matches;
@@ -125,11 +102,11 @@ if (stage) {
   // Read media time so buffering and pause cannot advance the reveal.
   function trackPlayback() {
     paintPhase();
-    frame = requestAnimationFrame(trackPlayback);
+    frame = ATWOptics.request(trackPlayback);
   }
 
   function stopTracking() {
-    cancelAnimationFrame(frame);
+    ATWOptics.cancel(frame);
     frame = 0;
   }
 
@@ -564,7 +541,7 @@ if (document.querySelector('.closing-film')) {
     function resizeSignal() {
       [width, height] = [teaser.clientWidth || 1, teaser.clientHeight || 1];
       if (!ink) return;
-      const density = Math.min(devicePixelRatio || 1, 2);
+      const density = ATWOptics.ratio();
       canvas.width = Math.round(width*density);
       canvas.height = Math.round(height*density);
       ink.setTransform(density,0,0,density,0,0);
@@ -572,7 +549,7 @@ if (document.querySelector('.closing-film')) {
     }
 
     function schedule() {
-      if (!frame && nearby && !document.hidden && canAnimate()) frame = requestAnimationFrame(tick);
+      if (!frame && nearby && !document.hidden && canAnimate()) frame = ATWOptics.request(tick);
     }
 
     function tick(now) {
@@ -580,7 +557,7 @@ if (document.querySelector('.closing-film')) {
       if (!nearby || document.hidden || !canAnimate()) { previous = 0; return; }
       const delta = previous ? (now - previous)/1000 : 0;
       previous = now;
-      time += Math.min(.10, delta);
+      time += Math.min(.05, delta);
       const beat = time < 5.5 ? 1 : time < 6.65 ? 0
         : time < 11.85 ? 2 : time < finalPage ? 0 : 3;
       if (!teaser.classList.contains('pulse-manual') && beat !== current) show(beat);
@@ -621,7 +598,7 @@ if (document.querySelector('.closing-film')) {
       teaser.classList.toggle('pulse-in-view', nearby);
       previous = 0;
       if (!nearby) {
-        cancelAnimationFrame(frame);
+        ATWOptics.cancel(frame);
         frame = 0;
       } else if (!started && canAnimate()) {
         replay();
@@ -809,9 +786,9 @@ if (revealGroups.length && 'IntersectionObserver' in window) {
 
     function sync() {
       if (canAnimate() && !document.hidden && rows.some(row => row.visible && !row.link.closest('.brand-portal[inert]'))) {
-        if (!frame) frame = requestAnimationFrame(animate);
+        if (!frame) frame = ATWOptics.request(animate);
       } else {
-        cancelAnimationFrame(frame);
+        ATWOptics.cancel(frame);
         frame = 0;
         rows.forEach(settle);
       }
@@ -917,9 +894,9 @@ function mountLandscapeFallback(canvas) {
     }
 
     function resize() {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      const ratio = Math.min(devicePixelRatio || 1, 1.75);
+      width = canvas.clientWidth || innerWidth;
+      height = canvas.clientHeight || innerHeight;
+      const ratio = ATWOptics.ratio();
       canvas.width = Math.floor(width * ratio);
       canvas.height = Math.floor(height * ratio);
       context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
@@ -951,7 +928,7 @@ function mountLandscapeFallback(canvas) {
       const segment = (a, b) => clamp((scroll - a) / Math.max(1, b - a));
       const target = .35 * segment(start, cave) + .35 * segment(cave, sanctuary) + .3 * segment(sanctuary, end);
       const motion = canAnimate();
-      const delta = lastTime === undefined ? 16.67 : Math.min(65, now - lastTime);
+      const delta = lastTime === undefined ? 16.67 : Math.min(50, now - lastTime);
       lastTime = now;
       if (!motion || progress === undefined || Math.abs(target - progress) < .0005) progress = target;
       else progress += (target - progress) * (1 - .92 ** (delta / 16.67));
@@ -999,13 +976,14 @@ function mountLandscapeFallback(canvas) {
     }
 
     function wake() {
-      if (!frame && !document.hidden) frame = requestAnimationFrame(render);
+      if (!frame && !document.hidden) frame = ATWOptics.request(render);
     }
 
     Promise.all(planes).then(bitmaps => { art = bitmaps; resize(); });
     addEventListener('scroll', wake, {passive:true});
     addEventListener('resize', resize, {passive:true});
     new ResizeObserver(measure).observe(document.body);
+    new ResizeObserver(resize).observe(canvas);
     document.addEventListener('visibilitychange', wake);
     document.addEventListener('studio-motion', wake);
     reduced.addEventListener('change', wake);
@@ -1014,6 +992,7 @@ function mountLandscapeFallback(canvas) {
 
 function mountLandscape3D(canvas, T) {
   const renderer = new T.WebGLRenderer({canvas, antialias:false, powerPreference:'high-performance'});
+  ATWOptics.calibrate(T, renderer);
   renderer.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(54, 1, .12, 110);
@@ -1049,9 +1028,9 @@ function mountLandscape3D(canvas, T) {
   atmosphere.renderOrder = -100;
   const ambient = new T.HemisphereLight(0x879ab5,0x0a121e,1.35);
   scene.add(atmosphere, ambient);
-  const dawn = new T.DirectionalLight(0xd88c52,2.4);
+  const dawn = new T.DirectionalLight(0xe69d5c,2.4);
   dawn.position.set(-12,5,-18);
-  const lantern = new T.PointLight(0x4fa3c2,55,16,2);
+  const lantern = new T.PointLight(0x5bb8d6,55,16,2);
   const silverRim = new T.DirectionalLight(0xc6e4ef,0);
   silverRim.position.set(8,3,-12);
   scene.add(dawn,lantern,silverRim);
@@ -1060,8 +1039,8 @@ function mountLandscape3D(canvas, T) {
   const caveStone = new T.MeshStandardMaterial({color:0x0d1e2e,roughness:.64,flatShading:true});
   const wetStone = new T.MeshStandardMaterial({color:0x0d1e2e, roughness:.3, metalness:.18, flatShading:true});
   // Chiaroscuro rim: a grazing-angle edge light, burnished amber on the pass and ice-teal in the cavern.
-  const rimUniforms = {rimColor:{value:new T.Color(0xd88c52)}, rimStrength:{value:.55}};
-  const amberRim = new T.Color(0xd88c52), tealRim = new T.Color(0x4fa3c2);
+  const rimUniforms = {rimColor:{value:new T.Color(0xe69d5c)}, rimStrength:{value:.55}};
+  const amberRim = new T.Color(0xe69d5c), tealRim = new T.Color(0x5bb8d6);
   for (const material of [stone, caveStone, wetStone]) {
     material.onBeforeCompile = shader => {
       Object.assign(shader.uniforms, rimUniforms);
@@ -1158,7 +1137,7 @@ function mountLandscape3D(canvas, T) {
   const shaftTint = {value:0};
   const shaftMaterial = new T.ShaderMaterial({
     transparent:true, depthWrite:false, blending:T.AdditiveBlending, side:T.DoubleSide, fog:false,
-    uniforms:{tint:shaftTint, clock:{value:0}, color:{value:new T.Color(0x4fa3c2)}},
+    uniforms:{tint:shaftTint, clock:{value:0}, color:{value:new T.Color(0x5bb8d6)}},
     vertexShader:`varying vec2 vUv; varying float vFacing;
       void main(){ vUv=uv; vec4 view=modelViewMatrix*vec4(position,1.);
         vec3 n=normalize(normalMatrix*normal); vFacing=abs(dot(n,normalize(-view.xyz)));
@@ -1195,8 +1174,6 @@ function mountLandscape3D(canvas, T) {
   const clamp = n => Math.max(0,Math.min(1,n));
   let bounds, progress, frame, lastTime;
   let pointerX=0, pointerY=0, aimX=0, aimY=0, clock=0;
-  const landscapePace = atwPace(() => 1.5);
-  landscapePace.onChange = () => resize();
   let painted = false;
 
   function measure() {
@@ -1212,14 +1189,16 @@ function mountLandscape3D(canvas, T) {
     ambient.groundColor.setHex(0x0a121e);
     scene.fog.color.setHex(mobile ? 0x162436 : 0x111923);
     scene.fog.density = mobile ? .029 : .027;
-    renderer.setPixelRatio(landscapePace.ratio(innerWidth,innerHeight));
-    renderer.setSize(innerWidth,innerHeight,false);
-    camera.aspect = innerWidth / innerHeight;
+    renderer.setPixelRatio(ATWOptics.ratio());
+    const width = canvas.clientWidth || innerWidth, height = canvas.clientHeight || innerHeight;
+    renderer.setSize(width,height,false);
+    camera.aspect = width / height;
+    camera.fov = camera.aspect < .85 ? 64 : 54;
     camera.updateProjectionMatrix();
     measure();
   }
   function wake() {
-    if (!frame && !document.hidden) frame=requestAnimationFrame(draw);
+    if (!frame && !document.hidden) frame=ATWOptics.request(draw);
   }
   function draw(now) {
     frame=0;
@@ -1230,9 +1209,8 @@ function mountLandscape3D(canvas, T) {
     if (!visible) { progress=lastTime=undefined; return; }
     const segment = (a,b)=>clamp((scroll-a)/Math.max(1,b-a));
     const target = .35*segment(start,cave)+.35*segment(cave,closing)+.3*segment(closing,end);
-    if (painted && progress !== undefined && Math.abs(target-progress) < .0005 && landscapePace.skip(now)) { wake(); return; }
     const motion = canAnimate();
-    const delta = lastTime === undefined ? 16.67 : Math.min(65,now-lastTime);
+    const delta = lastTime === undefined ? 16.67 : Math.min(50,now-lastTime);
     const weight = 1-.94**(delta/16.67); // lerp 0.06 per 60 Hz frame
     lastTime=now;
     progress = !motion || progress === undefined || Math.abs(target-progress)<.0005
@@ -1244,13 +1222,13 @@ function mountLandscape3D(canvas, T) {
     lantern.position.set(0,2.8,camera.position.z-4);
     const caveLight=T.MathUtils.smoothstep(progress,.25,.47);
     dawn.intensity=(innerWidth<=768?3.7:3.25)*(1-caveLight);
-    silverRim.intensity=1.9*caveLight;
+    silverRim.intensity=2.15*caveLight;
     rimUniforms.rimColor.value.copy(amberRim).lerp(tealRim,caveLight);
     rimUniforms.rimStrength.value=(.55+.25*caveLight)*(1-.55*clamp((progress-.72)/.28));
     shaftTint.value=caveLight*(1-clamp((progress-.68)/.22));
     shaftMaterial.uniforms.clock.value=clock;
     for (const shaft of shafts) shaft.visible=shaftTint.value>.01;
-    lantern.intensity=95*caveLight*(1-.7*clamp((progress-.7)/.3));
+    lantern.intensity=106*caveLight*(1-.7*clamp((progress-.7)/.3));
     scene.fog.color.setRGB(.018,.026,.038);
     scene.fog.density=.025+.065*clamp((progress-.66)/.34);
     progressUniform.value=progress;
@@ -1262,7 +1240,6 @@ function mountLandscape3D(canvas, T) {
     dust.position.x=.35*Math.sin(clock*.00022);
     dust.position.y=.4*Math.sin(clock*.00017);
     renderer.render(scene,camera);
-    landscapePace.mark(now,delta/1000);
     painted=true;
     canvas.classList.add('is-visible');
     if (motion) wake();
@@ -1285,6 +1262,7 @@ function mountLandscape3D(canvas, T) {
   document.addEventListener('studio-motion',wake);
   reduced.addEventListener('change',wake);
   new ResizeObserver(measure).observe(document.body);
+    new ResizeObserver(resize).observe(canvas);
   resize();
   canvas.dataset.renderer='webgl';
 }
@@ -1356,7 +1334,7 @@ else initializeHomeLandscape();
 
     function size() {
       width = stage.clientWidth; height = stage.clientHeight;
-      ratio = Math.min(devicePixelRatio || 1, innerWidth <= 768 ? 1.75 : 2);
+      ratio = ATWOptics.ratio();
       dust.width = Math.round(width * ratio); dust.height = Math.round(height * ratio);
       ink.setTransform(ratio, 0, 0, ratio, 0, 0);
       wake();
@@ -1393,7 +1371,7 @@ else initializeHomeLandscape();
       }
       if (moving && visible && !document.hidden) wake();
     }
-    function wake() { if (!frame && visible && !document.hidden) frame = requestAnimationFrame(paint); }
+    function wake() { if (!frame && visible && !document.hidden) frame = ATWOptics.request(paint); }
 
     // Scroll exit: push in from 1.0 to 1.14 and draw an obsidian vignette as the hero leaves the viewport.
     function exit() {
@@ -1497,9 +1475,9 @@ else initializeHomeLandscape();
         }
       }
       if (moving) rest = 0; else rest += 1;
-      raf = rest < 6 ? requestAnimationFrame(frame) : 0;
+      raf = rest < 6 ? ATWOptics.request(frame) : 0;
     };
-    const wake = () => { rest = 0; if (!raf) { last = 0; raf = requestAnimationFrame(frame); } };
+    const wake = () => { rest = 0; if (!raf) { last = 0; raf = ATWOptics.request(frame); } };
     const relayout = () => { dirty = true; wake(); };
     const start = () => { scan(); body.classList.add('depth-scroll'); relayout(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
@@ -1531,10 +1509,10 @@ else initializeHomeLandscape();
       x += (aimX - x) * k; y += (aimY - y) * k;
       for (const [el, dx, dy] of planes) el.style.translate = `${(x * dx).toFixed(2)}px ${(y * dy).toFixed(2)}px`;
       const moving = Math.abs(aimX - x) + Math.abs(aimY - y) > .001;
-      raf = moving && inView ? requestAnimationFrame(frame) : 0;
+      raf = moving && inView ? ATWOptics.request(frame) : 0;
       if (!raf) last = 0;
     };
-    const wake = () => { if (!raf && inView) raf = requestAnimationFrame(frame); };
+    const wake = () => { if (!raf && inView) raf = ATWOptics.request(frame); };
     stage.addEventListener('pointermove', event => {
       if (event.pointerType !== 'mouse' || calm.matches) return;
       const box = stage.getBoundingClientRect();
