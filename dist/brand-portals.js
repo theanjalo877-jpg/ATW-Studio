@@ -94,6 +94,13 @@
       item.element.inert = !selected;
     }
     active = station;
+    // Prime only the adjacent reel, without seeking or running a second decoder.
+    if (active && onScreen && !navigator.connection?.saveData) {
+      const index = stations.indexOf(active);
+      for (const neighbour of [stations[index-1], stations[index+1]]) {
+        if (neighbour?.video) neighbour.video.preload = 'auto';
+      }
+    }
     document.dispatchEvent(new Event('brand-portal-visibility'));
     syncMedia();
 

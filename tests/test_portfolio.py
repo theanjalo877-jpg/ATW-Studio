@@ -55,6 +55,7 @@ class PortfolioTest(unittest.TestCase):
     def test_environment_and_fallback(self):
         _, page = render({}, env={"SUPABASE_MEDIA_BASE": BASE})
         self.assertIn(BASE + "/office-intro.mp4", page)
+        self.assertIn('rel="preconnect" href="https://media.example.test"', page)
         scope, page = render({})
         self.assertIn('src="media/local.mp4"', page)
         manager = scope["runtime"].get_instance.return_value.media_file_mgr

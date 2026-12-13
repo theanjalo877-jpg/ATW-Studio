@@ -28,3 +28,5 @@ jobs:
           persist-credentials: false
       - run: python3 -m pip install playwright==1.55.0
       - run: python3 tests/browser_smoke.py ${{ matrix.shard }} 4
+      - if: matrix.shard == 2
+        run: python3 tests/media_smoke.py

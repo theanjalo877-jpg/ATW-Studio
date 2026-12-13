@@ -100,14 +100,20 @@ if (stage) {
   }
 
   // Read media time so buffering and pause cannot advance the reveal.
+  let decodedFrame = 0;
   function trackPlayback() {
+    frame = decodedFrame = 0;
+    if (video.paused || !visible || document.hidden) return;
     paintPhase();
-    frame = ATWOptics.request(trackPlayback);
+    // The name and lamp only need to update when a new video frame is available.
+    if (video.requestVideoFrameCallback) decodedFrame = video.requestVideoFrameCallback(trackPlayback);
+    else frame = ATWOptics.request(trackPlayback);
   }
 
   function stopTracking() {
     ATWOptics.cancel(frame);
-    frame = 0;
+    if (decodedFrame) video.cancelVideoFrameCallback(decodedFrame);
+    frame = decodedFrame = 0;
   }
 
   function showStill() {
@@ -139,7 +145,7 @@ if (stage) {
   video.addEventListener('playing', () => {
     useStill = false;
     video.classList.add('is-playing');
-    if (!frame) trackPlayback();
+    if (!frame && !decodedFrame) trackPlayback();
   });
   video.addEventListener('waiting', stopTracking);
   video.addEventListener('error', showStill);
@@ -931,7 +937,7 @@ function mountLandscapeFallback(canvas) {
       const delta = lastTime === undefined ? 16.67 : Math.min(50, now - lastTime);
       lastTime = now;
       if (!motion || progress === undefined || Math.abs(target - progress) < .0005) progress = target;
-      else progress += (target - progress) * (1 - .92 ** (delta / 16.67));
+      else progress += (target - progress) * (1 - .94 ** (delta / 16.67));
       const mountain = clamp(progress / .35);
       const cavern = smooth((progress - .26) / .14);
       const deep = clamp((progress - .35) / .35);

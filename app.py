@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import re
 
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import requests
 import streamlit as st
@@ -131,7 +131,8 @@ def sync_videos(project_url, service_key, manifest):
             with (ASSETS / name).open("rb") as stream:
                 response = client.post(
                     f"{root}/{MEDIA_BUCKET}/{quote(name, safe='/')}", data=stream,
-                    headers={"Content-Type": "video/mp4", "x-upsert": "true"},
+                    headers={"Content-Type": "video/mp4", "x-upsert": "true",
+                             "Cache-Control": "public, max-age=3600"},
                     timeout=(5, 90), allow_redirects=False,
                 )
             if response.status_code not in (200, 201):
@@ -140,8 +141,7 @@ def sync_videos(project_url, service_key, manifest):
     return tuple(uploaded)
 
 
-def mount_videos(page):
-    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
+def sync_storage():
     project = setting("SUPABASE_URL")
     service_key = setting("SUPABASE_SERVICE_KEY")
     if project and service_key:
@@ -150,6 +150,10 @@ def mount_videos(page):
         except (requests.RequestException, OSError, ValueError, RuntimeError, KeyError, TypeError):
             # Never log request headers, configuration values or upstream response bodies.
             logging.getLogger(__name__).warning("Video sync incomplete. Check storage access and bucket settings.")
+
+
+def mount_videos(page):
+    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
 
     def replace(match):
         name = match["name"]
@@ -168,6 +172,9 @@ def mount_videos(page):
                 url = url[1:]
         return match["attr"] + match["q"] + escape(url, quote=True) + match["q"]
 
+    if base.startswith("https://") and VIDEO_URL.search(page):
+        origin = escape("https://" + urlsplit(base).netloc, quote=True)
+        page = page.replace("</head>", f'<link rel="preconnect" href="{origin}"></head>', 1)
     return VIDEO_URL.sub(replace, page)
 
 
@@ -452,3 +459,6 @@ else:
 with st.container(key="portfolio_viewport"):
     st.iframe(finish_document(mount_videos(page)),
               height=850, alt=page_title)
+
+# Emit the iframe before the first storage scan or any large streaming uploads.
+sync_storage()
