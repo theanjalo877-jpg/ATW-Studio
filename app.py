@@ -1,6 +1,7 @@
 # © 2026 Anjalo Theophine Wilson · All Rights Reserved
 """Standalone Streamlit host for the ATW Studio portfolio."""
 from base64 import b64encode
+from concurrent.futures import ThreadPoolExecutor
 from html import escape
 import logging
 import os
@@ -88,94 +89,89 @@ def video_manifest():
                         for path in ASSETS.rglob("*.mp4") if path.is_file() and not path.is_symlink()))
 
 
-def stored_names(client, root, prefix):
-    # Storage lists one directory at a time. Finish pagination before adding objects.
-    names = set()
-    offset = 0
-    while True:
-        response = client.post(
-            f"{root}/list/{MEDIA_BUCKET}",
-            json={"prefix": prefix, "limit": 100, "offset": offset,
-                  "sortBy": {"column": "name", "order": "asc"}},
-            timeout=(4, 15), allow_redirects=False,
-        )
-        if response.status_code != 200:
-            raise RuntimeError("Storage listing failed")
-        rows = response.json()
-        if not isinstance(rows, list):
-            raise ValueError("Invalid storage listing")
-        names.update(item["name"] for item in rows if item.get("id") is not None)
-        if len(rows) < 100:
-            return names
-        offset += len(rows)
-
-
-@st.cache_resource(ttl=3600, max_entries=2, show_spinner=False)
-def sync_videos(project_url, service_key, manifest):
-    """Only missing objects are opened, as file streams, once per cached sync."""
-    if not project_url.startswith("https://"):
-        raise ValueError("Supabase storage requires HTTPS")
-    root = project_url.rstrip("/") + "/storage/v1/object"
-    uploaded = []
-    with requests.Session() as client:
-        client.headers["apikey"] = service_key
-        if not service_key.startswith("sb_secret_"):
-            client.headers["Authorization"] = "Bearer " + service_key
-        folders = {}
-        for name in manifest:
-            prefix, _, basename = name.rpartition("/")
-            if prefix not in folders:
-                folders[prefix] = stored_names(client, root, prefix)
-            if basename in folders[prefix]:
-                continue
+def verify_video(name, base, project, service_key):
+    """Return a URL only after anonymous access to this exact object succeeds."""
+    path = quote(name, safe="/")
+    public = f"{base}/{path}"
+    log = logging.getLogger(__name__)
+    try:
+        status = requests.head(public, timeout=(3, 6), allow_redirects=False).status_code
+        # Supabase also returns 400 for NoSuchKey. Never upsert on a transient 5xx.
+        if status in (400, 404) and project and service_key:
             with (ASSETS / name).open("rb") as stream:
-                response = client.post(
-                    f"{root}/{MEDIA_BUCKET}/{quote(name, safe='/')}", data=stream,
-                    headers={"Content-Type": "video/mp4", "x-upsert": "true",
+                response = requests.post(
+                    f"{project}/storage/v1/object/{MEDIA_BUCKET}/{path}",
+                    data=stream,
+                    headers={"apikey": service_key, "Authorization": f"Bearer {service_key}",
+                             "Content-Type": "video/mp4", "x-upsert": "true",
                              "Cache-Control": "public, max-age=3600"},
                     timeout=(5, 90), allow_redirects=False,
                 )
             if response.status_code not in (200, 201):
-                raise RuntimeError("Storage upload failed")
-            uploaded.append(name)
-    return tuple(uploaded)
+                log.warning("Video upload failed for %s (HTTP %d)", name, response.status_code)
+            status = requests.head(public, timeout=(3, 6), allow_redirects=False).status_code
+        if status == 200:
+            return public
+        log.warning("Serving %s locally (public HEAD returned HTTP %d)", name, status)
+    except (requests.RequestException, OSError):
+        log.warning("Serving %s locally after a storage connection or file error", name)
+    return None
 
 
-def sync_storage():
-    project = setting("SUPABASE_URL")
-    service_key = setting("SUPABASE_SERVICE_KEY")
-    if project and service_key:
-        try:
-            sync_videos(project, service_key, video_manifest())
-        except (requests.RequestException, OSError, ValueError, RuntimeError, KeyError, TypeError):
-            # Never log request headers, configuration values or upstream response bodies.
-            logging.getLogger(__name__).warning("Video sync incomplete. Check storage access and bucket settings.")
+@st.cache_resource(ttl=900, max_entries=2, show_spinner=False)
+def sync_videos(project, service_key, base, manifest):
+    """Share one bounded background sync across sessions without delaying the iframe."""
+    pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="studio-media")
+    try:
+        return {name: pool.submit(verify_video, name, base, project, service_key)
+                for name in manifest}
+    finally:
+        # Queued tasks still finish. Workers never access Streamlit session state.
+        pool.shutdown(wait=False)
+
+
+def sync_storage(manifest):
+    project = setting("SUPABASE_URL").rstrip("/")
+    key = setting("SUPABASE_SERVICE_KEY")
+    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
+    if not project.startswith("https://") or not key:
+        project = key = ""
+    if not project and not base:
+        return {}
+    public = base or f"{project}/storage/v1/object/public/{MEDIA_BUCKET}"
+    if not public.startswith("https://"):
+        return {}
+    jobs = sync_videos(project, key, public, manifest)
+    return jobs if base else {}
 
 
 def mount_videos(page):
-    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
+    manifest = video_manifest()
+    jobs = sync_storage(manifest)
+    origin = None
 
     def replace(match):
+        nonlocal origin
         name = match["name"]
-        if name.startswith("/") or ".." in name.split("/"):
+        if name not in manifest:
             return match[0]
-        if base:
-            url = f"{base}/{quote(name, safe='/')}"
-        else:
-            asset = ASSETS / name
-            if not asset.is_file():
-                return match[0]
-            # Register by path per session, without a second copy of the video in a Python cache.
-            manager = runtime.get_instance().media_file_mgr
-            url = manager.add(str(asset), "video/mp4", f"portfolio-video:{name}")
-            if url.startswith("/media/"):
-                url = url[1:]
-        return match["attr"] + match["q"] + escape(url, quote=True) + match["q"]
+        # Keep a session-local media endpoint available even for verified CDN sources.
+        manager = runtime.get_instance().media_file_mgr
+        local = manager.add(str(ASSETS / name), "video/mp4", f"portfolio-video:{name}")
+        if local.startswith("/media/"):
+            local = local[1:]
+        job = jobs.get(name)
+        remote = job.result() if job and job.done() and not job.exception() else None
+        attr = match["attr"] + match["q"] + escape(remote or local, quote=True) + match["q"]
+        if remote:
+            origin = "https://" + urlsplit(remote).netloc
+            attr += f' data-local-video="{escape(local, quote=True)}"'
+        return attr
 
-    if base.startswith("https://") and VIDEO_URL.search(page):
-        origin = escape("https://" + urlsplit(base).netloc, quote=True)
-        page = page.replace("</head>", f'<link rel="preconnect" href="{origin}"></head>', 1)
-    return VIDEO_URL.sub(replace, page)
+    page = VIDEO_URL.sub(replace, page)
+    if origin:
+        page = page.replace("</head>", f'<link rel="preconnect" href="{escape(origin)}"></head>', 1)
+    return page
 
 
 def mount_cinema(page):
@@ -459,6 +455,3 @@ else:
 with st.container(key="portfolio_viewport"):
     st.iframe(finish_document(mount_videos(page)),
               height=850, alt=page_title)
-
-# Emit the iframe before the first storage scan or any large streaming uploads.
-sync_storage()

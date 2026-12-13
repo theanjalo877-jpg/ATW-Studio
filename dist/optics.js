@@ -1,6 +1,23 @@
 // © 2026 Anjalo Theophine Wilson · All Rights Reserved
 // Shared across the portfolio iframe and the individual experience documents.
 window.ATWOptics = (() => {
+  // Capture non-bubbling errors before a player skips a clip or displays its poster.
+  document.addEventListener('error', event => {
+    const video = event.target;
+    if (!(video instanceof HTMLVideoElement)) return;
+    const local = video.dataset.localVideo;
+    if (!local) return;
+    event.stopImmediatePropagation();
+    delete video.dataset.localVideo; // A local failure must reach the normal player handlers.
+    if (video.hasAttribute('data-source')) video.dataset.source = local;
+    const position = video.currentTime;
+    video.src = local;
+    video.load();
+    if (position > 0) video.currentTime = position;
+    video.play().catch(() => {});
+    video.dispatchEvent(new Event('local-video'));
+  }, true);
+
   // Preserve rAF cancellation, ordering and next-frame scheduling across scenes.
   const queue = new Map();
   let next = 0, frame = 0;

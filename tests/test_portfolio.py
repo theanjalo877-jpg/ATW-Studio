@@ -1,5 +1,6 @@
 # © 2026 Anjalo Theophine Wilson · All Rights Reserved
 """Offline checks of the actual Streamlit page assembly and storage requests."""
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import nullcontext
 from pathlib import Path
 import os
@@ -7,6 +8,7 @@ import re
 import runpy
 import sys
 import unittest
+from threading import Event
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +16,7 @@ BASE = "https://media.example.test/studio-media"
 PROJECT = "https://project.example.test"
 
 
-def render(params, settings=None, env=None):
+def render(params, settings=None, env=None, http=None, wait=True):
     st = Mock()
     st.query_params = params
     st.secrets = settings or {}
@@ -23,8 +25,17 @@ def render(params, settings=None, env=None):
     st.runtime.get_instance.return_value.media_file_mgr.add.return_value = "/media/local.mp4"
     errors = Mock()
     errors.StreamlitSecretNotFoundError = FileNotFoundError
-    modules = {"streamlit": st, "streamlit.errors": errors, "requests": Mock()}
-    with patch.dict(sys.modules, modules), patch.dict(os.environ, env or {}, clear=True):
+    if http is None:
+        http = Mock()
+        http.head.return_value.status_code = 200
+    http.RequestException = OSError
+    modules = {"streamlit": st, "streamlit.errors": errors, "requests": http}
+    # Make the cached, completed pass deterministic unless testing pending jobs.
+    shutdown = ThreadPoolExecutor.shutdown
+    drain = patch.object(ThreadPoolExecutor, "shutdown", lambda self, **kw: shutdown(self))
+    with patch.dict(sys.modules, modules), patch.dict(os.environ, env or {}, clear=True), (
+        drain if wait else nullcontext()
+    ):
         scope = runpy.run_path(str(ROOT / "app.py"))
     return scope, st.iframe.call_args.args[0]
 
@@ -41,9 +52,9 @@ class PortfolioTest(unittest.TestCase):
                 self.assertNotIn("<!-- portfolio:", page)
                 self.assertNotIn('<script src=', page)
                 self.assertNotIn('href="../optics.css"', page)
-                scope["runtime"].get_instance.assert_not_called()
                 urls = re.findall(r'(?:src|data-source)="([^"]+\.mp4)"', page)
                 self.assertTrue(all(url.startswith(BASE + "/") for url in urls))
+                self.assertEqual(page.count('data-local-video="media/local.mp4"'), len(urls))
                 if route.get("experience") == "qame":
                     self.assertIn(BASE + "/qame-film.mp4", urls)
                 if route.get("work") == "brand":
@@ -60,29 +71,79 @@ class PortfolioTest(unittest.TestCase):
         self.assertIn('src="media/local.mp4"', page)
         manager = scope["runtime"].get_instance.return_value.media_file_mgr
         self.assertTrue(all(isinstance(call.args[0], str) for call in manager.add.call_args_list))
-        scope["requests"].Session.assert_not_called()
+        scope["requests"].head.assert_not_called()
+        scope["requests"].post.assert_not_called()
 
-    def test_missing_only(self):
-        scope, _ = render({}, {"SUPABASE_MEDIA_BASE": BASE})
-        client = Mock(headers={})
-        scope["requests"].Session.return_value = nullcontext(client)
-        sent = []
+    def test_empty_bucket_upload_and_verify_every_object(self):
+        http = Mock()
+        uploaded = set()
+        prefix = PROJECT + "/storage/v1/object/studio-media/"
+
+        def head(url, **kwargs):
+            return Mock(status_code=200 if url.removeprefix(BASE + "/") in uploaded else 400)
 
         def post(url, **kwargs):
-            if "json" in kwargs:
-                prefix = kwargs["json"]["prefix"]
-                rows = [{"name": "office-intro.mp4", "id": "stored"}] if not prefix else []
-                result = Mock(status_code=200)
-                result.json.return_value = rows
-                return result
+            name = url.removeprefix(prefix)
+            self.assertEqual(Path(kwargs["data"].name), ROOT / "dist" / name)
             self.assertFalse(kwargs["data"].closed)
-            self.assertEqual(kwargs["headers"]["x-upsert"], "true")
-            self.assertEqual(kwargs["headers"]["Content-Type"], "video/mp4")
-            sent.append(url)
+            self.assertFalse(kwargs["allow_redirects"])
+            headers = kwargs["headers"]
+            self.assertEqual(headers["Authorization"], "Bearer test-only")
+            self.assertEqual(headers["apikey"], "test-only")
+            self.assertEqual(headers["x-upsert"], "true")
+            self.assertEqual(headers["Content-Type"], "video/mp4")
+            uploaded.add(name)
             return Mock(status_code=200)
 
-        client.post.side_effect = post
-        names = ("office-intro.mp4", "assets/videos/brand-hand.mp4")
-        scope["sync_videos"](PROJECT, "test-only", names)
-        self.assertEqual(sent, [PROJECT + "/storage/v1/object/studio-media/" + names[1]])
-        self.assertEqual(client.headers["apikey"], "test-only")
+        http.head.side_effect = head
+        http.post.side_effect = post
+        config = {"SUPABASE_URL": PROJECT + "/", "SUPABASE_SERVICE_KEY": "test-only",
+                  "SUPABASE_MEDIA_BASE": BASE}
+        scope, page = render({}, config, http=http)
+        names = scope["video_manifest"]()
+        self.assertEqual(len(names), 21)
+        self.assertEqual(set(names), uploaded)
+        self.assertEqual(http.post.call_count, len(names))
+        self.assertEqual(http.head.call_count, 2 * len(names))
+        for call in http.head.call_args_list:
+            self.assertFalse(call.kwargs["allow_redirects"])
+            self.assertNotIn("headers", call.kwargs)
+        self.assertNotIn("test-only", page)
+        self.assertIn(BASE + "/office-intro.mp4", page)
+        render({}, config, http=http)
+        self.assertEqual(http.post.call_count, len(names))
+
+    def test_mixed_failures_stay_local(self):
+        http = Mock()
+        def head(url, **kwargs):
+            if url.endswith("meridian-atmosphere.mp4"):
+                raise OSError("offline")
+            return Mock(status_code={"office-intro.mp4": 404, "qame_ultra.mp4": 302,
+                                     "studio-closing.mp4": 503}.get(url.split("/")[-1], 200))
+        http.head.side_effect = head
+        http.post.return_value.status_code = 201
+        with self.assertLogs(level="WARNING"):
+            _, page = render({}, {"SUPABASE_URL": PROJECT, "SUPABASE_SERVICE_KEY": "test-only",
+                                  "SUPABASE_MEDIA_BASE": BASE}, http=http)
+        http.post.assert_called_once()
+        self.assertNotIn(BASE + "/office-intro.mp4", page)
+        self.assertNotIn(BASE + "/assets/videos/qame_ultra.mp4", page)
+        self.assertIn('data-source="media/local.mp4"', page)
+        self.assertIn('src="media/local.mp4"', page)
+
+    def test_pending_and_unverified_without_key(self):
+        ready = Event()
+        http = Mock()
+        http.head.side_effect = lambda *a, **kw: (ready.wait(5), Mock(status_code=200))[1]
+        try:
+            _, page = render({}, {"SUPABASE_MEDIA_BASE": BASE}, http=http, wait=False)
+            self.assertNotIn(BASE, page)
+            self.assertIn('src="media/local.mp4"', page)
+        finally:
+            ready.set()
+        http = Mock()
+        http.head.return_value.status_code = 404
+        with self.assertLogs(level="WARNING"):
+            _, page = render({}, {"SUPABASE_MEDIA_BASE": BASE}, http=http)
+        self.assertNotIn(BASE, page)
+        http.post.assert_not_called()

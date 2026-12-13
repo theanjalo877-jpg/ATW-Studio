@@ -82,7 +82,7 @@
         portrait.hidden = next !== portrait;
       }).catch(error => {
         if (current !== next || error.name === 'AbortError') return;
-        if (next.error) advance(next);
+        if (next.error && !next.dataset.localVideo) advance(next);
       });
     }
     function advance(previous) {
@@ -92,6 +92,10 @@
       sync();
     }
     for (const video of [film, portrait]) {
+      video.addEventListener('local-video', () => {
+        if (video !== current) video.pause();
+        else sync();
+      });
       video.addEventListener('ended', () => advance(video));
       video.addEventListener('error', () => advance(video));
     }
@@ -114,6 +118,7 @@
       if (visible && inMotion() && !film.ended) film.play().catch(() => {});
       else film.pause();
     }
+    film.addEventListener('local-video', syncLoop);
     film.addEventListener('loadeddata', () => layer.classList.add('is-cinema-ready'));
     film.addEventListener('error', () => layer.classList.remove('is-cinema-ready'));
     new IntersectionObserver(([entry]) => {
@@ -180,13 +185,21 @@
           film.classList.remove('is-current');
           film.pause();
         }
-      }).catch(() => {
-        if (next !== active) return;
+      }).catch(error => {
+        if (next !== active || error.name === 'AbortError' || (next.error && next.dataset.localVideo)) return;
         active = undefined;
         for (const film of films) {
           film.classList.remove('is-current');
           film.pause();
         }
+      });
+    }
+
+    for (const film of films) {
+      film.addEventListener('local-video', () => {
+        if (film !== active) return film.pause();
+        active = undefined;
+        updatePreview();
       });
     }
 
