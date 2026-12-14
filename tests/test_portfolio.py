@@ -147,3 +147,51 @@ class PortfolioTest(unittest.TestCase):
             _, page = render({}, {"SUPABASE_MEDIA_BASE": BASE}, http=http)
         self.assertNotIn(BASE, page)
         http.post.assert_not_called()
+
+    def test_failed_batch_retries_then_diagnostic_bypasses_success(self):
+        from functools import lru_cache
+        scope, _ = render({})
+        sync = scope["sync_videos"]
+        sync.__globals__["media_coordinator"] = lru_cache()(scope["media_coordinator"])
+        http = scope["requests"]
+        http.head.side_effect = [Mock(status_code=n) for n in (404, 404, 404, 200, 200)]
+        http.post.side_effect = [Mock(status_code=403, text="Access denied secret-token"),
+                                 Mock(status_code=201)]
+        name = "office-intro.mp4"
+        args = PROJECT, "secret-token", BASE, (name,)
+        shutdown = ThreadPoolExecutor.shutdown
+        with patch.object(ThreadPoolExecutor, "shutdown", lambda self, **kw: shutdown(self)):
+            with self.assertLogs(level="WARNING") as logs:
+                self.assertEqual(sync(*args)[name].result(), (None, False))
+            self.assertIn("POST HTTP 403 | Access denied [redacted]", str(logs.output))
+            self.assertNotIn("secret-token", str(logs.output))
+            jobs = sync(*args)
+            self.assertEqual(jobs[name].result(), (BASE + "/" + name, True))
+            self.assertIs(sync(*args), jobs)
+            with self.assertLogs(level="WARNING") as logs:
+                self.assertIsNot(sync(*args, diagnostic=True), jobs)
+            self.assertIn("HEAD 200 OK", str(logs.output))
+            self.assertEqual(http.head.call_count, 5)
+            self.assertEqual(http.post.call_count, 2)
+
+    def test_diagnostic_prefers_secrets_and_handles_nested_paths(self):
+        scope, _ = render({})
+        diagnostic = scope["diagnose_media"]
+        st = scope["st"]
+        st.secrets = {"SUPABASE_MEDIA_BASE": BASE, "SUPABASE_URL": PROJECT,
+                      "SUPABASE_SERVICE_KEY": "server-only"}
+        st.spinner.return_value = nullcontext()
+        http = scope["requests"]
+        http.head.side_effect = [Mock(status_code=400), Mock(status_code=200)]
+        http.post.return_value.status_code = 200
+        name = "assets/videos/test #1.mp4"
+        diagnostic.__globals__["video_manifest"] = lambda: (name,)
+        with patch.dict(os.environ, {"SUPABASE_MEDIA_BASE": "https://wrong.example"}), \
+                patch.object(Path, "open", return_value=nullcontext(b"film")), \
+                self.assertLogs(level="WARNING") as logs:
+            diagnostic()
+        self.assertIn("1/1 verified", st.caption.call_args.args[0])
+        self.assertNotIn("server-only", str(logs.output))
+        self.assertEqual(http.head.call_args.args[0], BASE + "/assets/videos/test%20%231.mp4")
+        self.assertEqual(http.post.call_args.args[0],
+                         PROJECT + "/storage/v1/object/studio-media/assets/videos/test%20%231.mp4")

@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import re
 
+from threading import RLock
+from time import monotonic
 from urllib.parse import quote, urlsplit
 
 import requests
@@ -75,13 +77,11 @@ VIDEO_URL = re.compile(
 
 
 def setting(name):
-    value = os.environ.get(name, "").strip()
-    if not value:
-        try:
-            value = str(st.secrets.get(name, "")).strip()
-        except (FileNotFoundError, StreamlitSecretNotFoundError):
-            pass
-    return value
+    try:
+        value = str(st.secrets.get(name) or "").strip()
+    except (FileNotFoundError, StreamlitSecretNotFoundError):
+        value = ""
+    return value or os.getenv(name, "").strip()
 
 
 def video_manifest():
@@ -89,15 +89,35 @@ def video_manifest():
                         for path in ASSETS.rglob("*.mp4") if path.is_file() and not path.is_symlink()))
 
 
-def verify_video(name, base, project, service_key):
-    """Return a URL only after anonymous access to this exact object succeeds."""
+def verify_video(name, base, project, service_key, diagnostic=False):
+    """Return the public URL and upload outcome. Never log credentials or headers."""
     path = quote(name, safe="/")
     public = f"{base}/{path}"
+    uploaded = False
     log = logging.getLogger(__name__)
+
+    def report(method, response):
+        code = response.status_code
+        if code in (200, 201) and (method == "POST" or code == 200):
+            if diagnostic:
+                log.warning("Media sync | %s | %s %d OK", name, method, code)
+            return
+        # HEAD normally has no body. Preserve Supabase's POST error details.
+        body = str(response.text or "").strip()
+        if service_key:
+            body = body.replace(service_key, "[redacted]")
+        log.warning("Media sync | %s | %s HTTP %d | %s", name, method, code,
+                    body.replace("\n", " ").replace("\r", " ") or "(empty body)")
+
+    method = "HEAD"
     try:
-        status = requests.head(public, timeout=(3, 6), allow_redirects=False).status_code
-        # Supabase also returns 400 for NoSuchKey. Never upsert on a transient 5xx.
-        if status in (400, 404) and project and service_key:
+        response = requests.head(public, timeout=(3, 6), allow_redirects=False)
+        if diagnostic:
+            report(method, response)
+        # Missing Supabase objects may return either 400 or 404. Never replace
+        # an existing object merely because of a transient gateway failure.
+        if response.status_code in (400, 404) and project and service_key:
+            method = "POST"
             with (ASSETS / name).open("rb") as stream:
                 response = requests.post(
                     f"{project}/storage/v1/object/{MEDIA_BUCKET}/{path}",
@@ -107,42 +127,92 @@ def verify_video(name, base, project, service_key):
                              "Cache-Control": "public, max-age=3600"},
                     timeout=(5, 90), allow_redirects=False,
                 )
-            if response.status_code not in (200, 201):
-                log.warning("Video upload failed for %s (HTTP %d)", name, response.status_code)
-            status = requests.head(public, timeout=(3, 6), allow_redirects=False).status_code
-        if status == 200:
-            return public
-        log.warning("Serving %s locally (public HEAD returned HTTP %d)", name, status)
-    except (requests.RequestException, OSError):
-        log.warning("Serving %s locally after a storage connection or file error", name)
-    return None
+            report(method, response)
+            uploaded = response.status_code in (200, 201)
+            method = "HEAD after POST"
+            response = requests.head(public, timeout=(3, 6), allow_redirects=False)
+            report(method, response)
+            if not uploaded:
+                return None, False
+        elif not diagnostic:
+            report(method, response)
+        return (public if response.status_code == 200 else None), uploaded
+    except (requests.RequestException, OSError, ValueError) as exc:
+        log.warning("Media sync | %s | %s failed (%s)", name, method, type(exc).__name__)
+        return None, uploaded
 
 
-@st.cache_resource(ttl=900, max_entries=2, show_spinner=False)
-def sync_videos(project, service_key, base, manifest):
-    """Share one bounded background sync across sessions without delaying the iframe."""
-    pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="studio-media")
-    try:
-        return {name: pool.submit(verify_video, name, base, project, service_key)
-                for name in manifest}
-    finally:
-        # Queued tasks still finish. Workers never access Streamlit session state.
-        pool.shutdown(wait=False)
+@st.cache_resource(max_entries=2, show_spinner=False)
+def media_coordinator(project, service_key, base, manifest):
+    # Only the lock and per-configuration coordination slot are permanent.
+    return RLock(), {}
 
 
-def sync_storage(manifest):
+def sync_videos(project, service_key, base, manifest, diagnostic=False):
+    lock, state = media_coordinator(project, service_key, base, manifest)
+    with lock:
+        if not diagnostic and state.get("expires", 0) > monotonic():
+            return state["verified"]
+        if not diagnostic and "running" in state:
+            return state["running"]
+        state.clear()
+        pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="studio-media")
+        try:
+            jobs = {name: pool.submit(verify_video, name, base, project, service_key, diagnostic)
+                    for name in manifest}
+        finally:
+            pool.shutdown(wait=False)
+        state["running"] = jobs
+
+        def finish(_):
+            with lock:
+                if state.get("running") is not jobs or not all(j.done() for j in jobs.values()):
+                    return
+                state.clear()
+                if all(not j.exception() and j.result()[0] for j in jobs.values()):
+                    state.update(verified=jobs, expires=monotonic() + 900)
+
+        for job in jobs.values():
+            job.add_done_callback(finish)
+        return jobs
+
+
+def sync_storage(manifest, diagnostic=False):
     project = setting("SUPABASE_URL").rstrip("/")
     key = setting("SUPABASE_SERVICE_KEY")
     base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
     if not project.startswith("https://") or not key:
+        if diagnostic:
+            logging.warning("Media sync | upload disabled. Check SUPABASE_URL and SUPABASE_SERVICE_KEY.")
         project = key = ""
-    if not project and not base:
+    public = base or (f"{project}/storage/v1/object/public/{MEDIA_BUCKET}" if project else "")
+    if not public.startswith("https://") or not manifest:
+        if diagnostic:
+            logging.warning("Media sync | check SUPABASE_MEDIA_BASE and dist/ MP4 files.")
         return {}
-    public = base or f"{project}/storage/v1/object/public/{MEDIA_BUCKET}"
-    if not public.startswith("https://"):
-        return {}
-    jobs = sync_videos(project, key, public, manifest)
-    return jobs if base else {}
+    jobs = sync_videos(project, key, public, manifest, diagnostic)
+    return jobs if base or diagnostic else {}
+
+
+def diagnose_media():
+    manifest = video_manifest()
+    with st.spinner("Checking studio media…"):
+        jobs = sync_storage(manifest, diagnostic=True)
+        results = []
+        for name, job in jobs.items():
+            try:
+                results.append(job.result())
+            except Exception as exc:
+                logging.error("Media sync | %s | worker failed (%s)", name, type(exc).__name__)
+    verified = sum(bool(url) for url, _ in results)
+    uploads = sum(uploaded for _, uploaded in results)
+    summary = f"Studio media · {verified}/{len(manifest)} verified · {uploads} uploaded this run"
+    logging.warning("%s", summary)
+    st.caption(summary)
+    if verified != len(manifest) or not jobs:
+        st.caption("Unverified films stay local. Check the Streamlit server logs for details.")
+    elif not uploads:
+        st.caption("All files were already public. No upload permissions were tested.")
 
 
 def mount_videos(page):
@@ -161,7 +231,7 @@ def mount_videos(page):
         if local.startswith("/media/"):
             local = local[1:]
         job = jobs.get(name)
-        remote = job.result() if job and job.done() and not job.exception() else None
+        remote = job.result()[0] if job and job.done() and not job.exception() else None
         attr = match["attr"] + match["q"] + escape(remote or local, quote=True) + match["q"]
         if remote:
             origin = "https://" + urlsplit(remote).netloc
@@ -396,6 +466,10 @@ st.set_page_config(
     page_title=page_title,
     layout="wide",
 )
+if st.query_params.get("sync_media") == "1":
+    diagnose_media()
+    st.stop()
+
 shell_background = "#110E0C"
 if is_safe_havens:
     shell_background = "#070605"

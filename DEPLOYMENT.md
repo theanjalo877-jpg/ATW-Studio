@@ -4,13 +4,15 @@ Run `streamlit run app.py` with the dependencies in `requirements.txt`. The appl
 
 ## Supabase
 
-The optional settings work as environment variables or as top-level entries in Streamlit Secrets. Never put the service key in a browser, a public URL, Git or the theme configuration.
+The app reads top-level Streamlit Secrets first, then falls back to environment variables. Never put the service key in a browser, a public URL, Git or the theme configuration.
 
 1. Create the `studio-media` Storage bucket. Direct unsigned URLs require public read access. Keep writes restricted. The bucket must accept video/mp4 and files at least as large as the biggest film.
-2. For automatic upload, set `SUPABASE_URL` to the project URL and `SUPABASE_SERVICE_KEY` to its server-side service key. The first page load starts three background workers. They check every MP4 under `dist/`, preserve subdirectories and stream missing files to Storage. Existing HTTP 200 objects are skipped. Streamlit shares the check results between sessions for 15 minutes. Check the deployment logs for failed filenames and HTTP status codes.
+2. For automatic upload, set `SUPABASE_URL` to the project URL and `SUPABASE_SERVICE_KEY` to its server-side service key. The first page load starts three background workers. They check every MP4 under `dist/`, preserve subdirectories and stream missing files to Storage. Existing HTTP 200 objects are skipped. Streamlit shares a fully verified batch for 15 minutes. Failed batches are discarded and retried on the next page load. Check the deployment logs for failed filenames and HTTP status codes.
 3. Set `SUPABASE_MEDIA_BASE` to `https://PROJECT.supabase.co/storage/v1/object/public/studio-media`, replacing PROJECT with your project reference. With just this setting, the app verifies public URLs without uploading. Leaving it unset keeps playback local even when uploads are enabled.
 
 Each render uses local Streamlit media for pending or failed checks. Only an anonymous HTTP 200 HEAD on the exact public URL enables direct playback on subsequent renders. If a hosted film later fails, the player retries its own local copy once. Existing sessions keep playing without a forced page refresh.
+
+Visit `/?sync_media=1` to bypass the cache and check every MP4 immediately. The page shows public verification and upload counts. Streamlit server logs show individual HEAD and POST results, including storage error responses. HEAD errors usually have no response body. Already public files are skipped, so a run with zero uploads cannot confirm write access. A successful POST followed by a failed public HEAD means the file may exist but is unavailable for direct playback.
 
 ## Frontend releases
 
