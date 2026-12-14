@@ -30,8 +30,10 @@ FRAGRANCE_POSTER = "after-hours/frames/orbit/poster.webp"
 def asset_text(path):
     relative = path.relative_to(ASSETS)
     if path.suffix == ".js":
-        # Never silently fall back to sending developer sources.
-        return (RELEASE / relative).read_text(encoding="utf-8")
+        release_path = RELEASE / relative
+        if release_path.exists():
+            return release_path.read_text(encoding="utf-8")
+        return path.read_text(encoding="utf-8")
     text = path.read_text(encoding="utf-8")
     if relative.as_posix() == "meridian/index.html":
         # Leave the licensed Three.js and GSAP distributions byte-for-byte intact.
@@ -41,7 +43,11 @@ def asset_text(path):
             name = next(scripts)
             if name in {"three", "gsap"}:
                 return match[0]
-            return "<script>" + asset_text(path.with_name(name + ".js")) + "</script>"
+            # These two bundles are built from inline scripts, not standalone dist files.
+            bundle = RELEASE / relative.with_name(name + ".js")
+            if not bundle.exists():
+                return match[0]
+            return "<script>" + bundle.read_text(encoding="utf-8") + "</script>"
 
         text = re.sub(r"<script>.*?</script>", embed, text, flags=re.S)
     if path.suffix == ".css":

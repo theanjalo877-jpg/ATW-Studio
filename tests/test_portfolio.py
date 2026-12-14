@@ -9,6 +9,7 @@ import runpy
 import sys
 import unittest
 from threading import Event
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -41,6 +42,21 @@ def render(params, settings=None, env=None, http=None, wait=True):
 
 
 class PortfolioTest(unittest.TestCase):
+    def test_missing_release_directory(self):
+        scope, _ = render({"work": "home"})
+        asset_text = scope["asset_text"]
+        source = ROOT / "dist" / "portfolio-pages.js"
+        self.assertEqual(asset_text(source), (ROOT / "release" / source.name).read_text(encoding="utf-8"))
+        with TemporaryDirectory() as temp, patch.dict(asset_text.__globals__, RELEASE=Path(temp)):
+            self.assertEqual(asset_text(source), source.read_text(encoding="utf-8"))
+            revision = scope["experience_revisions"]()[0]
+            for view in ("home", "brand", "web", "studies"):
+                with self.subTest(view=view):
+                    page = scope["portfolio_html"](revision, view)
+                    self.assertIn(f'data-portfolio-page="{view}"', page)
+            watch = asset_text(ROOT / "dist" / "meridian" / "index.html")
+            self.assertEqual(watch.count("<script>"), 4)
+
     def test_remote_routes(self):
         routes = [dict(work=name) for name in ("home", "web", "systems", "brand", "studies", "skills", "pulse")]
         routes += [dict(experience=name) for name in ("after-hours", "meridian", "emirati", "qame", "safe-havens")]
