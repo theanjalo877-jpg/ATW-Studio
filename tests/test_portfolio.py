@@ -237,3 +237,43 @@ class PortfolioTest(unittest.TestCase):
             self.assertEqual(call.kwargs["headers"], {"Range": "bytes=0-1"})
             self.assertTrue(call.kwargs["allow_redirects"])
             self.assertTrue(call.kwargs["stream"])
+
+    def test_upload_replays_binary_and_headers_on_redirects(self):
+        scope, _ = render({})
+        http = scope["requests"]
+        name = "studio-closing.mp4"
+        original = (ROOT / "dist" / name).read_bytes()
+        target = "https://abc123.storage.supabase.co/target"
+        responses = iter([Mock(status_code=307, headers={"Location": "/first"}),
+                          Mock(status_code=308, headers={"Location": target}),
+                          Mock(status_code=201, text='{"Key":"studio-closing.mp4"}')])
+        urls = []
+
+        def post(url, **kwargs):
+            urls.append(url)
+            self.assertEqual(kwargs["data"].read(), original)
+            self.assertEqual(kwargs["headers"]["apikey"], "test-key")
+            self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-key")
+            self.assertEqual(kwargs["headers"]["Content-Type"], "video/mp4")
+            self.assertFalse(kwargs["allow_redirects"])
+            return next(responses)
+
+        http.post.side_effect = post
+        with self.assertLogs(level="WARNING") as logs:
+            result = scope["verify_video"](name, BASE, "https://abc123.supabase.co///", "test-key", True)
+        self.assertEqual(result, (BASE + "/" + name, True))
+        self.assertEqual(urls, ["https://abc123.supabase.co/storage/v1/object/studio-media/" + name,
+                                "https://abc123.supabase.co/first", target])
+        self.assertIn('POST HTTP 201 | {"Key":"studio-closing.mp4"}', logs.output[0])
+
+    def test_upload_rejects_unsafe_redirects_and_limits_loops(self):
+        scope, _ = render({})
+        http = scope["requests"]
+        for target, count in [("https://other.supabase.co/file", 1), ("http://project.example.test/", 1),
+                              ("//attacker.example/", 1), ("/loop", 4), ("", 1)]:
+            http.post.reset_mock()
+            http.post.return_value = Mock(status_code=307, headers={"Location": target}, text="Redirecting")
+            with self.assertLogs(level="WARNING"):
+                result = scope["verify_video"]("studio-closing.mp4", BASE, PROJECT, "test-key", True)
+            self.assertEqual(result, (None, False))
+            self.assertEqual(http.post.call_count, count)

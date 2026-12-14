@@ -10,7 +10,7 @@ import re
 
 from threading import RLock
 from time import monotonic
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import requests
 import streamlit as st
@@ -95,6 +95,39 @@ def video_manifest():
                         for path in ASSETS.rglob("*.mp4") if path.is_file() and not path.is_symlink()))
 
 
+def upload_video(name, project, path, service_key):
+    """Replay a streamed POST only within the configured Supabase project."""
+    project = project.rstrip("/")
+    origin = urlsplit(project)
+    trusted = {origin.hostname}
+    # Supabase also offers a dedicated storage hostname for the same project.
+    match = re.fullmatch(r"([a-z0-9]+)(?:[.]storage)?[.]supabase[.]co", origin.hostname or "")
+    if match:
+        trusted.update({f"{match[1]}.supabase.co", f"{match[1]}.storage.supabase.co"})
+    headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}",
+               "Content-Type": "video/mp4", "x-upsert": "true",
+               "Cache-Control": "public, max-age=3600"}
+    url = f"{project}/storage/v1/object/{MEDIA_BUCKET}/{path}"
+    for attempt in range(4):
+        # A fresh handle starts at byte zero even if the previous POST consumed it.
+        with (ASSETS / name).open("rb") as stream:
+            response = requests.post(url, data=stream, headers=headers,
+                                     timeout=(5, 90), allow_redirects=False)
+        if response.status_code not in (307, 308):
+            return response
+        location = response.headers.get("Location")
+        if not location or attempt == 3:
+            logging.warning("Media sync | %s | missing Location or redirect limit reached", name)
+            return response
+        url = urljoin(url, location)
+        target = urlsplit(url)
+        if (target.scheme != "https" or target.hostname not in trusted
+                or (target.port or 443) != (origin.port or 443) or target.username is not None
+                or "\\" in url):
+            logging.warning("Media sync | %s | refused untrusted upload redirect", name)
+            return response
+
+
 def verify_video(name, base, project, service_key, diagnostic=False):
     """Return the public URL and upload outcome. Never log credentials or headers."""
     path = quote(name, safe="/")
@@ -105,12 +138,12 @@ def verify_video(name, base, project, service_key, diagnostic=False):
     def report(method, response):
         code = response.status_code
         success = {"HEAD": (200,), "POST": (200, 201), "GET": (200, 206)}
-        if code in success[method]:
+        if method != "POST" and code in success[method]:
             if diagnostic:
                 log.warning("Media sync | %s | %s %d OK", name, method, code)
             return
         # Never materialise a streamed video response or log service credentials.
-        body = response.text if method == "POST" else ""
+        body = str(response.text) if method == "POST" else ""
         if service_key:
             body = body.replace(service_key, "[redacted]")
         log.warning("Media sync | %s | %s HTTP %d | %s", name, method, code,
@@ -131,21 +164,13 @@ def verify_video(name, base, project, service_key, diagnostic=False):
 
         if needs_upload and can_upload:
             method = "POST"
-            with (ASSETS / name).open("rb") as stream:
-                response = requests.post(
-                    f"{project}/storage/v1/object/{MEDIA_BUCKET}/{path}",
-                    data=stream,
-                    headers={"apikey": service_key, "Authorization": f"Bearer {service_key}",
-                             "Content-Type": "video/mp4", "x-upsert": "true",
-                             "Cache-Control": "public, max-age=3600"},
-                    timeout=(5, 90), allow_redirects=False,
-                )
+            response = upload_video(name, project, path, service_key)
             report(method, response)
             uploaded = response.status_code in (200, 201)
             if not uploaded:
                 return None, False
 
-        # Only anonymous probes follow redirects. Close even a full 200 response
+        # Only anonymous probes follow redirects automatically. Close even a full 200 response
         # immediately after checking the first two bytes.
         method = "GET"
         response = requests.get(public, headers={"Range": "bytes=0-1"},
