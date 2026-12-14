@@ -104,25 +104,32 @@ def verify_video(name, base, project, service_key, diagnostic=False):
 
     def report(method, response):
         code = response.status_code
-        if code in (200, 201) and (method == "POST" or code == 200):
+        success = {"HEAD": (200,), "POST": (200, 201), "GET": (200, 206)}
+        if code in success[method]:
             if diagnostic:
                 log.warning("Media sync | %s | %s %d OK", name, method, code)
             return
-        # HEAD normally has no body. Preserve Supabase's POST error details.
-        body = str(response.text or "").strip()
+        # Never materialise a streamed video response or log service credentials.
+        body = response.text if method == "POST" else ""
         if service_key:
             body = body.replace(service_key, "[redacted]")
         log.warning("Media sync | %s | %s HTTP %d | %s", name, method, code,
-                    body.replace("\n", " ").replace("\r", " ") or "(empty body)")
+                    body.replace("\n", " ").replace("\r", " ") or "(no body logged)")
 
     method = "HEAD"
     try:
-        response = requests.head(public, timeout=(3, 6), allow_redirects=False)
-        if diagnostic:
-            report(method, response)
-        # Missing Supabase objects may return either 400 or 404. Never replace
-        # an existing object merely because of a transient gateway failure.
-        if response.status_code in (400, 404) and project and service_key:
+        can_upload = bool(project and service_key)
+        needs_upload = diagnostic and can_upload
+        if not needs_upload:
+            try:
+                response = requests.head(public, timeout=(3, 6), allow_redirects=True)
+                report(method, response)
+                needs_upload = response.status_code != 200
+            except requests.RequestException as exc:
+                log.warning("Media sync | %s | HEAD failed (%s)", name, type(exc).__name__)
+                needs_upload = True
+
+        if needs_upload and can_upload:
             method = "POST"
             with (ASSETS / name).open("rb") as stream:
                 response = requests.post(
@@ -135,14 +142,25 @@ def verify_video(name, base, project, service_key, diagnostic=False):
                 )
             report(method, response)
             uploaded = response.status_code in (200, 201)
-            method = "HEAD after POST"
-            response = requests.head(public, timeout=(3, 6), allow_redirects=False)
-            report(method, response)
             if not uploaded:
                 return None, False
-        elif not diagnostic:
+
+        # Only anonymous probes follow redirects. Close even a full 200 response
+        # immediately after checking the first two bytes.
+        method = "GET"
+        response = requests.get(public, headers={"Range": "bytes=0-1"},
+                                stream=True, allow_redirects=True, timeout=(3, 10))
+        try:
             report(method, response)
-        return (public if response.status_code == 200 else None), uploaded
+            if response.status_code not in (200, 206):
+                return None, uploaded
+            mime = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
+            if mime in ("text/html", "application/json") or len(response.raw.read(2)) != 2:
+                log.warning("Media sync | %s | invalid media response", name)
+                return None, uploaded
+            return public, uploaded
+        finally:
+            response.close()
     except (requests.RequestException, OSError, ValueError) as exc:
         log.warning("Media sync | %s | %s failed (%s)", name, method, type(exc).__name__)
         return None, uploaded
@@ -159,7 +177,7 @@ def sync_videos(project, service_key, base, manifest, diagnostic=False):
     with lock:
         if not diagnostic and state.get("expires", 0) > monotonic():
             return state["verified"]
-        if not diagnostic and "running" in state:
+        if "running" in state and (not diagnostic or state["forced"]):
             return state["running"]
         state.clear()
         pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="studio-media")
@@ -168,7 +186,7 @@ def sync_videos(project, service_key, base, manifest, diagnostic=False):
                     for name in manifest}
         finally:
             pool.shutdown(wait=False)
-        state["running"] = jobs
+        state.update(running=jobs, forced=diagnostic)
 
         def finish(_):
             with lock:
@@ -218,7 +236,7 @@ def diagnose_media():
     if verified != len(manifest) or not jobs:
         st.caption("Unverified films stay local. Check the Streamlit server logs for details.")
     elif not uploads:
-        st.caption("All files were already public. No upload permissions were tested.")
+        st.caption("Public playback verified. Upload credentials were unavailable.")
 
 
 def mount_videos(page):

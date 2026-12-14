@@ -30,6 +30,10 @@ def render(params, settings=None, env=None, http=None, wait=True):
         http = Mock()
         http.head.return_value.status_code = 200
     http.RequestException = OSError
+    if not isinstance(http.get.return_value.status_code, int):
+        http.get.return_value.status_code = 206
+    http.get.return_value.headers = {"Content-Type": "video/mp4"}
+    http.get.return_value.raw.read.return_value = bytes(2)
     modules = {"streamlit": st, "streamlit.errors": errors, "requests": http}
     # Make the cached, completed pass deterministic unless testing pending jobs.
     shutdown = ThreadPoolExecutor.shutdown
@@ -120,9 +124,9 @@ class PortfolioTest(unittest.TestCase):
         self.assertEqual(len(names), 21)
         self.assertEqual(set(names), uploaded)
         self.assertEqual(http.post.call_count, len(names))
-        self.assertEqual(http.head.call_count, 2 * len(names))
+        self.assertEqual(http.head.call_count, len(names))
         for call in http.head.call_args_list:
-            self.assertFalse(call.kwargs["allow_redirects"])
+            self.assertTrue(call.kwargs["allow_redirects"])
             self.assertNotIn("headers", call.kwargs)
         self.assertNotIn("test-only", page)
         self.assertIn(BASE + "/office-intro.mp4", page)
@@ -137,11 +141,12 @@ class PortfolioTest(unittest.TestCase):
             return Mock(status_code={"office-intro.mp4": 404, "qame_ultra.mp4": 302,
                                      "studio-closing.mp4": 503}.get(url.split("/")[-1], 200))
         http.head.side_effect = head
+        http.get.return_value.status_code = 404
         http.post.return_value.status_code = 201
         with self.assertLogs(level="WARNING"):
             _, page = render({}, {"SUPABASE_URL": PROJECT, "SUPABASE_SERVICE_KEY": "test-only",
                                   "SUPABASE_MEDIA_BASE": BASE}, http=http)
-        http.post.assert_called_once()
+        self.assertGreaterEqual(http.post.call_count, 3)
         self.assertNotIn(BASE + "/office-intro.mp4", page)
         self.assertNotIn(BASE + "/assets/videos/qame_ultra.mp4", page)
         self.assertIn('data-source="media/local.mp4"', page)
@@ -158,6 +163,7 @@ class PortfolioTest(unittest.TestCase):
         finally:
             ready.set()
         http = Mock()
+        http.get.return_value.status_code = 404
         http.head.return_value.status_code = 404
         with self.assertLogs(level="WARNING"):
             _, page = render({}, {"SUPABASE_MEDIA_BASE": BASE}, http=http)
@@ -170,9 +176,9 @@ class PortfolioTest(unittest.TestCase):
         sync = scope["sync_videos"]
         sync.__globals__["media_coordinator"] = lru_cache()(scope["media_coordinator"])
         http = scope["requests"]
-        http.head.side_effect = [Mock(status_code=n) for n in (404, 404, 404, 200, 200)]
+        http.head.side_effect = [Mock(status_code=n) for n in (307, 404)]
         http.post.side_effect = [Mock(status_code=403, text="Access denied secret-token"),
-                                 Mock(status_code=201)]
+                                 Mock(status_code=201), Mock(status_code=200)]
         name = "office-intro.mp4"
         args = PROJECT, "secret-token", BASE, (name,)
         shutdown = ThreadPoolExecutor.shutdown
@@ -186,9 +192,9 @@ class PortfolioTest(unittest.TestCase):
             self.assertIs(sync(*args), jobs)
             with self.assertLogs(level="WARNING") as logs:
                 self.assertIsNot(sync(*args, diagnostic=True), jobs)
-            self.assertIn("HEAD 200 OK", str(logs.output))
-            self.assertEqual(http.head.call_count, 5)
-            self.assertEqual(http.post.call_count, 2)
+            self.assertIn("GET 206 OK", str(logs.output))
+            self.assertEqual(http.head.call_count, 2)
+            self.assertEqual(http.post.call_count, 3)
 
     def test_diagnostic_prefers_secrets_and_handles_nested_paths(self):
         scope, _ = render({})
@@ -208,6 +214,26 @@ class PortfolioTest(unittest.TestCase):
             diagnostic()
         self.assertIn("1/1 verified", st.caption.call_args.args[0])
         self.assertNotIn("server-only", str(logs.output))
-        self.assertEqual(http.head.call_args.args[0], BASE + "/assets/videos/test%20%231.mp4")
+        self.assertEqual(http.get.call_args.args[0], BASE + "/assets/videos/test%20%231.mp4")
         self.assertEqual(http.post.call_args.args[0],
                          PROJECT + "/storage/v1/object/studio-media/assets/videos/test%20%231.mp4")
+
+    def test_force_upload_all_even_if_public(self):
+        scope, _ = render({})
+        http = scope["requests"]
+        http.head.return_value.status_code = 200
+        http.post.return_value.status_code = 201
+        http.get.return_value.status_code = 200
+        names = scope["video_manifest"]()
+        with self.assertLogs(level="WARNING"):
+            jobs = scope["sync_videos"](PROJECT, "server-only", BASE, names, diagnostic=True)
+            self.assertTrue(all(job.result() == (BASE + "/" + name, True)
+                                for name, job in jobs.items()))
+        http.head.assert_not_called()
+        self.assertEqual(http.post.call_count, 21)
+        self.assertEqual(http.get.call_count, 21)
+        self.assertEqual(http.get.return_value.close.call_count, 21)
+        for call in http.get.call_args_list:
+            self.assertEqual(call.kwargs["headers"], {"Range": "bytes=0-1"})
+            self.assertTrue(call.kwargs["allow_redirects"])
+            self.assertTrue(call.kwargs["stream"])
