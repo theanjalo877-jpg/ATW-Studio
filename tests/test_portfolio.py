@@ -28,7 +28,6 @@ def render(params, settings=None, env=None, http=None, wait=True):
     errors.StreamlitSecretNotFoundError = FileNotFoundError
     if http is None:
         http = Mock()
-        http.head.return_value.status_code = 200
     http.RequestException = OSError
     if not isinstance(http.get.return_value.status_code, int):
         http.get.return_value.status_code = 206
@@ -99,8 +98,8 @@ class PortfolioTest(unittest.TestCase):
         uploaded = set()
         prefix = PROJECT + "/storage/v1/object/studio-media/"
 
-        def head(url, **kwargs):
-            return Mock(status_code=200 if url.removeprefix(BASE + "/") in uploaded else 400)
+        def get(url, **kwargs):
+            return http.get.return_value if url.removeprefix(BASE + "/") in uploaded else Mock(status_code=400)
 
         def post(url, **kwargs):
             name = url.removeprefix(prefix)
@@ -115,7 +114,7 @@ class PortfolioTest(unittest.TestCase):
             uploaded.add(name)
             return Mock(status_code=200)
 
-        http.head.side_effect = head
+        http.get.side_effect = get
         http.post.side_effect = post
         config = {"SUPABASE_URL": PROJECT + "/", "SUPABASE_SERVICE_KEY": "test-only",
                   "SUPABASE_MEDIA_BASE": BASE}
@@ -124,10 +123,10 @@ class PortfolioTest(unittest.TestCase):
         self.assertEqual(len(names), 21)
         self.assertEqual(set(names), uploaded)
         self.assertEqual(http.post.call_count, len(names))
-        self.assertEqual(http.head.call_count, len(names))
-        for call in http.head.call_args_list:
+        http.head.assert_not_called()
+        for call in http.get.call_args_list:
             self.assertTrue(call.kwargs["allow_redirects"])
-            self.assertNotIn("headers", call.kwargs)
+            self.assertEqual(call.kwargs["headers"], {"Range": "bytes=0-1", "User-Agent": "Mozilla/5.0"})
         self.assertNotIn("test-only", page)
         self.assertIn(BASE + "/office-intro.mp4", page)
         render({}, config, http=http)
@@ -135,13 +134,13 @@ class PortfolioTest(unittest.TestCase):
 
     def test_mixed_failures_stay_local(self):
         http = Mock()
-        def head(url, **kwargs):
+        def get(url, **kwargs):
             if url.endswith("meridian-atmosphere.mp4"):
                 raise OSError("offline")
-            return Mock(status_code={"office-intro.mp4": 404, "qame_ultra.mp4": 302,
-                                     "studio-closing.mp4": 503}.get(url.split("/")[-1], 200))
-        http.head.side_effect = head
-        http.get.return_value.status_code = 404
+            if url.endswith(("office-intro.mp4", "qame_ultra.mp4", "studio-closing.mp4")):
+                return Mock(status_code=404)
+            return http.get.return_value
+        http.get.side_effect = get
         http.post.return_value.status_code = 201
         with self.assertLogs(level="WARNING"):
             _, page = render({}, {"SUPABASE_URL": PROJECT, "SUPABASE_SERVICE_KEY": "test-only",
@@ -155,7 +154,7 @@ class PortfolioTest(unittest.TestCase):
     def test_pending_and_unverified_without_key(self):
         ready = Event()
         http = Mock()
-        http.head.side_effect = lambda *a, **kw: (ready.wait(5), Mock(status_code=200))[1]
+        http.get.side_effect = lambda *a, **kw: (ready.wait(5), http.get.return_value)[1]
         try:
             _, page = render({}, {"SUPABASE_MEDIA_BASE": BASE}, http=http, wait=False)
             self.assertNotIn(BASE, page)
@@ -164,7 +163,6 @@ class PortfolioTest(unittest.TestCase):
             ready.set()
         http = Mock()
         http.get.return_value.status_code = 404
-        http.head.return_value.status_code = 404
         with self.assertLogs(level="WARNING"):
             _, page = render({}, {"SUPABASE_MEDIA_BASE": BASE}, http=http)
         self.assertNotIn(BASE, page)
@@ -176,7 +174,8 @@ class PortfolioTest(unittest.TestCase):
         sync = scope["sync_videos"]
         sync.__globals__["media_coordinator"] = lru_cache()(scope["media_coordinator"])
         http = scope["requests"]
-        http.head.side_effect = [Mock(status_code=n) for n in (307, 404)]
+        http.get.side_effect = [Mock(status_code=404), Mock(status_code=404),
+                                http.get.return_value, http.get.return_value]
         http.post.side_effect = [Mock(status_code=403, text="Access denied secret-token"),
                                  Mock(status_code=201), Mock(status_code=200)]
         name = "office-intro.mp4"
@@ -193,7 +192,7 @@ class PortfolioTest(unittest.TestCase):
             with self.assertLogs(level="WARNING") as logs:
                 self.assertIsNot(sync(*args, diagnostic=True), jobs)
             self.assertIn("GET 206 OK", str(logs.output))
-            self.assertEqual(http.head.call_count, 2)
+            http.head.assert_not_called()
             self.assertEqual(http.post.call_count, 3)
 
     def test_diagnostic_prefers_secrets_and_handles_nested_paths(self):
@@ -204,7 +203,6 @@ class PortfolioTest(unittest.TestCase):
                       "SUPABASE_SERVICE_KEY": "server-only"}
         st.spinner.return_value = nullcontext()
         http = scope["requests"]
-        http.head.side_effect = [Mock(status_code=400), Mock(status_code=200)]
         http.post.return_value.status_code = 200
         name = "assets/videos/test #1.mp4"
         diagnostic.__globals__["video_manifest"] = lambda: (name,)
@@ -221,7 +219,6 @@ class PortfolioTest(unittest.TestCase):
     def test_force_upload_all_even_if_public(self):
         scope, _ = render({})
         http = scope["requests"]
-        http.head.return_value.status_code = 200
         http.post.return_value.status_code = 201
         http.get.return_value.status_code = 200
         names = scope["video_manifest"]()
@@ -234,7 +231,7 @@ class PortfolioTest(unittest.TestCase):
         self.assertEqual(http.get.call_count, 21)
         self.assertEqual(http.get.return_value.close.call_count, 21)
         for call in http.get.call_args_list:
-            self.assertEqual(call.kwargs["headers"], {"Range": "bytes=0-1"})
+            self.assertEqual(call.kwargs["headers"], {"Range": "bytes=0-1", "User-Agent": "Mozilla/5.0"})
             self.assertTrue(call.kwargs["allow_redirects"])
             self.assertTrue(call.kwargs["stream"])
 
@@ -296,3 +293,22 @@ class PortfolioTest(unittest.TestCase):
         self.assertEqual(result, (BASE + "/office-intro.mp4", True))
         self.assertEqual([call.args[0] for call in http.post.call_args_list][1:],
                          [target + "first", target + "office-intro.mp4"])
+
+    def test_flat_bucket_and_partial_cache(self):
+        from functools import lru_cache
+        scope, _ = render({})
+        sync = scope["sync_videos"]
+        sync.__globals__["media_coordinator"] = lru_cache()(scope["media_coordinator"])
+        http = scope["requests"]
+        http.get.side_effect = lambda url, **kw: (http.get.return_value if url == BASE + "/brand-hand.mp4"
+                                                  else Mock(status_code=404))
+        names = ("assets/videos/brand-hand.mp4", "absent.mp4")
+        shutdown = ThreadPoolExecutor.shutdown
+        with patch.object(ThreadPoolExecutor, "shutdown", lambda self, **kw: shutdown(self)):
+            for _ in range(2):
+                jobs = sync("", "", BASE, names)
+                self.assertEqual(jobs[names[0]].result(), (BASE + "/brand-hand.mp4", False))
+                self.assertEqual(jobs[names[1]].result(), (None, False))
+        self.assertEqual(http.get.call_count, 4)
+        http.head.assert_not_called()
+        http.post.assert_not_called()

@@ -139,57 +139,55 @@ def verify_video(name, base, project, service_key, diagnostic=False):
     uploaded = False
     log = logging.getLogger(__name__)
 
-    def report(method, response):
-        code = response.status_code
-        success = {"HEAD": (200,), "POST": (200, 201), "GET": (200, 206)}
-        if method != "POST" and code in success[method]:
-            if diagnostic:
-                log.warning("Media sync | %s | %s %d OK", name, method, code)
-            return
-        # Never materialise a streamed video response or log service credentials.
-        body = str(response.text) if method == "POST" else ""
-        if service_key:
-            body = body.replace(service_key, "[redacted]")
-        log.warning("Media sync | %s | %s HTTP %d | %s", name, method, code,
-                    body.replace("\n", " ").replace("\r", " ") or "(no body logged)")
-
-    method = "HEAD"
-    try:
-        can_upload = bool(project and service_key)
-        needs_upload = diagnostic and can_upload
-        if not needs_upload:
-            try:
-                response = requests.head(public, timeout=(3, 6), allow_redirects=True)
-                report(method, response)
-                needs_upload = response.status_code != 200
-            except requests.RequestException as exc:
-                log.warning("Media sync | %s | HEAD failed (%s)", name, type(exc).__name__)
-                needs_upload = True
-
-        if needs_upload and can_upload:
-            method = "POST"
-            response = upload_video(name, project, path, service_key)
-            report(method, response)
-            uploaded = response.status_code in (200, 201)
-            if not uploaded:
-                return None, False
-
-        # Only anonymous probes follow redirects automatically. Close even a full 200 response
-        # immediately after checking the first two bytes.
-        method = "GET"
-        response = requests.get(public, headers={"Range": "bytes=0-1"},
-                                stream=True, allow_redirects=True, timeout=(3, 10))
+    def probe(url):
+        response = requests.get(
+            url, headers={"Range": "bytes=0-1", "User-Agent": "Mozilla/5.0"},
+            stream=True, allow_redirects=True, timeout=(3, 10),
+        )
         try:
-            report(method, response)
-            if response.status_code not in (200, 206):
-                return None, uploaded
+            code = response.status_code
+            if diagnostic:
+                log.warning("Media sync | %s | GET %d%s", name, code, " OK" if code in (200, 206) else "")
+            if code not in (200, 206):
+                return False, code
             mime = response.headers.get("Content-Type", "").split(";")[0].strip().lower()
-            if mime in ("text/html", "application/json") or len(response.raw.read(2)) != 2:
-                log.warning("Media sync | %s | invalid media response", name)
-                return None, uploaded
-            return public, uploaded
+            valid = mime not in ("text/html", "application/json") and len(response.raw.read(2)) == 2
+            return valid, code
         finally:
             response.close()
+
+    method = "GET"
+    try:
+        can_upload = bool(project and service_key)
+        if not (diagnostic and can_upload):
+            # Manual uploads may put nested films directly in the bucket root.
+            candidates = [public]
+            if "/" in path:
+                candidates.append(f"{base}/{path.rsplit('/', 1)[1]}")
+            for url in candidates:
+                valid, code = probe(url)
+                if valid:
+                    return url, False
+                if code not in (400, 404):
+                    log.warning("Media sync | %s | unusable GET HTTP %d", name, code)
+                    return None, False
+            if not can_upload:
+                log.warning("Media sync | %s | GET HTTP %d", name, code)
+                return None, False
+
+        method = "POST"
+        response = upload_video(name, project, path, service_key)
+        body = str(response.text).replace(service_key, "[redacted]")
+        log.warning("Media sync | %s | POST HTTP %d | %s", name, response.status_code,
+                    body.replace("\n", " ").replace("\r", " ") or "(empty body)")
+        uploaded = response.status_code in (200, 201)
+        if not uploaded:
+            return None, False
+        method = "GET"
+        valid, code = probe(public)
+        if not valid:
+            log.warning("Media sync | %s | verification failed, GET HTTP %d", name, code)
+        return (public if valid else None), uploaded
     except (requests.RequestException, OSError, ValueError) as exc:
         log.warning("Media sync | %s | %s failed (%s)", name, method, type(exc).__name__)
         return None, uploaded
@@ -204,14 +202,17 @@ def media_coordinator(project, service_key, base, manifest):
 def sync_videos(project, service_key, base, manifest, diagnostic=False):
     lock, state = media_coordinator(project, service_key, base, manifest)
     with lock:
-        if not diagnostic and state.get("expires", 0) > monotonic():
-            return state["verified"]
         if "running" in state and (not diagnostic or state["forced"]):
             return state["running"]
-        state.clear()
+        if diagnostic or state.get("expires", 0) <= monotonic():
+            state.clear()
+            state["expires"] = monotonic() + 900
+        verified = state.get("verified", {})
+        if len(verified) == len(manifest):
+            return verified
         pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="studio-media")
         try:
-            jobs = {name: pool.submit(verify_video, name, base, project, service_key, diagnostic)
+            jobs = {name: verified.get(name) or pool.submit(verify_video, name, base, project, service_key, diagnostic)
                     for name in manifest}
         finally:
             pool.shutdown(wait=False)
@@ -221,12 +222,13 @@ def sync_videos(project, service_key, base, manifest, diagnostic=False):
             with lock:
                 if state.get("running") is not jobs or not all(j.done() for j in jobs.values()):
                     return
-                state.clear()
-                if all(not j.exception() and j.result()[0] for j in jobs.values()):
-                    state.update(verified=jobs, expires=monotonic() + 900)
+                del state["running"]
+                passed = {name: j for name, j in jobs.items() if not j.exception() and j.result()[0]}
+                state["verified"] = jobs if len(passed) == len(jobs) else passed
 
-        for job in jobs.values():
-            job.add_done_callback(finish)
+        for name, job in jobs.items():
+            if name not in verified:
+                job.add_done_callback(finish)
         return jobs
 
 
