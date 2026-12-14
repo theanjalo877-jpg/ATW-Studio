@@ -57,7 +57,9 @@ with sync_playwright() as engine, ThreadingHTTPServer(("127.0.0.1", 0), LocalMed
         _, html = render(params, {"SUPABASE_MEDIA_BASE": BASE})
         videos.update(re.findall(re.escape(BASE + "/") + r'([^"]+\.mp4)"', html))
     assert videos
-    videos.update(path.relative_to(assets).as_posix() for path in assets.rglob("*.mp4"))
+    local_files = {path.name: path.relative_to(assets).as_posix() for path in assets.rglob("*.mp4")}
+    assert videos <= local_files.keys()
+    videos = set(local_files.values())
     for filename in sorted(videos):
         print("Decoding", filename, flush=True)
         page.eval_on_selector("video", "(v, src) => {v.src = src; v.play()}", media_url(filename))

@@ -272,7 +272,7 @@ def diagnose_media():
 
 def mount_videos(page):
     manifest = video_manifest()
-    jobs = sync_storage(manifest)
+    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
     origin = None
 
     def replace(match):
@@ -280,13 +280,13 @@ def mount_videos(page):
         name = match["name"]
         if name not in manifest:
             return match[0]
-        # Keep a session-local media endpoint available even for verified CDN sources.
+        # Keep the full dist path for the browser’s one-shot local retry.
         manager = runtime.get_instance().media_file_mgr
         local = manager.add(str(ASSETS / name), "video/mp4", f"portfolio-video:{name}")
         if local.startswith("/media/"):
             local = local[1:]
-        job = jobs.get(name)
-        remote = job.result()[0] if job and job.done() and not job.exception() else None
+        # The live bucket contains the active films at its root, including assets/videos/.
+        remote = f"{base}/{quote(Path(name).name, safe='')}" if base else None
         attr = match["attr"] + match["q"] + escape(remote or local, quote=True) + match["q"]
         if remote:
             origin = "https://" + urlsplit(remote).netloc

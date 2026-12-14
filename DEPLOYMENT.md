@@ -7,12 +7,12 @@ Run `streamlit run app.py` with the dependencies in `requirements.txt`. The appl
 The app reads top-level Streamlit Secrets first, then falls back to environment variables. Never put the service key in a browser, a public URL, Git or the theme configuration.
 
 1. Create the `studio-media` Storage bucket. Direct unsigned URLs require public read access. Keep writes restricted. The bucket must accept video/mp4 and files at least as large as the biggest film.
-2. For automatic upload, set `SUPABASE_URL` to the project URL and `SUPABASE_SERVICE_KEY` to its server-side service key. The first page load starts three background workers. They check every MP4 under `dist/`, preserve subdirectories and stream missing files to Storage. Verified results are shared for 15 minutes. Failed checks are retried on the next page load. Check the deployment logs for failed filenames and HTTP status codes.
-3. Set `SUPABASE_MEDIA_BASE` to `https://PROJECT.supabase.co/storage/v1/object/public/studio-media`, replacing PROJECT with your project reference. With just this setting, the app verifies public URLs without uploading. Leaving it unset keeps playback local even when uploads are enabled.
+2. Set `SUPABASE_MEDIA_BASE` to `https://PROJECT.supabase.co/storage/v1/object/public/studio-media`, replacing PROJECT with your project reference. Place active videos at the bucket root using their original filenames, including videos from `dist/assets/videos/`. Keep filenames unique.
+3. For manual sync only, set `SUPABASE_URL` to the project URL and `SUPABASE_SERVICE_KEY` to its server-side service key.
 
-Each render uses local Streamlit media for pending or failed checks. Anonymous GET requests follow redirects with `Range: bytes=0-1` and `User-Agent: Mozilla/5.0`. Direct playback requires HTTP 200 or 206 and two bytes. For nested files, a 400 or 404 also triggers a lookup by filename at the bucket root before any upload. If a hosted film later fails, the player retries its own local copy once. Existing sessions keep playing without a forced page refresh.
+Normal page loads use the configured base immediately without server-side verification or uploads. The browser retries each failed video once through Streamlit using its original local path. Leaving the base unset keeps playback local.
 
-Visit `/?sync_media=1` to bypass the cache and force an upsert of every MP4 immediately. The page shows public verification and upload counts. Streamlit server logs show individual POST and GET results, including storage error responses. Anyone who can visit this URL can trigger a full upload. Concurrent forced runs share one batch. A successful POST followed by a failed public GET means the file may exist but is unavailable for direct playback.
+Visit `/?sync_media=1` to bypass the cache and force an upsert of every MP4 immediately. The sync preserves repository subdirectories, so it does not replace manually uploaded root copies of nested files. The page shows public verification and upload counts. Streamlit server logs show individual POST and GET results, including storage error responses. Anyone who can visit this URL can trigger a full upload. Concurrent forced runs share one batch. A successful POST followed by a failed public GET means the file may exist but is unavailable for direct playback.
 
 ## Frontend releases
 
