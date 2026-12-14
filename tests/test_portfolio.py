@@ -269,7 +269,11 @@ class PortfolioTest(unittest.TestCase):
     def test_upload_rejects_unsafe_redirects_and_limits_loops(self):
         scope, _ = render({})
         http = scope["requests"]
-        for target, count in [("https://other.supabase.co/file", 1), ("http://project.example.test/", 1),
+        for target, count in [("https://other.supabase.co.attacker.example/file", 1),
+                              ("https://notsupabase.co/file", 1),
+                              ("https://user@other.supabase.co/file", 1),
+                              ("https://other.supabase.co/functions/v1/test", 1),
+                              ("http://other.supabase.co/file", 1), ("http://project.example.test/", 1),
                               ("//attacker.example/", 1), ("/loop", 4), ("", 1)]:
             http.post.reset_mock()
             http.post.return_value = Mock(status_code=307, headers={"Location": target}, text="Redirecting")
@@ -277,3 +281,18 @@ class PortfolioTest(unittest.TestCase):
                 result = scope["verify_video"]("studio-closing.mp4", BASE, PROJECT, "test-key", True)
             self.assertEqual(result, (None, False))
             self.assertEqual(http.post.call_count, count)
+
+    def test_regional_storage_redirect_and_relative_followup(self):
+        scope, _ = render({})
+        http = scope["requests"]
+        target = "https://region.storage.supabase.co/storage/v1/object/studio-media/"
+        http.post.side_effect = [
+            Mock(status_code=308, headers={"Location": target + "first"}),
+            Mock(status_code=307, headers={"Location": "office-intro.mp4"}),
+            Mock(status_code=200, text="OK"),
+        ]
+        with self.assertLogs(level="INFO"):
+            result = scope["verify_video"]("office-intro.mp4", BASE, PROJECT, "test-key", True)
+        self.assertEqual(result, (BASE + "/office-intro.mp4", True))
+        self.assertEqual([call.args[0] for call in http.post.call_args_list][1:],
+                         [target + "first", target + "office-intro.mp4"])

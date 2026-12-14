@@ -96,14 +96,9 @@ def video_manifest():
 
 
 def upload_video(name, project, path, service_key):
-    """Replay a streamed POST only within the configured Supabase project."""
+    """Replay 307/308 POSTs on the configured origin or HTTPS Supabase subdomains."""
     project = project.rstrip("/")
     origin = urlsplit(project)
-    trusted = {origin.hostname}
-    # Supabase also offers a dedicated storage hostname for the same project.
-    match = re.fullmatch(r"([a-z0-9]+)(?:[.]storage)?[.]supabase[.]co", origin.hostname or "")
-    if match:
-        trusted.update({f"{match[1]}.supabase.co", f"{match[1]}.storage.supabase.co"})
     headers = {"apikey": service_key, "Authorization": f"Bearer {service_key}",
                "Content-Type": "video/mp4", "x-upsert": "true",
                "Cache-Control": "public, max-age=3600"}
@@ -121,11 +116,20 @@ def upload_video(name, project, path, service_key):
             return response
         url = urljoin(url, location)
         target = urlsplit(url)
-        if (target.scheme != "https" or target.hostname not in trusted
-                or (target.port or 443) != (origin.port or 443) or target.username is not None
-                or "\\" in url):
-            logging.warning("Media sync | %s | refused untrusted upload redirect", name)
+        host = target.hostname or ""
+        same_origin = host == origin.hostname and target.port == origin.port
+        supabase = host.endswith(".supabase.co") and host != ".supabase.co"
+        if (target.scheme != "https" or not (same_origin or supabase)
+                or target.username is not None or "\\" in url):
+            logging.warning("Media sync | %s | refused upload redirect to host %r", name, host)
             return response
+        # Keep service credentials away from other tenants’ user-controlled functions.
+        if not same_origin and (host.endswith(".functions.supabase.co")
+                                or target.path.startswith("/functions/")):
+            logging.warning("Media sync | %s | refused function redirect to host %r", name, host)
+            return response
+        logging.info("Media sync | %s | POST HTTP %d redirect to host %r", name,
+                     response.status_code, host)
 
 
 def verify_video(name, base, project, service_key, diagnostic=False):
