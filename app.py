@@ -75,6 +75,7 @@ def portfolio_html(revision, view="home"):
                   lambda match: match[2] if allowed.intersection(match[1].split(",")) else "", page, flags=re.S)
     page = page.replace('data-portfolio-page=""', f'data-portfolio-page="{view}"')
     page = re.sub(r'href="(\?work=\w+)"', r'href="/\1" target="_blank" rel="noopener noreferrer"', page)
+    page = re.sub(r'href="apps/\?app=(\w+)"', r'href="/?app=\1" target="_blank" rel="noopener noreferrer"', page)
     routes = (ASSETS / "portfolio-pages.js").read_text(encoding="utf-8")
     page = page.replace('<script src="portfolio-pages.js" defer></script>', "")
     styles = (ASSETS / "studio.css").read_text(encoding="utf-8")
@@ -142,6 +143,28 @@ if (watchPreview) watchLoader.observe(watchPreview);
     rocks = (fragrance / "rocks.js").read_text(encoding="utf-8")
     bottle = (fragrance / "bottle.js").read_text(encoding="utf-8")
     return page.replace("</body>", f"<script>{storm}</script><script>{rocks}</script><script>{bottle}</script>{scripts}{preview_script}</body>")
+
+
+APPS = {"clearview": "ClearView", "fleetrelay": "FleetRelay", "careem": "Careem Auto-Analyst", "verifydesk": "VerifyDesk"}
+
+
+@st.cache_data(max_entries=8, show_spinner=False)
+def apps_html(revision, app):
+    """One Apps & Systems product page: the shared depth tunnel with only the requested product kept."""
+    assets = ASSETS / "apps"
+    page = (assets / "index.html").read_text(encoding="utf-8")
+    page = re.sub(r"<!-- app:(\w+) -->(.*?)<!-- /app -->",
+                  lambda match: match[2] if match[1] == app else "", page, flags=re.S)
+    page = page.replace('<body class="apps" data-product="clearview">',
+                        f'<body class="apps" data-product="{app}" data-app="{app}">')
+    page = page.replace('<link rel="stylesheet" href="apps.css">',
+                        f"<style>{(assets / 'apps.css').read_text(encoding='utf-8')}</style>")
+    for name in ("telemetry.js", "tunnel.js"):
+        page = page.replace(f'<script src="{name}" defer></script>', "")
+    scripts = "".join(f"<script>{(assets / name).read_text(encoding='utf-8')}</script>" for name in ("telemetry.js", "tunnel.js"))
+    page = page.replace('href="../?work=web"', 'href="/?work=web" target="_blank" rel="noopener noreferrer"')
+    page = re.sub(r'href="\?app=(\w+)"', r'href="/?app=\1" target="_blank" rel="noopener noreferrer"', page)
+    return page.replace("</body>", f"{scripts}</body>", 1)
 
 
 @st.cache_data(max_entries=2, show_spinner=False)
@@ -284,6 +307,9 @@ def _safe_havens_html(revision):
 
 
 experience = st.query_params.get("experience")
+app_view = st.query_params.get("app")
+if app_view not in APPS:
+    app_view = None
 work_view = st.query_params.get("work", "home")
 if work_view == "systems":
     work_view = "web"
@@ -302,6 +328,8 @@ elif is_qame:
     page_title = "QAMÉ · The Evening Cup"
 if is_safe_havens:
     page_title = "Safe Havens Under Pressure · ATW.Analytics"
+if app_view:
+    page_title = f"{APPS[app_view]} · Apps & Systems · ATW Studio"
 st.set_page_config(
     page_title=page_title,
     layout="wide",
@@ -315,6 +343,8 @@ elif not is_qame and work_view == "brand":
     shell_background = "#070605"
 elif not is_qame and work_view in {"web", "studies"}:
     shell_background = "#040609"
+if app_view:
+    shell_background = "#0b0e0c"
 st.html("""
 <style>
 html,body,.stApp,[data-testid="stAppViewContainer"],[data-testid="stMain"],
@@ -343,7 +373,9 @@ body:has(.st-key-portfolio_viewport iframe),
 """.replace("PORTFOLIO_BACKGROUND", shell_background))
 if experience == "emirati":
     st.query_params["experience"] = "meridian"
-if is_safe_havens:
+if app_view:
+    page = apps_html(asset_revision((ASSETS / "apps").iterdir()), app_view)
+elif is_safe_havens:
     assets = ASSETS / "safe-havens"
     page = _safe_havens_html(asset_revision((*assets.iterdir(), ASSETS / "meridian" / "index.html")))
 else:

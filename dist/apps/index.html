@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Apps &amp; Systems · ATW Studio</title>
+<meta name="description" content="Inside the systems: ClearView, FleetRelay, Careem Auto-Analyst and VerifyDesk by ATW Studio.">
+<link rel="stylesheet" href="apps.css">
+<script src="telemetry.js" defer></script>
+<script src="tunnel.js" defer></script>
+</head>
+<body class="apps" data-product="clearview">
+<a class="skip" href="#main">Skip to content</a>
+<header class="ap-head">
+ <a class="studio-mark" href="../?work=web" aria-label="Back to ATW Studio, Apps and Systems">← ATW. STUDIO</a>
+ <nav class="ap-switch" aria-label="Systems">
+  <a href="?app=clearview" data-app="clearview">ClearView</a>
+  <a href="?app=fleetrelay" data-app="fleetrelay">FleetRelay</a>
+  <a href="?app=careem" data-app="careem">Careem Auto-Analyst</a>
+  <a href="?app=verifydesk" data-app="verifydesk">VerifyDesk</a>
+ </nav>
+</header>
+<main id="main">
+
+<!-- app:clearview -->
+<section class="tn" data-stops="0,.22,.46,.70,.92" aria-label="Inside ClearView">
+ <div class="tn-stage">
+  <div class="tn-world">
+   <article class="tn-plane tn-frame" data-z="0" data-label="The desk">
+    <div class="tn-screen">
+     <p class="eyebrow">Application · 01 · ClearView</p>
+     <h1 class="ap-title">Know your <em>cash</em> before Friday.</h1>
+     <p class="ap-sub">A weekly cash and margin desk for owners. Drop the Excel your accountant already sends; ClearView says
+      whether you are profitable, when the cash actually arrives, and traces every figure back to its row.</p>
+     <div class="kpis">
+      <div class="kpi"><div class="l">Operating profit</div><div class="n" data-count="84200" data-prefix="+">+84,200</div><div class="d">AED · this month</div></div>
+      <div class="kpi"><div class="l">Awaiting settlement</div><div class="n" data-count="212400">212,400</div><div class="d">AED · insurers pay in ~90 days</div></div>
+      <div class="kpi"><div class="l">Margin</div><div class="n" data-count="18.4" data-dp="1" data-suffix="%">18.4%</div><div class="d">on AED 457,600 income</div></div>
+     </div>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-900" data-x="-60" data-y="10" data-label="Verdict">
+    <div class="split">
+     <div>
+      <p class="eyebrow">Executive verdict</p>
+      <h2>Profitable, but cash dips on Thursday.</h2>
+      <p class="lead">Profit comes from the P&amp;L. Timing comes from when customers and insurers really pay, so the
+       two are never confused.</p>
+      <div class="kpis">
+       <div class="kpi"><div class="l">Lowest balance</div><div class="n" data-count="38600">38,600</div><div class="d">AED · Thu 22</div></div>
+       <div class="kpi caution"><div class="l">Below buffer by</div><div class="n" data-count="11400">11,400</div><div class="d">AED · for 2 days</div></div>
+      </div>
+     </div>
+     <figure class="tm-chart" data-tm="area" data-title="Daily closing balance, next 14 days" data-unit=" AED"
+       data-values="126000,118400,109000,96200,90100,74300,61200,52800,46100,38600,41900,63400,88200,104700"
+       data-labels="Mon 12,Tue 13,Wed 14,Thu 15,Fri 16,Sat 17,Sun 18,Mon 19,Tue 20,Wed 21,Thu 22,Fri 23,Sat 24,Sun 25"
+       data-floor="50000" data-floor-label="Buffer 50k">
+      <figcaption>Daily closing balance, next 14 days · sample figures</figcaption>
+     </figure>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-1800" data-x="70" data-y="-14" data-label="Monthly cash">
+    <p class="eyebrow">A month in cash terms</p>
+    <h2>What leaves the bank, and what waits on insurers.</h2>
+    <p class="lead">Depreciation and provisions are left out, because no cash moves. The rest is split into money paid at the
+     counter and money that only arrives after claims settle.</p>
+    <div class="kpis">
+     <div class="kpi"><div class="l">Cash out each month</div><div class="n" data-count="301500">301,500</div><div class="d">AED · payroll 186,000 · rent 32,000</div></div>
+     <div class="kpi"><div class="l">Paid at the time</div><div class="n" data-count="205200">205,200</div><div class="d">AED · cash and card patients</div></div>
+     <div class="kpi caution"><div class="l">Covered by later payments</div><div class="n" data-count="96300">96,300</div><div class="d">AED · keep this in the bank</div></div>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-2700" data-x="-40" data-y="18" data-label="Your tables">
+    <p class="eyebrow">Your tables, as written</p>
+    <h2>Read in the file's own words.</h2>
+    <p class="lead">Every table keeps its own title and headings. ClearView adds the lines itself and checks the result
+     against the file's total line. Nothing is counted twice.</p>
+    <ul class="tm-bars" data-tm="bars" aria-label="Income by department, AED">
+     <li data-v="187600">Physiotherapy</li><li data-v="100700">Dental</li><li data-v="77800">Dermatology</li>
+     <li data-v="54900">Pharmacy</li><li data-v="36600">Other</li>
+    </ul>
+    <ul class="chips" aria-label="Checks"><li>Payment matches the file's total</li><li>Insurance matches the file's total</li><li>Total matches the file's total</li></ul>
+   </article>
+   <article class="tn-plane" data-z="-3600" data-x="40" data-y="-6" data-label="Source trace">
+    <p class="eyebrow">Every number traced</p>
+    <h2>File, sheet, rows. Nothing invented.</h2>
+    <ul class="trace">
+     <li><b>Income</b><span class="mono">457,600</span><small>clinic_nov.xlsx › P&amp;L › rows 4–21</small></li>
+     <li><b>Costs</b><span class="mono">373,400</span><small>clinic_nov.xlsx › P&amp;L › rows 4–30 · 2 total lines checked, not added</small></li>
+     <li><b>Insurance share</b><span class="mono">46.4%</span><small>clinic_nov.xlsx › Income Sheet › column “Insurance”</small></li>
+     <li><b>Bank balance</b><span class="mono">Unknown</span><small>not in the file · entered by you, never assumed</small></li>
+    </ul>
+    <a class="cta" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Open the live desk ↗</a>
+   </article>
+  </div>
+  <nav class="tn-rail"></nav>
+  <p class="tn-hint" aria-hidden="true">Scroll to move through the system</p>
+ </div>
+</section>
+<section class="ap-close" aria-labelledby="cv-close">
+ <p class="eyebrow">ClearView</p>
+ <h2 id="cv-close">A decision desk, not another dashboard.</h2>
+ <p>Built for owners who receive Excel from QuickBooks, Zoho, Sage or an accountant's own layout: side-by-side P&amp;Ls,
+  grouped rows, several tables on one sheet. Unknown stays unknown, never zero.</p>
+ <div class="ap-next">
+  <a class="cta" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch ClearView ↗</a>
+  <a class="cta" href="?app=fleetrelay">Next: FleetRelay →</a>
+ </div>
+</section>
+<!-- /app -->
+
+<!-- app:fleetrelay -->
+<section class="tn" data-stops="0,.24,.50,.74,.94" aria-label="Inside FleetRelay">
+ <div class="tn-stage">
+  <div class="tn-world" data-tilt="8">
+   <article class="tn-plane tn-frame" data-z="0" data-label="The network">
+    <div class="tn-screen">
+     <div class="split">
+      <div>
+       <p class="eyebrow">Application · 02 · FleetRelay</p>
+       <h1 class="ap-title">Keep every <em>route</em> running.</h1>
+       <p class="ap-sub">When a bus breaks down, FleetRelay finds spare seats nearby and dispatches a replacement along
+        mapped Al Ain streets.</p>
+       <div class="kpis">
+        <div class="kpi"><div class="l">Buses live</div><div class="n" data-count="24">24</div></div>
+        <div class="kpi caution"><div class="l">Breakdowns</div><div class="n" data-count="1">1</div></div>
+       </div>
+      </div>
+      <figure class="tm-map" aria-label="Schematic street map with three bus routes">
+       <svg viewBox="0 0 640 380" role="img" aria-label="Schematic map of the network">
+        <g><path class="road major" d="M0 120 H640 M0 270 H640 M180 0 V380 M470 0 V380"/>
+         <path class="road" d="M0 40 H640 M0 200 H640 M0 340 H640 M70 0 V380 M300 0 V380 M390 0 V380 M570 0 V380 M0 0 L640 380"/>
+         <circle class="road major" cx="180" cy="120" r="14"/><circle class="road major" cx="470" cy="270" r="14"/></g>
+        <path class="route" d="M30 270 H180 V120 H470 V40"/>
+        <path class="route" d="M70 340 V200 H390 V120 H610"/>
+        <path class="route glow" d="M180 380 V270 H470 V120 H570"/>
+        <path class="route live" d="M180 380 V270 H470 V120 H570"/>
+        <circle class="pulse" cx="300" cy="270" r="5"/><circle class="bus" cx="300" cy="270" r="5"/>
+        <circle class="bus idle" cx="250" cy="120" r="4"/><circle class="bus idle" cx="390" cy="160" r="4"/>
+        <circle class="bus idle" cx="70" cy="300" r="4"/><circle class="bus idle" cx="470" cy="80" r="4"/>
+        <rect class="fault" x="464" y="184" width="12" height="12" rx="2" transform="rotate(45 470 190)"/>
+        <text class="lbl" x="196" y="112">AL JIMI</text><text class="lbl" x="486" y="262">HILI</text><text class="lbl" x="84" y="192">AL MUWAIJI</text>
+       </svg>
+      </figure>
+     </div>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-900" data-x="-70" data-y="12" data-label="Live map">
+    <div class="split">
+     <div>
+      <p class="eyebrow">Breakdown · Route 7</p>
+      <h2>A replacement is already on its way.</h2>
+      <p class="lead">The nearest bus with spare seats is routed along real streets, not a straight line, so the arrival
+       time is one a supervisor can trust.</p>
+      <div class="kpis">
+       <div class="kpi"><div class="l">Replacement arrives in</div><div class="n" data-count="11" data-suffix=" min">11 min</div></div>
+       <div class="kpi"><div class="l">Passengers to move</div><div class="n" data-count="31">31</div></div>
+      </div>
+     </div>
+     <figure class="tm-chart" data-tm="area" data-title="Replacement bus speed, last 10 minutes" data-unit=" km/h"
+       data-values="18,26,34,41,38,44,47,42,36,40" data-alt="30,30,30,30,30,30,30,30,30,30" data-zero="true"
+       data-labels="−10 min,−9,−8,−7,−6,−5,−4,−3,−2,now">
+      <figcaption>Replacement bus speed against the route average · sample telemetry</figcaption>
+     </figure>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-1800" data-x="60" data-y="-16" data-label="Telemetry">
+    <p class="eyebrow">Nearby vehicles</p>
+    <h2>Spare seats, at a glance.</h2>
+    <div class="cards">
+     <div class="card"><h3>Bus 14</h3><dl><dt>Seats free</dt><dd>12 / 50</dd><dt>Speed</dt><dd>42 km/h</dd><dt>Distance</dt><dd>3.1 km</dd></dl></div>
+     <div class="card"><h3>Bus 07</h3><dl><dt>Seats free</dt><dd>21 / 50</dd><dt>Speed</dt><dd>38 km/h</dd><dt>Distance</dt><dd>4.6 km</dd></dl></div>
+     <div class="card"><h3>Bus 21</h3><dl><dt>Seats free</dt><dd>31 / 45</dd><dt>Status</dt><dd>Dispatched</dd><dt>ETA</dt><dd>11 min</dd></dl></div>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-2700" data-x="-30" data-y="16" data-label="Dispatch">
+    <p class="eyebrow">Dispatch timeline</p>
+    <h2>Shifts stay whole.</h2>
+    <p class="lead">The replacement leaves its depot slot and returns in time for its own afternoon run.</p>
+    <div class="tm-time" aria-label="Shift timeline, 06:00 to 18:00">
+     <div class="axis"><span></span><span>06:00</span><span>09:00</span><span>12:00</span><span>15:00</span><span>18:00</span></div>
+     <div class="row"><span>Bus 07</span><div class="lane"><i style="left:0;width:24%"></i><i style="left:58%;width:30%"></i></div></div>
+     <div class="row"><span>Bus 14</span><div class="lane"><i style="left:4%;width:22%"></i><i style="left:62%;width:26%"></i></div></div>
+     <div class="row"><span>Bus 21</span><div class="lane"><i style="left:2%;width:20%"></i><i class="live" style="left:30%;width:12%"></i><i style="left:60%;width:28%"></i></div></div>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-3600" data-x="30" data-y="-6" data-label="Hand-over">
+    <p class="eyebrow">Hand-over</p>
+    <h2>Every step confirmed.</h2>
+    <ol class="steps">
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="0" aria-label="Done"></span><div>Breakdown logged<small>Route 7 · Al Jimi</small></div><span class="mono">08:12</span></li>
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="350" aria-label="Done"></span><div>Replacement assigned<small>Bus 21 · 31 seats free</small></div><span class="mono">08:13</span></li>
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="700" aria-label="Done"></span><div>Driver checked in<small>at the breakdown point</small></div><span class="mono">08:24</span></li>
+     <li><span class="tm-badge" data-state="pending" aria-label="Pending"></span><div>Passengers transferred<small>waiting for the driver's confirmation</small></div><span class="mono">—</span></li>
+    </ol>
+    <a class="cta" href="https://fleetrelay-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Simulate dispatch ↗</a>
+   </article>
+  </div>
+  <nav class="tn-rail"></nav>
+  <p class="tn-hint" aria-hidden="true">Scroll to move through the system</p>
+ </div>
+</section>
+<section class="ap-close" aria-labelledby="fr-close">
+ <p class="eyebrow">FleetRelay</p>
+ <h2 id="fr-close">Dispatch on real streets.</h2>
+ <p>A dispatch simulator for bus fleets: breakdowns, spare seats and replacement routing on mapped Al Ain streets, with
+  a step-by-step hand-over a supervisor can follow.</p>
+ <div class="ap-next">
+  <a class="cta" href="https://fleetrelay-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch FleetRelay ↗</a>
+  <a class="cta" href="?app=careem">Next: Careem Auto-Analyst →</a>
+ </div>
+</section>
+<!-- /app -->
+
+<!-- app:careem -->
+<section class="tn" data-stops="0,.25,.50,.75,.94" aria-label="Inside Careem Auto-Analyst">
+ <div class="tn-stage">
+  <div class="tn-world">
+   <article class="tn-plane tn-frame" data-z="0" data-label="Overview">
+    <div class="tn-screen">
+     <p class="eyebrow">Growth System · 03 · Careem Auto-Analyst</p>
+     <h1 class="ap-title">See which <em>growth</em> actually pays.</h1>
+     <p class="ap-sub">A growth analytics prototype for food-delivery merchants: churn, CAC / LTV and cohort retention from one
+      export, with the evidence behind every recommendation.</p>
+     <div class="kpis">
+      <div class="kpi"><div class="l">Orders this week</div><div class="n" data-count="18420">18,420</div><div class="d"><span class="up">▲ 6.2%</span> vs last week</div></div>
+      <div class="kpi"><div class="l">LTV : CAC</div><div class="n" data-count="3.1" data-dp="1" data-suffix="×">3.1×</div><div class="d">contribution basis</div></div>
+      <div class="kpi"><div class="l">30-day repeat</div><div class="n" data-count="41" data-suffix="%">41%</div><div class="d"><span class="down">▼ 1.4 pts</span> vs prior cohort</div></div>
+     </div>
+     <p class="note">Synthetic sample data.</p>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-900" data-x="-60" data-y="10" data-label="Order growth">
+    <div class="split">
+     <div>
+      <p class="eyebrow">Order growth</p>
+      <h2>Up 23% in twelve weeks.</h2>
+      <p class="lead">Weekly orders against last year's same weeks, so Ramadan and paydays are not mistaken for growth.</p>
+     </div>
+     <figure class="tm-chart" data-tm="area" data-title="Weekly orders, last 12 weeks"
+       data-values="14980,15210,15040,15620,16110,15890,16540,16920,17310,17080,17350,18420"
+       data-alt="14200,14390,14310,14520,14610,14800,14750,14980,15120,15040,15200,15310"
+       data-labels="W37,W38,W39,W40,W41,W42,W43,W44,W45,W46,W47,W48">
+      <figcaption>Weekly orders · last year's same weeks shown in pearl · synthetic sample</figcaption>
+     </figure>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-1800" data-x="70" data-y="-14" data-label="Cohorts">
+    <p class="eyebrow">Cohort retention</p>
+    <h2>Who comes back, month by month.</h2>
+    <div class="tm-heat" role="table" aria-label="Share of each monthly cohort still ordering">
+     <div class="row head" role="row"><span></span><span>M0</span><span>M1</span><span>M2</span><span>M3</span><span>M4</span><span>M5</span></div>
+     <div class="row" role="row"><span>JUN</span><span class="c" style="--a:.72">100%</span><span class="c" style="--a:.46">48%</span><span class="c" style="--a:.37">39%</span><span class="c" style="--a:.3">33%</span><span class="c" style="--a:.26">30%</span><span class="c" style="--a:.23">28%</span></div>
+     <div class="row" role="row"><span>JUL</span><span class="c" style="--a:.72">100%</span><span class="c" style="--a:.44">46%</span><span class="c" style="--a:.35">37%</span><span class="c" style="--a:.29">32%</span><span class="c" style="--a:.25">29%</span><span class="c empty"></span></div>
+     <div class="row" role="row"><span>AUG</span><span class="c" style="--a:.72">100%</span><span class="c" style="--a:.42">44%</span><span class="c" style="--a:.33">35%</span><span class="c" style="--a:.27">31%</span><span class="c empty"></span><span class="c empty"></span></div>
+     <div class="row" role="row"><span>SEP</span><span class="c" style="--a:.72">100%</span><span class="c" style="--a:.47">49%</span><span class="c" style="--a:.38">40%</span><span class="c empty"></span><span class="c empty"></span><span class="c empty"></span></div>
+     <div class="row" role="row"><span>OCT</span><span class="c" style="--a:.72">100%</span><span class="c" style="--a:.4">41%</span><span class="c empty"></span><span class="c empty"></span><span class="c empty"></span><span class="c empty"></span></div>
+    </div>
+    <p class="note">Synthetic sample data. A repeat model is validated on later cohorts before it is used.</p>
+   </article>
+   <article class="tn-plane" data-z="-2700" data-x="-40" data-y="18" data-label="Channels">
+    <p class="eyebrow">Channel economics</p>
+    <h2>Contribution after delivery and discount costs.</h2>
+    <ul class="tm-bars" data-tm="bars" data-unit=" AED" aria-label="Monthly contribution by acquisition channel">
+     <li data-v="64200">Referral</li><li data-v="48900">Search</li><li data-v="31500">Social</li><li data-v="12700">Promo codes</li>
+    </ul>
+    <p class="note">Attributed figures are descriptive. A holdout test is needed before moving budget.</p>
+   </article>
+   <article class="tn-plane" data-z="-3600" data-x="40" data-y="-6" data-label="Decision check">
+    <p class="eyebrow">Can we trust this decision?</p>
+    <h2>Recommendations wait for the evidence.</h2>
+    <ol class="steps">
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="0" aria-label="Passed"></span><div>Data coverage<small>every week present, latest period complete</small></div><span class="mono">100%</span></li>
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="350" aria-label="Passed"></span><div>Duplicate orders<small>none found in the export</small></div><span class="mono">0</span></li>
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="700" aria-label="Passed"></span><div>Sample ratio<small>test and control split as planned</small></div><span class="mono">50 / 50</span></li>
+     <li><span class="tm-badge" data-state="pending" aria-label="Pending"></span><div>Budget holdout<small>needed before shifting spend</small></div><span class="mono">—</span></li>
+    </ol>
+    <a class="cta" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Open Careem Auto-Analyst ↗</a>
+   </article>
+  </div>
+  <nav class="tn-rail"></nav>
+  <p class="tn-hint" aria-hidden="true">Scroll to move through the system</p>
+ </div>
+</section>
+<section class="ap-close" aria-labelledby="ca-close">
+ <p class="eyebrow">Careem Auto-Analyst</p>
+ <h2 id="ca-close">Growth numbers a finance team can check.</h2>
+ <p>Churn, CAC / LTV, cohort retention and experiment readouts from a merchant's own export, with the limits of each
+  figure written next to it.</p>
+ <div class="ap-next">
+  <a class="cta" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch Careem Auto-Analyst ↗</a>
+  <a class="cta" href="?app=verifydesk">Next: VerifyDesk →</a>
+ </div>
+ <p class="ap-footnote">Independent merchant growth system built for Careem Food.</p>
+</section>
+<!-- /app -->
+
+<!-- app:verifydesk -->
+<section class="tn" data-stops="0,.24,.48,.72,.92" aria-label="Inside VerifyDesk">
+ <div class="tn-stage">
+  <div class="tn-world">
+   <article class="tn-plane tn-frame" data-z="0" data-label="Requests">
+    <div class="tn-screen">
+     <p class="eyebrow">System · 04 · VerifyDesk</p>
+     <h1 class="ap-title">No payment moves on an <em>email</em> alone.</h1>
+     <p class="ap-sub">Supplier bank-detail change review: an independent callback, recorded evidence and a second approver
+      before any account changes.</p>
+     <table class="queue">
+      <thead><tr><th scope="col">Supplier</th><th scope="col">Request</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+       <tr><td>Atlas Fleet Parts</td><td>New bank account</td><td><span class="tm-badge" data-state="pending" aria-label="Pending"></span> Awaiting callback</td></tr>
+       <tr><td>Gulf Tyre Supply</td><td>New bank account</td><td><span class="tm-badge" data-state="verified" aria-label="Verified"></span> Approved</td></tr>
+       <tr><td>Oasis Lubricants</td><td>New bank account</td><td><span class="tm-badge" data-state="failed" aria-label="Failed"></span> Rejected</td></tr>
+      </tbody>
+     </table>
+     <p class="note">Demonstration scenarios. No payments are made and no real supplier records change.</p>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-900" data-x="-60" data-y="10" data-label="The request">
+    <p class="eyebrow">The request</p>
+    <h2>Different digits are expected. They prove nothing.</h2>
+    <p class="lead">A matching sender domain is not proof either. The request is checked through a contact saved before
+     it arrived, never a number written in the message.</p>
+    <div class="compare">
+     <div class="field"><div class="l">Saved account</div><div class="v">•••• 6150</div></div>
+     <div class="field"><div class="l">Proposed account</div><div class="v">•••• 4429</div></div>
+     <div class="field"><div class="l">Sender domain</div><div class="v">atlasfleetparts.ae</div></div>
+     <div class="field"><div class="l">Callback number</div><div class="v">from supplier file</div></div>
+    </div>
+   </article>
+   <article class="tn-plane" data-z="-1800" data-x="70" data-y="-14" data-label="Checks">
+    <p class="eyebrow">Checks</p>
+    <h2>Each one recorded as it happens.</h2>
+    <ol class="steps">
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="0" aria-label="Done"></span><div>Callback to the saved contact<small>not the number in the email</small></div><span class="mono">09:40</span></li>
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="350" aria-label="Done"></span><div>Account holder name confirmed<small>matches the supplier record</small></div><span class="mono">09:41</span></li>
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="700" aria-label="Done"></span><div>Verifier recorded<small>finance officer</small></div><span class="mono">09:41</span></li>
+     <li><span class="tm-badge" data-state="verified" data-from="pending" data-delay="1050" aria-label="Done"></span><div>Second approver<small>a different person from the verifier</small></div><span class="mono">10:05</span></li>
+    </ol>
+   </article>
+   <article class="tn-plane" data-z="-2700" data-x="-40" data-y="18" data-label="Audit chain">
+    <p class="eyebrow">Audit chain</p>
+    <h2>A record anyone can follow later.</h2>
+    <ol class="chain">
+     <li>Request received · bank change for Atlas Fleet Parts<br><span class="mono">09:12 · 7f3a1c…</span></li>
+     <li>Callback completed to the saved contact<br><span class="mono">09:40 · 2be90d…</span></li>
+     <li>Verified by the finance officer<br><span class="mono">09:41 · c41f77…</span></li>
+     <li>Approved by a second person<br><span class="mono">10:05 · 9d02ab…</span></li>
+    </ol>
+   </article>
+   <article class="tn-plane" data-z="-3600" data-x="30" data-y="-6" data-label="Approved">
+    <div class="split">
+     <div class="seal"><span class="tm-badge big" data-state="verified" data-from="pending" data-delay="200" aria-label="Approved"></span></div>
+     <div>
+      <p class="eyebrow">Approved</p>
+      <h2>Two people, one independent check.</h2>
+      <p class="lead">The approver cannot be the person who verified the request. The evidence exports as one record.</p>
+      <a class="cta" href="https://verifydesk-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Open VerifyDesk ↗</a>
+     </div>
+    </div>
+   </article>
+  </div>
+  <nav class="tn-rail"></nav>
+  <p class="tn-hint" aria-hidden="true">Scroll to move through the system</p>
+ </div>
+</section>
+<section class="ap-close" aria-labelledby="vd-close">
+ <p class="eyebrow">VerifyDesk</p>
+ <h2 id="vd-close">Separation of duties you can see.</h2>
+ <p>A workflow demonstration for finance teams: compare the request, record a callback, switch roles, approve or reject,
+  and export the record. It shows the process; it does not detect fraud on its own.</p>
+ <div class="ap-next">
+  <a class="cta" href="https://verifydesk-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch VerifyDesk ↗</a>
+  <a class="cta" href="?app=clearview">Next: ClearView →</a>
+ </div>
+</section>
+<!-- /app -->
+
+</main>
+<footer class="ap-foot">
+ <span>ATW Studio · Anjalo Theophine Wilson</span>
+ <a href="../?work=web">All Apps &amp; Systems</a>
+</footer>
+<script>
+/* Static hosting: keep only the requested product (the Streamlit host does this on the server). */
+(() => {
+  const apps = ['clearview', 'fleetrelay', 'careem', 'verifydesk'];
+  const want = new URLSearchParams(location.search).get('app');
+  const app = document.body.dataset.app || (apps.includes(want) ? want : 'clearview');
+  if (!document.body.dataset.app) {
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_COMMENT);
+    const cut = []; let start;
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const m = n.data.trim();
+      if (m.startsWith('app:')) start = n;
+      else if (m === '/app' && start) { if (m && start.data.trim().slice(4) !== app) cut.push([start, n]); start = null; }
+    }
+    cut.forEach(([a, b]) => { const r = document.createRange(); r.setStartBefore(a); r.setEndAfter(b); r.deleteContents(); });
+  }
+  document.body.dataset.product = app;
+  document.querySelectorAll('.ap-switch a').forEach(a => { if (a.dataset.app === app) a.setAttribute('aria-current', 'page'); });
+  const names = { clearview: 'ClearView', fleetrelay: 'FleetRelay', careem: 'Careem Auto-Analyst', verifydesk: 'VerifyDesk' };
+  document.title = `${names[app]} · Apps & Systems · ATW Studio`;
+})();
+</script>
+</body>
+</html>
