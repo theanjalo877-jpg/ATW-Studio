@@ -36,16 +36,19 @@ if (stage) {
   });
   const desk = stage.querySelector('.office-shot');
   const hotspots = desk.querySelector('.desk-hotspots');
-  const points = [...hotspots.querySelectorAll('a')];
+  const points = hotspots ? [...hotspots.querySelectorAll('a')] : [];
   const touchLayout = matchMedia('(hover: none), (max-width: 700px)');
   function placeHotspots() {
+    if (!hotspots) return;
     // On touch and narrow screens the desk labels join the hero copy block, so they never sit on top of it.
     const copy = stage.querySelector('.hero-bottom');
     const parent = touchLayout.matches ? (copy || stage) : desk;
     if (hotspots.parentElement !== parent) parent.prepend(hotspots);
   }
-  hotspots.hidden = false;
-  hotspots.inert = true;
+  if (hotspots) {
+    hotspots.hidden = false;
+    hotspots.inert = true;
+  }
   placeHotspots();
   touchLayout.addEventListener('change', placeHotspots);
   function lightDesk(event) {
@@ -78,8 +81,8 @@ if (stage) {
   function paintPhase() {
     const time = video.currentTime;
     const still = reduced.matches || video.error || useStill;
-    const showHotspots = still || time >= lampOn || !hotspots.inert;
-    hotspots.inert = !showHotspots;
+    const showHotspots = still || time >= lampOn || stage.hasAttribute('data-hotspots-visible');
+    if (hotspots) hotspots.inert = !showHotspots;
     stage.toggleAttribute('data-hotspots-visible', showHotspots);
     stage.dataset.phase = still ? 'night'
       : time >= dayReturn ? 'dusk' : time >= lampOn ? 'night' : time >= dayEnds ? 'dusk' : 'day';
