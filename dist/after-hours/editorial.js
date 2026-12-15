@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 // ATW. opening monogram: a milled, extruded mark that swings into focus and dissolves through a focal vignette.
 // It never captures input, so scrolling and pointer interaction stay live underneath it.
 function atwMonogram(theme) {
@@ -42,7 +43,7 @@ function atwMonogram(theme) {
   const curve = 'cubic-bezier(.16,1,.3,1)';
   solid.style.opacity = '0';
   // Start on the first painted frame, so the reveal is seen even while the 3D scene is still compiling.
-  requestAnimationFrame(() => requestAnimationFrame(() => play()));
+  ATWOptics.request(() => ATWOptics.request(() => play()));
   function play() {
   solid.animate([
     {transform: 'translateZ(-160px) rotateX(24deg) rotateY(-34deg)', opacity: 0, filter: 'blur(8px)'},
@@ -148,4 +149,4 @@ function startFlacon() {
   }).catch(() => {});
 }
 // Give the poster and heading a paint before allocating WebGL resources.
-requestAnimationFrame(() => setTimeout(startFlacon, 0));
+ATWOptics.request(() => setTimeout(startFlacon, 0));

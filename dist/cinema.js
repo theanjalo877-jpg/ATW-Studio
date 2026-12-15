@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (() => {
   const contact = document.createElement('nav');
   contact.className = 'quick-contact';
@@ -30,27 +31,8 @@
   document.body.append(contact);
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  const scrub = new Set();
-  let frame = 0;
-
   function inMotion() {
     return !reduced.matches && !document.hidden && !document.body.classList.contains('motion-paused');
-  }
-
-  function updateFrames() {
-    frame = 0;
-    if (!inMotion()) return;
-    for (const {film, section} of scrub) {
-      if (film.readyState < 1 || film.seeking || !Number.isFinite(film.duration)) continue;
-      const {top, height} = section.getBoundingClientRect();
-      const progress = Math.max(0, Math.min(1, (innerHeight - top) / (innerHeight + height)));
-      const target = Math.min(Math.max(0,film.duration - .05), progress * film.duration);
-      if (Math.abs(target - film.currentTime) > .046) film.currentTime = target;
-    }
-  }
-
-  function schedule() {
-    if (!frame && scrub.size && inMotion()) frame = requestAnimationFrame(updateFrames);
   }
 
   function load(film) {
@@ -70,46 +52,73 @@
     document.body.append(ring);
   },{passive:true});
 
-  addEventListener('scroll',schedule,{passive:true});
-  addEventListener('resize',schedule);
-  reduced.addEventListener('change',schedule);
-  document.addEventListener('visibilitychange',schedule);
-  document.addEventListener('studio-motion',schedule);
+  // Fetch a little ahead of the viewport. Loading a source never starts a hidden player.
+  const warm = new IntersectionObserver(entries => {
+    for (const {target, isIntersecting} of entries) {
+      if (!isIntersecting) continue;
+      warm.unobserve(target);
+      const film = target;
+      film.preload = 'auto';
+      if (film.dataset.source) load(film);
+    }
+  }, {rootMargin: '480px 0px'});
+  document.querySelectorAll('.closing-shot video, .cinema-film[data-source]').forEach(film => warm.observe(film));
 
   for (const frame of document.querySelectorAll('[data-qame-sequence]')) {
     const [film, portrait] = frame.querySelectorAll('video');
-    async function showNext(current, next) {
-      next.currentTime = 0;
-      try {
-        await next.play();
-        current.hidden = true;
-        next.hidden = false;
-      } catch {
-        if (next === portrait) replay(film);
+    let current = film, visible = false;
+    // Keep the outgoing frame until the next clip can actually paint.
+    function sync() {
+      if (!visible || document.hidden) {
+        film.pause();
+        portrait.pause();
+        return;
       }
+      const next = current;
+      if (next.ended) next.currentTime = 0;
+      next.play().then(() => {
+        if (current !== next || !visible || document.hidden) return;
+        film.hidden = next !== film;
+        portrait.hidden = next !== portrait;
+      }).catch(error => {
+        if (current !== next || error.name === 'AbortError') return;
+        if (next.error && !next.dataset.localVideo) advance(next);
+      });
     }
-    film.addEventListener('ended', () => showNext(film, portrait));
-    portrait.addEventListener('ended', () => window.setTimeout(() => showNext(portrait, film), 6000));
-    portrait.addEventListener('error', () => {
-      if (film.ended && !film.hidden) replay(film);
-    });
+    function advance(previous) {
+      if (previous !== current || (film.error && portrait.error)) return;
+      const other = previous === film ? portrait : film;
+      current = other.error ? previous : other;
+      sync();
+    }
+    for (const video of [film, portrait]) {
+      video.addEventListener('local-video', () => {
+        if (video !== current) video.pause();
+        else sync();
+      });
+      video.addEventListener('ended', () => advance(video));
+      video.addEventListener('error', () => advance(video));
+    }
+    new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    }).observe(frame);
+    document.addEventListener('visibilitychange', sync);
+    document.addEventListener('pointerdown', () => {
+      if (visible && current.paused && !current.error) sync();
+    }, {passive:true});
+    window.addEventListener('pageshow', sync);
   }
 
-  function replay(video) {
-    window.setTimeout(() => {
-      if (!video.ended) return;
-      video.currentTime = 0;
-      video.play().catch(() => {});
-    }, 6000);
-  }
-
-  for (const film of document.querySelectorAll('[data-film="loop"]')) {
+  for (const film of document.querySelectorAll('[data-film="loop"], [data-film="scroll"]')) {
     const layer = film.closest('.cinema-layer');
+    film.loop = true;
     let visible = false;
     function syncLoop() {
       if (visible && inMotion() && !film.ended) film.play().catch(() => {});
       else film.pause();
     }
+    film.addEventListener('local-video', syncLoop);
     film.addEventListener('loadeddata', () => layer.classList.add('is-cinema-ready'));
     film.addEventListener('error', () => layer.classList.remove('is-cinema-ready'));
     new IntersectionObserver(([entry]) => {
@@ -119,33 +128,8 @@
     }).observe(layer);
     reduced.addEventListener('change',syncLoop);
     document.addEventListener('visibilitychange',syncLoop);
+    window.addEventListener('pageshow',syncLoop);
     document.addEventListener('studio-motion',syncLoop);
-  }
-
-  for (const film of document.querySelectorAll('[data-film="scroll"]')) {
-    const section = film.closest('.cinema-layer');
-    const host = section.closest('.studio-visual-heading') || section;
-    const entry = {film, section};
-    film.addEventListener('loadeddata', () => {
-      host.classList.add('is-cinema-ready');
-      host.dispatchEvent(new Event('cinema-ready', {bubbles:true}));
-      schedule();
-    });
-    film.addEventListener('seeked',schedule);
-    film.addEventListener('error', () => {
-      host.classList.remove('is-cinema-ready');
-      host.dispatchEvent(new Event('cinema-error',{bubbles:true}));
-      scrub.delete(entry);
-    });
-    new IntersectionObserver(([event]) => {
-      if (event.isIntersecting) {
-        load(film);
-        scrub.add(entry);
-        schedule();
-      } else {
-        scrub.delete(entry);
-      }
-    },{rootMargin:'160px 0px'}).observe(section);
   }
 
   for (const region of document.querySelectorAll('[data-film-preview]')) {
@@ -174,7 +158,7 @@
 
     function updatePreview() {
       updateInspection();
-      const key = focused || hovering;
+      const key = focused || hovering || (art ? 'qame' : undefined);
       if (key && visible) region.dataset.cinemaTint = key;
       else delete region.dataset.cinemaTint;
       const next = visible && key && inMotion()
@@ -201,13 +185,21 @@
           film.classList.remove('is-current');
           film.pause();
         }
-      }).catch(() => {
-        if (next !== active) return;
+      }).catch(error => {
+        if (next !== active || error.name === 'AbortError' || (next.error && next.dataset.localVideo)) return;
         active = undefined;
         for (const film of films) {
           film.classList.remove('is-current');
           film.pause();
         }
+      });
+    }
+
+    for (const film of films) {
+      film.addEventListener('local-video', () => {
+        if (film !== active) return film.pause();
+        active = undefined;
+        updatePreview();
       });
     }
 
@@ -267,7 +259,7 @@
       const target = event.target instanceof Element ? event.target : null;
       const over = !!target?.closest('canvas,.research-3d,.editorial-plate') && !target.closest('a[href],button,input,select,textarea');
       sheen.classList.toggle('is-on', over);
-      if (!raf) raf = requestAnimationFrame(paint);
+      if (!raf) raf = ATWOptics.request(paint);
     }, { passive: true });
     document.documentElement.addEventListener('pointerleave', () => sheen.classList.remove('is-on'));
   };

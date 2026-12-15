@@ -1,6 +1,9 @@
 <!doctype html>
+<!-- © 2026 Anjalo Theophine Wilson · All Rights Reserved -->
 <html lang="en">
 <head>
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<script src="../optics.js"></script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Meridian · L. Calderis · ATW Studio</title>
 <meta name="description" content="A scroll-directed watch launch concept by ATW Studio.">
@@ -151,6 +154,7 @@ header>a.header-signature{display:block;width:69px;line-height:0}
 <link rel="stylesheet" href="editorial.css">
 <link rel="stylesheet" href="../cinema.css">
 <script src="../cinema.js" defer></script>
+<link rel="stylesheet" href="../optics.css">
 </head>
 <body class="meridian">
 <header><a class="header-signature" href="../" aria-label="ATW. portfolio">
@@ -207,7 +211,7 @@ header>a.header-signature{display:block;width:69px;line-height:0}
 </section>
 <section class="edition" id="edition"><div class="closing-copy"><p class="label">The Meridian Collection · By ATW.</p><h2 class="calderis-mark calderis-script">L. Calderis</h2><p class="note">An independent watch design concept by Anjalo Theophine Wilson.</p><a class="enquiry" href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=anjalotwilson%40gmail.com&amp;su=L.%20CALDERIS%20concept%20enquiry" target="_blank" rel="noopener noreferrer">Enquire about the concept</a></div></section>
 </main>
-<footer class="editorial-footer"><span>Meridian · ATW Studio</span><a href="../">Portfolio</a><a href="#meridian">Back to top</a></footer>
+<footer class="editorial-footer"><span>Meridian · ATW Studio</span><a href="../">Portfolio</a><a href="#meridian">Back to top</a><small class="atw-rights">© 2026 Anjalo Theophine Wilson · All Rights Reserved</small></footer>
 <script>console.warn('Scripts "build/three.js" and "build/three.min.js" are deprecated with r150+, and will be removed with r160. Please use ES Modules or alternatives: https://threejs.org/docs/index.html#manual/en/introduction/Installation'),
 /**
  * @license
@@ -219,7 +223,6 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const sections = [...document.querySelectorAll('.sequence')];
   const preview = document.querySelector('.collection-watch');
   const portal = preview?.closest('.brand-portal');
-  const previewPixelLimit=()=>portal?(innerWidth<=768?1.5:2):2.5;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden','true');
@@ -227,14 +230,15 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   if (!gl) return;
   const T = window.THREE;
   const render = new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true});
-  render.setPixelRatio(Math.min(window.devicePixelRatio || 1, previewPixelLimit()));
+  ATWOptics.calibrate(T, render);
+  render.setPixelRatio(ATWOptics.ratio());
   render.outputColorSpace = T.SRGBColorSpace;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(36,1,.1,115);
   const model = new T.Group();
   scene.add(model,new T.HemisphereLight(0xdde7ef,0x403626,2.2));
   let keyLight;
-  for(const [color,power,x,y,z] of [[0xffe1ae,3.6,-4,6,6],[0x9eb4c5,2.5,5,1,-3],[0xffffff,1.2,2,-5,4]]){
+  for(const [color,power,x,y,z] of [[0xffe1ae,3.6,-4,6,6],[0x9eb4c5,2.92,5,1,-3],[0xffffff,1.2,2,-5,4]]){
     const light=new T.DirectionalLight(color,power);
     light.position.set(x,y,z);scene.add(light);
     if(!keyLight)keyLight=light;
@@ -246,7 +250,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   for(const [sx,sy,w,h,color] of [[34,18,25,78,'#f9e0bb'],[139,24,47,32,'#c7dddd'],[216,40,10,66,'#f1bd78']]){
     studioBrush.fillStyle=color;studioBrush.fillRect(sx,sy,w,h);
   }
-  const studioMap=new T.CanvasTexture(studio);
+  const studioMap=ATWOptics.texture(T, render, new T.CanvasTexture(studio));
   studioMap.colorSpace=T.SRGBColorSpace;studioMap.mapping=T.EquirectangularReflectionMapping;
   const pmrem=new T.PMREMGenerator(render);
   scene.environment=pmrem.fromEquirectangular(studioMap).texture;
@@ -258,9 +262,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     grain.fillStyle='rgb('+shade+','+shade+','+shade+')';
     grain.fillRect(0,row,128,1);
   }
-  const brushing=new T.CanvasTexture(grainCanvas);
+  const brushing=ATWOptics.texture(T, render, new T.CanvasTexture(grainCanvas));
   brushing.wrapS=brushing.wrapT=T.RepeatWrapping;brushing.repeat.set(1,2);
-  brushing.anisotropy=render.capabilities.getMaxAnisotropy();
+  
   // On the Meridian page brushed metals stretch their highlights along the grain; polished bevels carry a thin clear coat.
   const metal=(color,roughness=.36,brushed=false)=>preview?new T.MeshStandardMaterial({
     color,metalness:.90,flatShading:false,roughness,roughnessMap:brushed?brushing:null,envMapIntensity:1.24,
@@ -284,9 +288,9 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   stripeContext.fillStyle=stripeGradient;stripeContext.fillRect(0,0,32,8);
   const geneva=metal(0xb2b9bf,.44);
-  geneva.roughnessMap=new T.CanvasTexture(stripeTile);
+  geneva.roughnessMap=ATWOptics.texture(T, render, new T.CanvasTexture(stripeTile));
   geneva.roughnessMap.wrapS=T.RepeatWrapping;geneva.roughnessMap.repeat.x=8;
-  geneva.roughnessMap.anisotropy=brushing.anisotropy;
+  
   const layers=[];
   function group(x=0,y=0,z=0,spread=[0,0,0]){
     const g=new T.Group();g.position.set(x,y,z);model.add(g);
@@ -343,8 +347,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     const size=2048;
     const plate=document.createElement('canvas');plate.width=plate.height=size;
     const ink=plate.getContext('2d');
-    const mask=new T.CanvasTexture(plate);
-    mask.anisotropy=render.capabilities.getMaxAnisotropy();
+    const mask=ATWOptics.texture(T, render, new T.CanvasTexture(plate));
+    
     const uniforms={etch:{value:mask},beam:{value:-.3},glow:{value:0}};
     const finish=new T.ShaderMaterial({
       transparent:true,depthWrite:false,uniforms,
@@ -582,7 +586,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   shade.addColorStop(1,'rgba(0,0,0,0)');
   contactBrush.fillStyle=shade;contactBrush.fillRect(0,0,64,64);
   const contactMaterial=new T.MeshBasicMaterial({
-    map:new T.CanvasTexture(contactTile),transparent:true,depthWrite:false,opacity:.37,
+    map:ATWOptics.texture(T, render, new T.CanvasTexture(contactTile)),transparent:true,depthWrite:false,opacity:.37,
   });
   const contactPlane=new T.PlaneGeometry(1,1);
   for(const {cog} of gearTrain){
@@ -640,7 +644,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     ctx.fillStyle='#f3e1b4';ctx.font='500 222px StudioDisplay, Georgia';ctx.fillText('A T W',c,960);
     ctx.fillStyle='#c1aa79';ctx.font='63px Georgia';ctx.fillText('T O U R B I L L O N',c,3620);
   }
-  const map=new T.CanvasTexture(texture);map.colorSpace=T.SRGBColorSpace;map.anisotropy=render.capabilities.getMaxAnisotropy();
+  const map=ATWOptics.texture(T, render, new T.CanvasTexture(texture));map.colorSpace=T.SRGBColorSpace;
   document.fonts.load('500 104px StudioDisplay').catch(()=>{}).then(()=>{engrave();map.needsUpdate=true;});
   const geo=new T.ShapeGeometry(shape,radialSegments);
   const pos=geo.attributes.position,uv=geo.attributes.uv;
@@ -651,8 +655,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   signatureInk.width=768*signatureDensity;signatureInk.height=112*signatureDensity;
   const signatureBrush=signatureInk.getContext('2d');
   signatureBrush.scale(signatureDensity,signatureDensity);
-  const signatureMap=new T.CanvasTexture(signatureInk);
-  signatureMap.anisotropy=render.capabilities.getMaxAnisotropy();
+  const signatureMap=ATWOptics.texture(T, render, new T.CanvasTexture(signatureInk));
+  
   function engraveSignature(){
     signatureBrush.clearRect(0,0,768,112);
     signatureBrush.font='400 106px "Pinyon Script", "Apple Chancery", Georgia, serif';
@@ -850,10 +854,11 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       }
       const {clientWidth:w,clientHeight:h}=preview;
       if(!w||!h||contextLost)return;
-      const nextRatio=Math.min(window.devicePixelRatio || 1, previewPixelLimit());
+      const nextRatio=ATWOptics.ratio();
       if(w===width&&h===height&&ratio===nextRatio)return;
       width=w;height=h;ratio=nextRatio;
       camera.aspect=w/h;
+      camera.fov=camera.aspect<.85?46:36;
       camera.updateProjectionMatrix();
       render.setPixelRatio(ratio);
       // Portal bounds grow in layout pixels, so the backing store follows the
@@ -870,24 +875,25 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       targetAngle=((event.clientX-left)/Math.max(1,width)-.5)*Math.PI*2;
     });
     function play(now){
-      const delta=last?Math.min(now-last,100):0;
+      const delta=last?Math.min(now-last,50):0;
       speed+=((hovering?.58:1)-speed)*(1-Math.exp(-delta/420));
       elapsed=(elapsed+delta*speed)%period;
-      inspectionAngle+=(targetAngle-inspectionAngle)*(1-Math.pow(1-.055,delta/16.67));
+      inspectionAngle+=(targetAngle-inspectionAngle)*(1-Math.pow(1-.06,delta/16.67));
       signatureAge+=delta/1000;
       last=now;
       draw();
-      if(!portal)frame=requestAnimationFrame(play);
+      if(!portal)frame=ATWOptics.request(play);
     }
     function sync(){
-      cancelAnimationFrame(frame);
+      ATWOptics.cancel(frame);
       frame=0;
       last=0;
       if(!portal&&visible&&!reduce.matches&&!contextLost&&!document.hidden&&!document.body.classList.contains('motion-paused')){
-        if(!portal)frame=requestAnimationFrame(play);
+        if(!portal)frame=ATWOptics.request(play);
       }
     }
     new ResizeObserver(fit).observe(inspection ? preview : card);
+    addEventListener('resize', fit, {passive:true});
     new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();}).observe(preview);
     reduce.addEventListener('change',sync);
     document.addEventListener('studio-motion',sync);
@@ -1021,19 +1027,19 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   const clamp=T.MathUtils.clamp;
   const smooth=p=>p*p*(3-2*p);
   const ease=(from,to,value)=>smooth(clamp((value-from)/(to-from),0,1));
-  const damp=(a,b,delta)=>a+(b-a)*(1-Math.pow(1-.055,delta/16.67));
+  const damp=(a,b,delta)=>a+(b-a)*(1-Math.pow(1-.06,delta/16.67));
 
   function wake(){
-    if(visibleArt.size&&!frame&&!document.hidden&&!reduce.matches&&!contextLost)frame=requestAnimationFrame(step);
+    if(visibleArt.size&&!frame&&!document.hidden&&!reduce.matches&&!contextLost)frame=ATWOptics.request(step);
   }
   function measure(){
     if(active<0)return;
     const {art}=viewport[active];
     width=art.clientWidth;height=art.clientHeight;
     if(!width||!height)return;
-    render.setPixelRatio(Math.min(window.devicePixelRatio || 1, innerWidth<=768?1.75:2.25));
+    render.setPixelRatio(ATWOptics.ratio());
     render.setSize(width,height,false);
-    camera.aspect=width/height;camera.updateProjectionMatrix();
+    camera.aspect=width/height;camera.fov=camera.aspect<.85?46:36;camera.updateProjectionMatrix();
   }
   function cacheLayout(){
     const top=scrollY;
@@ -1045,6 +1051,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
   }
   const layoutWatcher=new ResizeObserver(cacheLayout);
   sections.forEach(section=>layoutWatcher.observe(section));
+  viewport.forEach(({art})=>layoutWatcher.observe(art));
   document.fonts.ready.then(cacheLayout);
   window.addEventListener('resize',cacheLayout,{passive:true});
   window.addEventListener('scroll',wake,{passive:true});
@@ -1102,8 +1109,8 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       progress=target;showChapter(chapter);last=0;chapterLight=0;
     }
     const interval=last?now-last:16.67;last=now;
-    const delta=Math.min(interval,100);
-    progress+=(target-progress)*(1-Math.pow(1-.055,delta/16.67));
+    const delta=Math.min(interval,50);
+    progress+=(target-progress)*(1-Math.pow(1-.06,delta/16.67));
     chapterLight=damp(chapterLight,1,delta);
     px=damp(px,x,delta);py=damp(py,y,delta);
     const reveal=progress.toFixed(2);
@@ -1130,7 +1137,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     bridges.visible=openBridge.visible=expansion>.045;
     contactMaterial.opacity=.38-.17*expansion;
     keyAim.set(-4+8*progress+px*6,6-py*4.2,6);
-    if(keySettled)keyLight.position.lerp(keyAim,1-Math.pow(1-.055,delta/16.67));else{keyLight.position.copy(keyAim);keySettled=true;}
+    if(keySettled)keyLight.position.lerp(keyAim,1-Math.pow(1-.06,delta/16.67));else{keyLight.position.copy(keyAim);keySettled=true;}
     keyLight.intensity=keyBase*(.42+.58*smooth(Math.min(1,chapterLight)));
     updateAir(delta,chapter);
     updateCalibre(chapter,expansion);
@@ -1163,7 +1170,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
     wake();
   }
   function sync(){
-    cancelAnimationFrame(frame);frame=0;last=0;
+    ATWOptics.cancel(frame);frame=0;last=0;
     if(reduce.matches||document.hidden||contextLost)showChapter(-1);
     else wake();
   }
@@ -1173,7 +1180,7 @@ function(t,e){"object"==typeof exports&&"undefined"!=typeof module?e(exports):"f
       else visibleArt.delete(target);
     }
     if(!visibleArt.size){
-      cancelAnimationFrame(frame);frame=0;
+      ATWOptics.cancel(frame);frame=0;
       showChapter(-1);
     }else wake();
   });

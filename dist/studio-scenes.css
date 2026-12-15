@@ -1,3 +1,4 @@
+/* © 2026 Anjalo Theophine Wilson · All Rights Reserved */
 html:has(body.portfolio) { background: #110E0C; }
 body.portfolio {
   --obsidian: #110E0C;

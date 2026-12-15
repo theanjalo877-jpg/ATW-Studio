@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (function mountBrandPortals() {
   const gallery = document.querySelector('body[data-portfolio-page="brand"] .portal-gallery');
   if (!gallery) return;
@@ -21,7 +22,7 @@
   let active;
   let focusStation;
   let frame = 0;
-  let lastDraw, lastOrbit = -Infinity, layoutDirty = true;
+  let lastDraw, layoutDirty = true;
   let staticWatch;
   let onScreen = false;
   let previewTimer, hoverTimer, hovered=-1, orbit, orbitRequested=false;
@@ -93,6 +94,13 @@
       item.element.inert = !selected;
     }
     active = station;
+    // Prime only the adjacent reel, without seeking or running a second decoder.
+    if (active && onScreen && !navigator.connection?.saveData) {
+      const index = stations.indexOf(active);
+      for (const neighbour of [stations[index-1], stations[index+1]]) {
+        if (neighbour?.video) neighbour.video.preload = 'auto';
+      }
+    }
     document.dispatchEvent(new Event('brand-portal-visibility'));
     syncMedia();
 
@@ -135,7 +143,7 @@
     if (!animated || Math.abs(targetProgress - currentProgress) < 0.0004) {
       currentProgress = targetProgress;
     } else {
-      currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-.055,dt/(1000/60))); // lerp 0.055 per 60 Hz frame
+      currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-.06,dt/(1000/60))); // lerp 0.06 per 60 Hz frame
     }
 
     let index=stops.findIndex((boundary,i)=>i>0&&currentProgress<boundary)-1;
@@ -177,19 +185,14 @@
       previewFrame.detail.now=now;
       active.element.dispatchEvent(previewFrame);
     }
-    // Let the active media have the frame budget while the orbit is nearly stationary.
-    const travelling=Math.abs(targetProgress-currentProgress)>.0004;
-    // Throttle only while the orbit is at rest, so scrolling always renders at full rate without stepping.
-    const interval=travelling ? 0 : 31;
-    if(orbit&&onScreen&&!document.hidden&&now-lastOrbit>=interval){
-      lastOrbit=now;
+    if(orbit&&onScreen&&!document.hidden){
       orbit(now,currentProgress,index,hovered,animated);
     }
     if (targetProgress !== currentProgress || rendering || (orbit&&onScreen&&animated&&!document.hidden)) wake();
   }
 
   function wake() {
-    if (!frame) frame = requestAnimationFrame(draw);
+    if (!frame) frame = ATWOptics.request(draw);
   }
 
   function updateTarget() {
@@ -218,7 +221,7 @@
   new IntersectionObserver(([entry]) => {
     onScreen = entry.isIntersecting;
     if(onScreen)startOrbit();
-    else {hoverStone(-1);lastDraw=undefined;lastOrbit=-Infinity;}
+    else {hoverStone(-1);lastDraw=undefined;}
     syncMedia();
     queuePreview();
     wake();

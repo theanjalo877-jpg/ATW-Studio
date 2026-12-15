@@ -1,3 +1,4 @@
+/* © 2026 Anjalo Theophine Wilson · All Rights Reserved */
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,600&family=IBM+Plex+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 :root{color-scheme:dark;--gold:#f5b841;--bullion:#d8a657;--paper:#f5ead9;--muted:#d1c0aa;--teal:#14b8a6;background:#070605;color:var(--paper);--display:"Cormorant Garamond",Georgia,serif;--mono:"IBM Plex Mono",monospace;font:16px/1.72 "Plus Jakarta Sans",system-ui,sans-serif}
 *{box-sizing:border-box}

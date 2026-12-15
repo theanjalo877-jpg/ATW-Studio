@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 let portfolioThreeRequest;
 
 function loadPortfolioThree() {
@@ -155,7 +156,7 @@ function studioEnvironment(T, renderer, editorial = false) {
   return environment;
 }
 
-function engravingNormalMap(T, relief) {
+function engravingNormalMap(T, relief, renderer) {
   const size = relief.width;
   const source = relief.getContext('2d').getImageData(0, 0, size, size).data;
   const canvas = document.createElement('canvas');
@@ -180,10 +181,10 @@ function engravingNormalMap(T, relief) {
     }
   }
   context.putImageData(image, 0, 0);
-  return new T.CanvasTexture(canvas);
+  return ATWOptics.texture(T, renderer, new T.CanvasTexture(canvas));
 }
 
-function crystalSeal(T, size) {
+function crystalSeal(T, size, renderer) {
   const crest = document.createElement('canvas');
   crest.width = crest.height = size;
   const ctx = crest.getContext('2d');
@@ -229,9 +230,9 @@ function crystalSeal(T, size) {
   relief.globalCompositeOperation = 'difference';
   relief.drawImage(crest,0,0);
   return {
-    mask:new T.CanvasTexture(crest),
-    depth:new T.CanvasTexture(height),
-    normal:engravingNormalMap(T,height),
+    mask:ATWOptics.texture(T, renderer, new T.CanvasTexture(crest)),
+    depth:ATWOptics.texture(T, renderer, new T.CanvasTexture(height)),
+    normal:engravingNormalMap(T,height,renderer),
   };
 }
 
@@ -284,11 +285,8 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const inspectionPreview = mount.hasAttribute('data-inspection');
   const floatingPreview = orbit || inspectionPreview;
   const renderer = new T.WebGLRenderer({alpha: true, antialias: true, powerPreference: "high-performance"});
-  const pixelLimit = () => portal ? (innerWidth <= 768 ? 1.5 : 2) : innerWidth <= 768 ? 1.75 : 2.25;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, pixelLimit()));
+  ATWOptics.calibrate(T, renderer);
   renderer.setClearColor(0, 0);
-  renderer.toneMapping = T.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
   renderer.domElement.className = 'collection-canvas';
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-1.72, 1.72, 1.72, -1.72, .1, 30);
@@ -620,7 +618,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       brush.fillStyle = `rgb(${shade},${shade},${shade})`;
       brush.fillRect(0,y,128,1);
     }
-    collarBrush = new T.CanvasTexture(grain);
+    collarBrush = ATWOptics.texture(T, renderer, new T.CanvasTexture(grain));
     collarBrush.wrapS = collarBrush.wrapT = T.RepeatWrapping;
     collarBrush.repeat.set(1,3);
     collar.material.roughnessMap = collarBrush;
@@ -668,7 +666,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   lettering('EXTRAIT DE PARFUM', 1210, 91, 'sans-serif', 19);
   lettering('PARIS · DUBAI', 1424, 93, 'sans-serif', 21);
   lettering('100 ML · 3.4 FL. OZ.', 1770, 77, 'sans-serif', 15);
-  const texture = new T.CanvasTexture(label);
+  const texture = ATWOptics.texture(T, renderer, new T.CanvasTexture(label));
   const relief = document.createElement('canvas');
   relief.width = relief.height = labelSize;
   const emboss = relief.getContext('2d');
@@ -676,9 +674,9 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   emboss.fillRect(0, 0, labelSize, labelSize);
   emboss.filter = 'blur(2px)';
   emboss.drawImage(label, 0, 0);
-  const bump = new T.CanvasTexture(relief);
-  const normal = engravingNormalMap(T, relief);
-  bump.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const bump = ATWOptics.texture(T, renderer, new T.CanvasTexture(relief));
+  const normal = engravingNormalMap(T, relief, renderer);
+
   const foil = new T.PlaneGeometry(.83, 1.08, 96, 96);
   const foilVertices = foil.attributes.position;
   for (let i = 0; i < foilVertices.count; i++) {
@@ -709,7 +707,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   face.renderOrder = 4;
   bottle.add(face);
 
-  const sealMaps = crystalSeal(T, orbit ? 256 : 1024);
+  const sealMaps = crystalSeal(T, orbit ? 256 : 1024, renderer);
   const sealShine = {value:.05};
   const sealNormal = new T.Vector3();
   const sealPoint = new T.Vector3();
@@ -752,7 +750,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const heelSeal = addSeal(.145,.295,-1.32,.48);
 
   const key = new T.DirectionalLight(0xe2ebff, 1.1);
-  const rim = new T.DirectionalLight(0x9ec0eb, .8);
+  const rim = new T.DirectionalLight(0x9ec0eb, 1.02);
   key.position.set(-3, 2, 3);
   rim.position.set(3, 2, -2);
   scene.add(key, rim);
@@ -770,7 +768,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   const hasLandscape = Boolean(story);
   const storm = hasLandscape ? createLuxuryStorm(T, rim, orbit, orbit ? interaction : document.documentElement) : null;
   let stormEnabled = Boolean(storm);
-  const terrain = hasLandscape ? basaltLandscape(T, orbit) : null;
+  const terrain = hasLandscape ? basaltLandscape(T, orbit, renderer) : null;
   const rocks = terrain?.rocks ?? [];
   for (const {mesh} of rocks) {
     mesh.receiveShadow = true;
@@ -846,7 +844,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     renderer.render(scene, camera);
   };
   function project() {
-    const halfHeight = 2.04 * projectionScale * (story && mobile ? 1 / .52 : Math.max(1, .66 / aspect));
+    const halfHeight = 2.04 * projectionScale * (story && mobile ? 1 / .52 : Math.max(aspect < .85 ? 1.32 : 1, .66 / aspect));
     camera.left = -halfHeight * aspect;
     camera.right = halfHeight * aspect;
     camera.top = halfHeight;
@@ -867,7 +865,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     feather.addColorStop(1,'rgba(255,255,255,0)');
     ink.fillStyle = feather;
     ink.fillRect(0,0,32,32);
-    dustTexture = new T.CanvasTexture(cloud);
+    dustTexture = ATWOptics.texture(T, renderer, new T.CanvasTexture(cloud));
   }
   const dust = dustTexture ? new T.Points(
     new T.BufferGeometry().setAttribute('position', new T.Float32BufferAttribute(
@@ -1184,9 +1182,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   function resize() {
     const {clientWidth: width, clientHeight: height} = mount;
     if (!width || !height) return;
-    const displayRatio = window.devicePixelRatio || 1;
-    const minRatio = width > 768 && story ? 1.5 : 1;
-    const dpr = Math.min(pixelLimit(), Math.max(displayRatio, minRatio), 3840 / width, 2160 / height);
+    const dpr = ATWOptics.ratio();
     if (width === renderWidth && height === renderHeight && renderer.getPixelRatio() === dpr) return;
     renderWidth = width;
     renderHeight = height;
@@ -1208,7 +1204,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     const seconds = Math.min(.05,interval / 1000);
     const elapsed = T.MathUtils.clamp(seconds * 60, .05, 15);
     previous = now;
-    const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .055;
+    const rate = presets?.value === 'snap' ? .10 : presets?.value === 'drift' ? .045 : .06;
     const weight = reduced.matches ? 1 : 1 - (1 - rate) ** elapsed;
     if (!reduced.matches && pointerId === null) {
       spin += velocity * elapsed;
@@ -1232,7 +1228,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
           explode.setAttribute('aria-pressed', 'false');
         }
       }
-      const scrollWeight = reduced.matches ? 1 : 1 - (1 - .055) ** elapsed;
+      const scrollWeight = reduced.matches ? 1 : 1 - .94 ** elapsed;
       scrolling = Math.abs(currentProgress - targetProgress) > .018;
       currentProgress += (targetProgress - currentProgress) * scrollWeight;
       reveal = smooth(currentProgress - 2);
@@ -1359,7 +1355,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
       inspectPointer();
     }
     render();
-    if (!portal) frame = requestAnimationFrame(update);
+    if (!portal) frame = ATWOptics.request(update);
   }
 
   mount.append(renderer.domElement);
@@ -1370,13 +1366,14 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     resize();
   });
   observer.observe(mount);
+  window.addEventListener('resize',resize,{passive:true,signal:options.signal});
   if (story) observer.observe(story);
   let inViewport = false;
   function syncVisibility() {
     visible = inViewport && (!portal || (portal.hasAttribute('data-portal-active') && !document.hidden));
-    cancelAnimationFrame(frame);
+    ATWOptics.cancel(frame);
     previous = 0;
-    if (visible && !portal) frame = requestAnimationFrame(update);
+    if (visible && !portal) frame = ATWOptics.request(update);
     else if (!visible) storm?.clearFlash();
   }
   const visibility = new IntersectionObserver(([entry]) => {
@@ -1479,7 +1476,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
   renderer.domElement.addEventListener('webglcontextlost', () => {
     observer.disconnect();
     visibility.disconnect();
-    cancelAnimationFrame(frame);
+    ATWOptics.cancel(frame);
     events.abort();
     environment.dispose();
     texture.dispose();
@@ -1518,7 +1515,7 @@ function mountFragrancePreview(mount, interaction = mount.parentElement, {orbit 
     delete mount.dataset.ready;
     renderer.domElement.remove();
   }, {once: true});
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  ATWOptics.request(() => ATWOptics.request(() => {
     if (renderer.domElement.isConnected) mount.dataset.ready = '';
   }));
 }

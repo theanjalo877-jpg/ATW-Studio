@@ -1,27 +1,4 @@
-// Frame pacing shared by the full-screen scenes: a pixel budget, a one-way resolution governor and a 30 fps idle drift.
-window.atwPace=window.atwPace||(()=>{
-  let input=-1e9;
-  const poke=()=>{input=performance.now();};
-  for(const type of ['scroll','wheel','pointermove','touchmove','keydown'])addEventListener(type,poke,{passive:true,capture:true});
-  return cap=>{
-    let scale=1,total=0,samples=0,painted=0;
-    const pace={
-      onChange:null,
-      ratio(width,height){return Math.max(.75,Math.min(devicePixelRatio||1,cap(width),Math.sqrt(3.8e6/Math.max(1,width*height)))*scale);},
-      busy(now){return now-input<650;},
-      skip(now){return !pace.busy(now)&&now-painted<31;},
-      mark(now,dt){
-        painted=now;
-        if(!pace.busy(now)||!(dt>0))return;
-        total+=dt;samples+=1;
-        if(samples<40)return;
-        const average=total/samples;total=samples=0;
-        if(average>.0215&&scale>.6){scale*=.85;pace.onChange&&pace.onChange();}
-      }
-    };
-    return pace;
-  };
-})();
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 (async function mountSystemsWeb() {
   const page = document.querySelector('.web-experience');
   if (!page) return;
@@ -44,6 +21,7 @@ window.atwPace=window.atwPace||(()=>{
   let renderer;
   try {
     renderer = new T.WebGLRenderer({alpha:true, antialias:true, powerPreference:'high-performance'});
+    ATWOptics.calibrate(T, renderer);
   } catch {
     return;
   }
@@ -228,9 +206,9 @@ window.atwPace=window.atwPace||(()=>{
     ctx.shadowBlur = 26;
     ctx.fillStyle = lettering;
     ctx.fillText(mark,512,322);
-    const texture = new T.CanvasTexture(canvas);
+    const texture = ATWOptics.texture(T, renderer, new T.CanvasTexture(canvas));
     texture.colorSpace = T.SRGBColorSpace;
-    texture.anisotropy = Math.min(8,renderer.capabilities.getMaxAnisotropy());
+
     return texture;
   }
 
@@ -591,7 +569,7 @@ window.atwPace=window.atwPace||(()=>{
         float core=exp(-r*r*140.);
         float star=(exp(-abs(d.x)*30.)*exp(-abs(d.y)*4.)+exp(-abs(d.y)*30.)*exp(-abs(d.x)*4.))*(1.-blur);
         vec3 tone=mix(vec3(.75,.86,1.),vec3(1.),core);
-        gl_FragColor=vec4(tone,(bead+1.6*core+.55*star*smoothstep(.9,1.4,shine))*shine*mix(.92,.22,blur)*(1.-smoothstep(.7,1.,r)));
+        gl_FragColor=vec4(tone,(bead+1.95*core+.70*star*smoothstep(.9,1.4,shine))*shine*mix(.92,.22,blur)*(1.-smoothstep(.7,1.,r)));
       }`,
   }));
   scene.add(glintsDraw);
@@ -629,9 +607,9 @@ window.atwPace=window.atwPace||(()=>{
   scene.add(beadMesh);
 
   scene.add(new T.HemisphereLight(0xdce2ec,0x482618,2.05));
-  const edgeLight=new T.DirectionalLight(0xd7e8ff,2.4);
+  const edgeLight=new T.DirectionalLight(0xd7e8ff,2.8);
   edgeLight.position.set(-3,7,8); scene.add(edgeLight);
-  const rimLight=new T.DirectionalLight(0xffa86c,2.25);
+  const rimLight=new T.DirectionalLight(0xffa86c,2.5);
   rimLight.position.set(5,-2,1); scene.add(rimLight);
   const darkShell=new T.MeshStandardMaterial({color:0x1c1a1b,metalness:.04,roughness:.88});
   const copperShell=new T.MeshStandardMaterial({color:0x684332,metalness:.02,roughness:.91});
@@ -913,9 +891,7 @@ window.atwPace=window.atwPace||(()=>{
   let heading=0, angularVelocity=0;
   let width=1,height=1,scrollEnd=1, progress=0, targetProgress=0;
   let hovered=-1,pinned=-1,selected=-1,frame=0,last=0,time=0,paused=false,contextLost=false;
-  const pace=atwPace(w=>w<=768?1.75:2.25);
-  const applyRatio=()=>{renderer.setPixelRatio(pace.ratio(width,height));renderer.setSize(width,height,false);const ratio=renderer.getPixelRatio();glintsDraw.material.uniforms.density.value=ratio;uniforms.pixelRatio.value=ratio;uniforms.resolution.value.set(width*ratio,height*ratio);};
-  pace.onChange=applyRatio;
+  const applyRatio=()=>{renderer.setPixelRatio(ATWOptics.ratio());renderer.setSize(width,height,false);const ratio=renderer.getPixelRatio();glintsDraw.material.uniforms.density.value=ratio;uniforms.pixelRatio.value=ratio;uniforms.resolution.value.set(width*ratio,height*ratio);};
   let previousPointerTime=-100, litHub=-1;
   function updateSelection() {
     selected=hovered<0?pinned:hovered;
@@ -977,8 +953,7 @@ window.atwPace=window.atwPace||(()=>{
 
   function draw(now) {
     frame=0;
-    if(contextLost||document.hidden)return;
-    if(!paused&&!reduced.matches&&Math.abs(targetProgress-progress)<.002&&pace.skip(now)){frame=requestAnimationFrame(draw);return;}
+    if(contextLost||document.hidden||!inView)return;
     const dt=last?Math.min(.05,(now-last)/1000):1/60;
     last=now;
     const moving=!paused&&!reduced.matches;
@@ -1033,7 +1008,7 @@ window.atwPace=window.atwPace||(()=>{
     const leg=(path*6)%1, travel=Math.sin(Math.PI*leg)*(progress>.02&&progress<.97?1:0);
     camera.fov=45+5*travel;
     camera.updateProjectionMatrix();
-    camera.position.set(aim.x-(mobile?.28:camera.aspect*1.16),aim.y-(mobile?2.35:0),aim.z+10.8+2.6*travel);
+    camera.position.set(aim.x-(mobile?.28:camera.aspect*1.16),aim.y-(mobile?2.35:0),aim.z+(10.8+2.6*travel)*(camera.aspect<.85?1.32:1));
     camera.rotation.set(mobile?.025:0,0,0);
     camera.updateMatrixWorld();
     for(let i=0;i<hubs.length;i++){
@@ -1104,7 +1079,7 @@ window.atwPace=window.atwPace||(()=>{
       }
     }
     if(active) uniforms.medallionOrigin.value.copy(active.crown.position);
-    const damping = moving ? 1-Math.pow(.92,dt*60) : 1;
+    const damping = moving ? 1-Math.pow(.94,dt*60) : 1;
     for(const hub of hubs){
       hub.glow = T.MathUtils.lerp(hub.glow,Number(hub===active),damping);
       hub.veil = T.MathUtils.lerp(hub.veil ?? 0,Number(hub.clash),damping);
@@ -1115,9 +1090,9 @@ window.atwPace=window.atwPace||(()=>{
       hub.crown.visible = opacity>.008;
       for(const material of hub.fades) material.opacity = opacity;
       hub.backlight.uniforms.level.value = opacity*(.16+.5*hub.glow+beatLight*.25);
-      hub.face.emissiveIntensity = .35+.90*hub.glow;
-      hub.rim.emissiveIntensity = .08+.7*hub.glow;
-      hub.detail.emissiveIntensity = .35+.90*hub.glow + beatLight*.55;
+      hub.face.emissiveIntensity = .40+1.05*hub.glow;
+      hub.rim.emissiveIntensity = .10+.85*hub.glow;
+      hub.detail.emissiveIntensity = .40+1.05*hub.glow + beatLight*.55;
       hub.second.emissiveIntensity = .3+.6*hub.glow;
       if(hub.crown.visible) hub.tick(time,hub.glow,beat,beatLight);
     }
@@ -1164,7 +1139,6 @@ window.atwPace=window.atwPace||(()=>{
     filamentAttribute.needsUpdate=strands>0;
     filamentGeometry.setDrawRange(0,strands*2);
     renderer.render(scene,camera);
-    pace.mark(now,dt);
     if(!page.dataset.webReady)page.dataset.webReady='true';
     page.webProbe=webProbe;
     if(moving)invalidate();
@@ -1181,8 +1155,15 @@ window.atwPace=window.atwPace||(()=>{
       return {id:hub.id,gap:Math.round(gap),rim:Math.round(r)};
     });
   }
+  let inView = false;
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting;
+    last = 0;
+    if (inView) invalidate();
+  }).observe(stage);
   function invalidate() {
-    if(!frame&&!document.hidden&&!contextLost)frame=requestAnimationFrame(draw);
+    if (!inView) return;
+    if(!frame&&!document.hidden&&!contextLost)frame=ATWOptics.request(draw);
   }
 
   motion.hidden=reduced.matches;
@@ -1201,7 +1182,9 @@ window.atwPace=window.atwPace||(()=>{
   document.documentElement.addEventListener('pointerleave',()=>{pointer.set(-4,-4);invalidate();});
   addEventListener('scroll',readScroll,{passive:true});
   addEventListener('resize',measure,{passive:true});
-  new ResizeObserver(measure).observe(page);
+  const boundsObserver=new ResizeObserver(measure);
+  boundsObserver.observe(page);
+  boundsObserver.observe(stage);
   document.fonts.ready.then(measure);
   renderer.compile(scene,camera);
   measure();

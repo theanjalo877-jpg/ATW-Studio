@@ -1,0 +1,9 @@
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+*.js.map
+*.css.map
+node_modules/
+__pycache__/
+*.py[cod]

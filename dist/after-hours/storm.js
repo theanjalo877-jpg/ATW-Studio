@@ -1,3 +1,4 @@
+// © 2026 Anjalo Theophine Wilson · All Rights Reserved
 function createLuxuryStorm(T, rimLight, preview, lightTarget = document.documentElement) {
   const scene = new T.Scene();
   const uniforms = {
@@ -151,7 +152,7 @@ function createLuxuryStorm(T, rimLight, preview, lightTarget = document.document
   function clearFlash() {
     uniforms.uFlash.value = 0;
     flashEnvelope = 0;
-    rimLight.intensity = .8;
+    rimLight.intensity = 1.02;
     publishFlash(0);
   }
 
@@ -180,7 +181,7 @@ function createLuxuryStorm(T, rimLight, preview, lightTarget = document.document
     flash *= lightning * (preview ? .38 : 1);
     uniforms.uFlash.value = preview ? 0 : flash;
     flashEnvelope = flash;
-    rimLight.intensity = .8 + flash * (preview ? .48 : 1.2);
+    rimLight.intensity = 1.02 + flash * (preview ? .48 : 1.2);
     if (!preview) publishFlash(flash * .30);
   }
   return {scene, geometry, material, update, triggerStrike, setMood, clearFlash,

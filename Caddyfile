@@ -1,0 +1,12 @@
+# © 2026 Anjalo Theophine Wilson · All Rights Reserved
+# For a self-hosted deployment, set ATW_HOST to the public hostname.
+{$ATW_HOST:localhost} {
+    header {
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()"
+        Content-Security-Policy "frame-ancestors 'self' https://atwstudio.streamlit.app https://*.streamlit.app"
+        -Server
+    }
+    reverse_proxy 127.0.0.1:8501
+}

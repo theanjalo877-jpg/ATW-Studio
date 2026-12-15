@@ -4,5 +4,8 @@ backgroundColor = "#0B0E0C"
 secondaryBackgroundColor = "#0B0E0C"
 
 [server]
+fileWatcherType = "none"
 enableWebsocketCompression = true
-enableStaticServing = true
+enableStaticServing = false
+enableCORS = true
+enableXsrfProtection = true
