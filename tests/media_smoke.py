@@ -95,6 +95,7 @@ with sync_playwright() as engine, ThreadingHTTPServer(("127.0.0.1", 0), LocalMed
     page.eval_on_selector("video", "v => { v.src = v.dataset.source; v.play().catch(()=>{}); }")
     page.wait_for_function("document.querySelector('video').currentTime > .25", timeout=12000)
     assert len(pending) == 1
+    pending.pop().abort()  # settle the intercepted request before closing Chromium
     assert page.eval_on_selector("video", "v => v.currentSrc === v.dataset.source && !v.dataset.localVideo")
     assert page.eval_on_selector("video:last-of-type", "v => v.paused && !!v.dataset.localVideo")
     print("Silent stall recovered without starting idle film", flush=True)
