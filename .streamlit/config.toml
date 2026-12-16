@@ -4,7 +4,8 @@ backgroundColor = "#0B0E0C"
 secondaryBackgroundColor = "#0B0E0C"
 
 [server]
-fileWatcherType = "none"
+# Reload updated Python without consuming inotify watches.
+fileWatcherType = "poll"
 enableWebsocketCompression = true
 enableStaticServing = false
 enableCORS = true
