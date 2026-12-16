@@ -1,22 +1,59 @@
 // © 2026 Anjalo Theophine Wilson · All Rights Reserved
 // Shared across the portfolio iframe and the individual experience documents.
 window.ATWOptics = (() => {
-  // Capture non-bubbling errors before a player skips a clip or displays its poster.
-  document.addEventListener('error', event => {
-    const video = event.target;
-    if (!(video instanceof HTMLVideoElement)) return;
+  // One fallback per film. A CDN connection can stop delivering frames without
+  // firing error. Only monitor players that have actually requested playback.
+  const timers = new Map();
+  function stopWatching(video) {
+    clearTimeout(timers.get(video));
+    timers.delete(video);
+  }
+  function useLocal(video) {
     const local = video.dataset.localVideo;
     if (!local) return;
-    event.stopImmediatePropagation();
-    delete video.dataset.localVideo; // A local failure must reach the normal player handlers.
-    if (video.hasAttribute('data-source')) video.dataset.source = local;
+    stopWatching(video);
+    delete video.dataset.localVideo;
     const position = video.currentTime;
+    if (video.hasAttribute('data-source')) video.dataset.source = local;
     video.src = local;
     video.load();
     if (position > 0) video.currentTime = position;
-    video.play().catch(() => {});
+    // Let the owning scene decide whether this film is still visible / selected.
     video.dispatchEvent(new Event('local-video'));
+    // Standalone lazy films have no scene controller.
+    if (video.hasAttribute('data-source') && !video.dataset.film && !document.hidden) {
+      video.play().catch(() => {});
+    }
+  }
+  function watch(video) {
+    if (!video.dataset.localVideo || video.paused || video.ended || document.hidden || timers.has(video)) return;
+    const position = video.currentTime;
+    timers.set(video, setTimeout(() => {
+      timers.delete(video);
+      if (video.paused || video.ended || document.hidden || !video.isConnected) return;
+      if (video.currentTime === position && video.readyState < 3) useLocal(video);
+      else watch(video);
+    }, 4500));
+  }
+  document.addEventListener('error', event => {
+    const video = event.target;
+    if (!(video instanceof HTMLVideoElement) || !video.dataset.localVideo) return;
+    event.stopImmediatePropagation();
+    useLocal(video);
   }, true);
+  for (const type of ['play', 'waiting', 'stalled', 'pause', 'ended']) {
+    document.addEventListener(type, ({target}) => {
+      if (!(target instanceof HTMLVideoElement)) return;
+      if (target.paused || target.ended) stopWatching(target);
+      else watch(target);
+    }, true);
+  }
+  document.addEventListener('visibilitychange', () => {
+    for (const video of document.querySelectorAll('video[data-local-video]')) {
+      if (document.hidden) stopWatching(video);
+      else watch(video);
+    }
+  });
 
   // Preserve rAF cancellation, ordering and next-frame scheduling across scenes.
   const queue = new Map();

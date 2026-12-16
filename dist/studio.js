@@ -150,6 +150,8 @@ if (stage) {
     video.classList.add('is-playing');
     if (!frame && !decodedFrame) trackPlayback();
   });
+  video.addEventListener('local-video', syncIntro);
+  document.addEventListener('click', () => { if (video.paused && visible) syncIntro(); });
   video.addEventListener('waiting', stopTracking);
   video.addEventListener('error', showStill);
   new IntersectionObserver(([entry]) => {
@@ -304,6 +306,8 @@ if (document.querySelector('.closing-film')) {
       film.pause();
     }
   }
+  film.addEventListener('local-video', syncClosingFilm);
+  document.addEventListener('click', () => { if (film.paused && nearby) syncClosingFilm(); });
   film.addEventListener('playing', () => closing.classList.remove('closing-fallback'));
   film.addEventListener('error', () => closing.classList.add('closing-fallback'));
   for (const event of ['timeupdate', 'seeking', 'seeked']) {

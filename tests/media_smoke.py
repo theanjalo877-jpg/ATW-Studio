@@ -1,5 +1,6 @@
 # © 2026 Anjalo Theophine Wilson · All Rights Reserved
 """Decode the actual portfolio films without requiring network, payment or storage credentials."""
+import os
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
@@ -45,7 +46,8 @@ files = {"/" + quote(p.relative_to(assets).as_posix()): p for p in assets.rglob(
 with sync_playwright() as engine, ThreadingHTTPServer(("127.0.0.1", 0), LocalMedia) as server:
     origin = f"http://127.0.0.1:{server.server_port}"
     Thread(target=server.serve_forever, daemon=True).start()
-    browser = engine.chromium.launch(channel="chrome")
+    executable = os.environ.get("CHROMIUM_PATH")
+    browser = engine.chromium.launch(executable_path=executable) if executable else engine.chromium.launch(channel="chrome")
     page = browser.new_page(viewport={"width": 390, "height": 844})
     page.route("https://**/*", lambda route: route.abort())
     fixture = '<video muted playsinline loop></video>'
@@ -81,6 +83,21 @@ with sync_playwright() as engine, ThreadingHTTPServer(("127.0.0.1", 0), LocalMed
     assert page.eval_on_selector("video", "v => v.src === v.dataset.source && !v.dataset.localVideo")
     assert failures == [BASE + "/office-intro.mp4"], failures
     print("Lazy video recovered from 404", flush=True)
+
+    # An interrupted download can hang without an error event. Exercise the
+    # shipping watchdog and verify that inactive media stays paused.
+    pending = []
+    page.route(BASE + "/silent.mp4", lambda route: pending.append(route))
+    fixture = f"""<script>{script}</script>
+      <video muted playsinline loop data-source="{BASE}/silent.mp4" data-local-video="{local}"></video>
+      <video muted playsinline preload="none" data-local-video="{local}"></video>"""
+    page.reload(wait_until="domcontentloaded")
+    page.eval_on_selector("video", "v => { v.src = v.dataset.source; v.play().catch(()=>{}); }")
+    page.wait_for_function("document.querySelector('video').currentTime > .25", timeout=12000)
+    assert len(pending) == 1
+    assert page.eval_on_selector("video", "v => v.currentSrc === v.dataset.source && !v.dataset.localVideo")
+    assert page.eval_on_selector("video:last-of-type", "v => v.paused && !!v.dataset.localVideo")
+    print("Silent stall recovered without starting idle film", flush=True)
 
     # Exercise both sequence boundaries with failing CDN URLs in a portrait viewport.
     _, html = render({"experience": "qame"}, {"SUPABASE_MEDIA_BASE": BASE})

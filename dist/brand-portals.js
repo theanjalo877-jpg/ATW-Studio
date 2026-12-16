@@ -66,39 +66,12 @@
   }
   const loaded = new WeakSet();
   function manageVideo(video, inView) {
-    let stallTimer;
     let playbackRequest;
     let retryOnSettle = false;
     const shouldPlay = () => inView() && !document.hidden;
 
-    function stopWatchdog() {
-      clearTimeout(stallTimer);
-      stallTimer = undefined;
-    }
-
-    function watchBuffer() {
-      if (stallTimer || !shouldPlay() || video.controls) return;
-      const position = video.currentTime;
-      stallTimer = setTimeout(() => {
-        stallTimer = undefined;
-        if (!shouldPlay() || video.currentTime !== position) return;
-        const local = video.dataset.localVideo;
-        if (!local) {
-          video.controls = true;
-          return;
-        }
-        // A partial remote response may hang without raising a media error.
-        delete video.dataset.localVideo;
-        video.src = local;
-        video.load();
-        if (position > 0) video.currentTime = position;
-        video.dispatchEvent(new Event('local-video'));
-      }, 7000);
-    }
-
     function sync() {
       if (!shouldPlay()) {
-        stopWatchdog();
         video.pause();
         return;
       }
@@ -109,11 +82,9 @@
       if (video.error || !video.paused) return;
       video.muted = true;
       video.playsInline = true;
-      watchBuffer();
       playbackRequest = video.play().catch(error => {
         if (!shouldPlay() || error.name === 'AbortError') return;
         if (error.name === 'NotAllowedError' || !video.dataset.localVideo) {
-          stopWatchdog();
           video.controls = true;
         }
       }).finally(() => {
@@ -129,17 +100,10 @@
     video.addEventListener('play', () => {
       if (!shouldPlay()) video.pause();
     });
-    video.addEventListener('playing', stopWatchdog);
-    video.addEventListener('waiting', watchBuffer);
-    video.addEventListener('stalled', watchBuffer);
+    document.addEventListener('click', () => { if (video.paused && shouldPlay()) sync(); });
     video.addEventListener('canplay', sync);
-    video.addEventListener('local-video', () => {
-      stopWatchdog();
-      watchBuffer();
-      sync();
-    });
+    video.addEventListener('local-video', sync);
     video.addEventListener('error', () => {
-      stopWatchdog();
       if (shouldPlay()) video.controls = true;
     });
     return sync;

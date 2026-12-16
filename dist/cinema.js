@@ -119,6 +119,7 @@
       else film.pause();
     }
     film.addEventListener('local-video', syncLoop);
+    document.addEventListener('click', () => { if (visible && film.paused) syncLoop(); });
     film.addEventListener('loadeddata', () => layer.classList.add('is-cinema-ready'));
     film.addEventListener('error', () => layer.classList.remove('is-cinema-ready'));
     new IntersectionObserver(([entry]) => {
@@ -231,6 +232,7 @@
     }).observe(region);
     reduced.addEventListener('change',updatePreview);
     document.addEventListener('visibilitychange',updatePreview);
+    document.addEventListener('click', () => { if (visible && !active) updatePreview(); });
     document.addEventListener('studio-motion',updatePreview);
   }
 })();

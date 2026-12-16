@@ -270,9 +270,9 @@ def diagnose_media():
         st.caption("Public playback verified. Upload credentials were unavailable.")
 
 
-def mount_videos(page, *, prefer_local=False):
+def mount_videos(page):
     manifest = video_manifest()
-    base = "" if prefer_local else setting("SUPABASE_MEDIA_BASE").rstrip("/")
+    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
     origin = None
 
     def replace(match):
@@ -283,8 +283,8 @@ def mount_videos(page, *, prefer_local=False):
         # Register the full dist path, including films in assets/videos/.
         manager = runtime.get_instance().media_file_mgr
         local = manager.add(str(ASSETS / name), "video/mp4", f"portfolio-video:{name}")
-        # Keep the server URL absolute to the origin inside the embedded document.
-        if local.startswith("/media/") and not prefer_local:
+        # Resolve against the enclosing Streamlit app, including Cloud’s /~/+/ prefix.
+        if local.startswith("/media/"):
             local = local[1:]
         # The live bucket contains the active films at its root, including assets/videos/.
         remote = f"{base}/{quote(Path(name).name, safe='')}" if base else None
@@ -615,6 +615,5 @@ else:
         page = portfolio_html(portfolio_revision, work_view)
     page = mount_cinema(page)
 with st.container(key="portfolio_viewport"):
-    brand_gallery = 'data-portfolio-page="brand"' in page
-    st.iframe(finish_document(mount_videos(page, prefer_local=brand_gallery)),
+    st.iframe(finish_document(mount_videos(page)),
               height=850, alt=page_title)
