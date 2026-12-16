@@ -65,24 +65,92 @@
     }).catch(()=>{ /* Editorial stations and links still work without WebGL. */ });
   }
   const loaded = new WeakSet();
-  for (const {video} of stations) {
-    if (!video) continue;
+  function manageVideo(video, inView) {
+    let stallTimer;
+    let playbackRequest;
+    let retryOnSettle = false;
+    const shouldPlay = () => inView() && !document.hidden;
+
+    function stopWatchdog() {
+      clearTimeout(stallTimer);
+      stallTimer = undefined;
+    }
+
+    function watchBuffer() {
+      if (stallTimer || !shouldPlay() || video.controls) return;
+      const position = video.currentTime;
+      stallTimer = setTimeout(() => {
+        stallTimer = undefined;
+        if (!shouldPlay() || video.currentTime !== position) return;
+        const local = video.dataset.localVideo;
+        if (!local) {
+          video.controls = true;
+          return;
+        }
+        // A partial remote response may hang without raising a media error.
+        delete video.dataset.localVideo;
+        video.src = local;
+        video.load();
+        if (position > 0) video.currentTime = position;
+        video.dispatchEvent(new Event('local-video'));
+      }, 7000);
+    }
+
+    function sync() {
+      if (!shouldPlay()) {
+        stopWatchdog();
+        video.pause();
+        return;
+      }
+      if (playbackRequest) {
+        retryOnSettle = true;
+        return;
+      }
+      if (video.error || !video.paused) return;
+      video.muted = true;
+      video.playsInline = true;
+      watchBuffer();
+      playbackRequest = video.play().catch(error => {
+        if (!shouldPlay() || error.name === 'AbortError') return;
+        if (error.name === 'NotAllowedError' || !video.dataset.localVideo) {
+          stopWatchdog();
+          video.controls = true;
+        }
+      }).finally(() => {
+        playbackRequest = undefined;
+        // Re-entry can interrupt a pending request before its rejection settles.
+        const retry = retryOnSettle;
+        retryOnSettle = false;
+        if (retry && shouldPlay() && !video.controls) sync();
+      });
+    }
+
+    video.autoplay = false;
     video.addEventListener('play', () => {
-      if (video !== active?.video || !onScreen || document.hidden) video.pause();
+      if (!shouldPlay()) video.pause();
     });
-    video.pause();
+    video.addEventListener('playing', stopWatchdog);
+    video.addEventListener('waiting', watchBuffer);
+    video.addEventListener('stalled', watchBuffer);
+    video.addEventListener('canplay', sync);
+    video.addEventListener('local-video', () => {
+      stopWatchdog();
+      watchBuffer();
+      sync();
+    });
+    video.addEventListener('error', () => {
+      stopWatchdog();
+      if (shouldPlay()) video.controls = true;
+    });
+    return sync;
   }
+
+  const reelPlayers = stations.filter(station => station.video).map(station =>
+    manageVideo(station.video, () => onScreen && active === station));
   const motionEnabled = () => !reduced.matches && !document.body.classList.contains('motion-paused');
 
   function syncMedia() {
-    for (const station of stations) if (station !== active) station.video?.pause();
-    const video = active?.video;
-    if (!video) return;
-    if (onScreen && !document.hidden) {
-      video.play().catch(() => {});
-    } else {
-      video.pause();
-    }
+    for (const sync of reelPlayers) sync();
   }
 
   function select(station) {
@@ -238,11 +306,11 @@
   if(showroom)observeShowroom(showroom);
   function observeShowroom(video){
     let visible=false;
-    const sync=()=>visible&&!document.hidden ? video.play().catch(()=>{}) : video.pause();
+    const sync=manageVideo(video, () => visible);
     const observer=new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync();});
     observer.observe(video);
-    video.addEventListener('play',()=>{if(!visible||document.hidden)video.pause();});
     document.addEventListener('visibilitychange',sync);
+    window.addEventListener('pageshow',sync);
   }
   document.fonts.ready.then(measure);
   addEventListener('hashchange', () => jumpTo(location.hash));
@@ -252,6 +320,7 @@
     if (jumpTo(link.hash, true)) event.preventDefault();
   }, {capture: true});
   document.addEventListener('visibilitychange', () => { syncMedia(); wake(); });
+  window.addEventListener('pageshow', syncMedia);
   for (const [target, event] of [[reduced, 'change'], [document, 'studio-motion']]) {
     target.addEventListener(event, () => {
       syncMedia();
