@@ -90,6 +90,17 @@ def setting(name):
     return value or os.getenv(name, "").strip()
 
 
+def playback_base():
+    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
+    # A bare Supabase website URL is not a storage endpoint. Use ATW's public
+    # media origin only for this misconfiguration, never for authenticated writes.
+    if base.lower() in {"https://supabase.co", "https://supabase.com", "https://www.supabase.com"}:
+        return "https://llehlwxvrceyoeukqueh.supabase.co/storage/v1/object/public/studio-media"
+    if re.fullmatch(r"https://[a-z0-9]+(?:\.storage)?\.supabase\.co", base):
+        return f"{base}/storage/v1/object/public/{MEDIA_BUCKET}"
+    return base
+
+
 def video_manifest():
     return tuple(sorted(path.relative_to(ASSETS).as_posix()
                         for path in ASSETS.rglob("*.mp4") if path.is_file() and not path.is_symlink()))
@@ -272,7 +283,7 @@ def diagnose_media():
 
 def mount_videos(page):
     manifest = video_manifest()
-    base = setting("SUPABASE_MEDIA_BASE").rstrip("/")
+    base = playback_base()
     origin = None
 
     def replace(match):

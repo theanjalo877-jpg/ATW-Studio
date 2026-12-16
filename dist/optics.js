@@ -55,6 +55,25 @@ window.ATWOptics = (() => {
     }
   });
 
+  // Leave video resolution untouched. Back off decorative rendering only when
+  // a decoder reports sustained drops, then restore the normal frame budget.
+  let busyUntil = 0;
+  const samples = new WeakMap();
+  document.addEventListener('timeupdate', ({target: video}) => {
+    if (video.paused || document.hidden || !video.getVideoPlaybackQuality) return;
+    const current = video.getVideoPlaybackQuality();
+    const prev = samples.get(video);
+    if (prev) {
+      const frames = current.totalVideoFrames - prev.totalVideoFrames;
+      if (frames >= 0 && frames < 12) return;
+      if (frames > 0 && current.droppedVideoFrames - prev.droppedVideoFrames > frames * .1) {
+        busyUntil = performance.now() + 5000;
+      }
+    }
+    samples.set(video, current);
+  }, true);
+  const prioritiseVideo = () => performance.now() < busyUntil;
+
   // Preserve rAF cancellation, ordering and next-frame scheduling across scenes.
   const queue = new Map();
   let next = 0, frame = 0;
@@ -107,5 +126,5 @@ window.ATWOptics = (() => {
       if (event.target.matches?.('canvas,video')) event.preventDefault();
     }, true);
   }
-  return {request, cancel, ratio, calibrate, texture};
+  return {request, cancel, ratio, calibrate, texture, prioritiseVideo};
 })();

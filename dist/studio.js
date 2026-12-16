@@ -82,14 +82,16 @@ if (stage) {
     const time = video.currentTime;
     const still = reduced.matches || video.error || useStill;
     const showHotspots = still || time >= lampOn || stage.hasAttribute('data-hotspots-visible');
-    if (hotspots) hotspots.inert = !showHotspots;
+    if (hotspots && hotspots.inert === showHotspots) hotspots.inert = !showHotspots;
     stage.toggleAttribute('data-hotspots-visible', showHotspots);
-    stage.dataset.phase = still ? 'night'
+    const phase = still ? 'night'
       : time >= dayReturn ? 'dusk' : time >= lampOn ? 'night' : time >= dayEnds ? 'dusk' : 'day';
-    if (stage.dataset.phase === 'day') {
+    if (stage.dataset.phase !== phase) stage.dataset.phase = phase;
+    if (phase === 'day') {
       nameLetters.forEach((letter, index) => {
         const progress = Math.max(0, Math.min(1, (time - .1 - index * .081) / .36));
-        letter.style.setProperty('--name-reveal', (1 - (1 - progress) ** 3).toFixed(3));
+        const reveal = (1 - (1 - progress) ** 3).toFixed(3);
+        if (letter.style.getPropertyValue('--name-reveal') !== reveal) letter.style.setProperty('--name-reveal', reveal);
       });
     }
     const next = lampLevels.findIndex(([at]) => at > time);
@@ -1223,6 +1225,10 @@ function mountLandscape3D(canvas, T) {
     const segment = (a,b)=>clamp((scroll-a)/Math.max(1,b-a));
     const target = .35*segment(start,cave)+.35*segment(cave,closing)+.3*segment(closing,end);
     const motion = canAnimate();
+    if (motion && progress === target && now - lastTime < 65 && ATWOptics.prioritiseVideo()) {
+      wake();
+      return;
+    }
     const delta = lastTime === undefined ? 16.67 : Math.min(50,now-lastTime);
     const weight = 1-.94**(delta/16.67); // lerp 0.06 per 60 Hz frame
     lastTime=now;
@@ -1358,6 +1364,10 @@ else initializeHomeLandscape();
     }
     function paint(now) {
       frame = 0;
+      if (ATWOptics.prioritiseVideo() && now - last < 120) {
+        wake();
+        return;
+      }
       const dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 60;
       last = now;
       const moving = canAnimate();

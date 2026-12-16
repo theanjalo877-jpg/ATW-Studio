@@ -161,6 +161,7 @@
     }, 200);
   }
 
+  let lastOrbit = 0;
   function draw(now) {
     frame = 0;
     if(layoutDirty){
@@ -218,7 +219,11 @@
       active.element.dispatchEvent(previewFrame);
     }
     if(orbit&&onScreen&&!document.hidden){
-      orbit(now,currentProgress,index,hovered,animated);
+      if (!active?.video || currentProgress !== targetProgress ||
+          !ATWOptics.prioritiseVideo() || now - lastOrbit >= 65) {
+        orbit(now,currentProgress,index,hovered,animated);
+        lastOrbit = now;
+      }
     }
     if (targetProgress !== currentProgress || rendering || (orbit&&onScreen&&animated&&!document.hidden)) wake();
   }

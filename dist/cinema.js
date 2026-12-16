@@ -139,7 +139,7 @@
     const inspections = [...region.querySelectorAll('[data-inspection]')];
     let insideArt = false;
     if (!films.length) continue;
-    let active;
+    let active, playAttempt = 0;
     let hovering;
     let focused;
     let visible = false;
@@ -166,6 +166,7 @@
         ? films.find(film => (film.dataset.filmKey || 'default') === key)
         : undefined;
       if (next === active) return;
+      const attempt = ++playAttempt;
       active = next;
       if (!next) {
         for (const film of films) {
@@ -176,6 +177,7 @@
       }
       load(next);
       next.play().then(() => {
+        if (attempt !== playAttempt) return;
         if (next !== active) {
           if (!next.classList.contains('is-current')) next.pause();
           return;
@@ -187,7 +189,7 @@
           film.pause();
         }
       }).catch(error => {
-        if (next !== active || error.name === 'AbortError' || (next.error && next.dataset.localVideo)) return;
+        if (attempt !== playAttempt || next !== active || error.name === 'AbortError' || (next.error && next.dataset.localVideo)) return;
         active = undefined;
         for (const film of films) {
           film.classList.remove('is-current');

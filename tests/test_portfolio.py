@@ -76,6 +76,13 @@ class PortfolioTest(unittest.TestCase):
                 if route.get("experience") == "safe-havens":
                     self.assertIn('id="safe-havens-data"', page)
 
+    def test_supabase_website_is_never_used_as_a_video_host(self):
+        for base in ("https://supabase.co/", "https://llehlwxvrceyoeukqueh.supabase.co"):
+            _, page = render({"work": "home"}, {"SUPABASE_MEDIA_BASE": base})
+            url = "https://llehlwxvrceyoeukqueh.supabase.co/storage/v1/object/public/studio-media"
+            self.assertIn(f'src="{url}/office-intro.mp4" data-local-video="media/local.mp4"', page)
+            self.assertIn(f'data-source="{url}/qame_ultra.mp4"', page)
+
     def test_environment_and_fallback(self):
         _, page = render({}, env={"SUPABASE_MEDIA_BASE": BASE})
         self.assertIn(BASE + "/office-intro.mp4", page)
