@@ -424,6 +424,10 @@ def portfolio_html(revision, view="home"):
         page = page.replace(f'<script src="after-hours/{name}" defer></script>', "")
     page = page.replace('<link rel="stylesheet" href="studio.css">', f"<style>{styles}</style>")
 
+    if view == "home":
+        logo = b64encode((ASSETS / "og-logo.png").read_bytes()).decode("ascii")
+        page = page.replace('src="og-logo.png"', f'src="data:image/png;base64,{logo}"')
+
     def embed_image(match):
         return f'"{webp_data_url(match[1])}"'
 

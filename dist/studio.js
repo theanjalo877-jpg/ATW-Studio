@@ -75,6 +75,8 @@ if (stage) {
   // The fixture flickers once before settling. These times match the encoded frames.
   const lampOn = 3.708;
   const dayReturn = 6.25;
+  const steadyLight = 4.083, fadeStart = dayReturn - .38;
+  const mark = stage.querySelector('.office-mark');
   const lampLevels = [[lampOn,.15],[3.792,.90],[3.833,1],[3.958,.22],[4.083,1]];
   let visible = false, useStill = false, frame = 0;
 
@@ -93,6 +95,17 @@ if (stage) {
         const reveal = (1 - (1 - progress) ** 3).toFixed(3);
         if (letter.style.getPropertyValue('--name-reveal') !== reveal) letter.style.setProperty('--name-reveal', reveal);
       });
+    }
+    // Stretch only the steady light to three seconds. The native loop keeps
+    // moving, with no timer, seek or pause to race offscreen playback.
+    const shining = !still && time >= steadyLight && time < fadeStart;
+    const rate = shining ? .6 : 1;
+    if (video.playbackRate !== rate) video.playbackRate = rate;
+    if (shining) {
+      const t = (time - steadyLight) / (fadeStart - steadyLight);
+      mark.style.setProperty('--glint', (100 * (1 - t * t * (3 - 2 * t))).toFixed(2) + '%');
+    } else {
+      mark.style.removeProperty('--glint');
     }
     const next = lampLevels.findIndex(([at]) => at > time);
     let level = 1;
