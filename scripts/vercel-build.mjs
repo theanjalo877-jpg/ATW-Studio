@@ -111,9 +111,37 @@ for (const app of ['clearview', 'fleetrelay', 'careem', 'verifydesk']) {
   publish(`apps/${app}.html`, page);
 }
 
+// The Streamlit runtime keeps the app's existing WebSocket session and secrets.
+// Load it directly, avoiding the outer cloud dashboard and its third-party cookies.
+mkdirSync(out + '/live');
+const products = {clearview: 'ClearView', careem: 'Careem Auto-Analyst', fleetrelay: 'FleetRelay', verifydesk: 'VerifyDesk'};
+for (const [app, title] of Object.entries(products)) {
+  const walkthrough = readFileSync(out + '/apps/' + app + '.html', 'utf8');
+  const urls = [...walkthrough.matchAll(/class="cta" href="(https:\/\/[a-z0-9-]+\.streamlit\.app\/)"/g)].map(m => m[1]);
+  if (urls.length !== 2 || urls[0] !== urls[1]) throw Error('Check workspace links for ' + app);
+  const url = urls[0];
+  publish('live/' + app + '.html', `<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src ${url}; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'">
+<title>${title} · Anjalo Wilson</title>
+<style>
+body{margin:0;background:#101418}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
+a{position:fixed;top:-100px;background:white;color:black;padding:12px}
+a:focus{top:0;z-index:1}
+</style>
+</head>
+<body>
+<a href="${url}">Open ${title} directly on Streamlit</a>
+<iframe title="${title}" src="${url}~/+/?embed=true" allow="fullscreen; clipboard-write" referrerpolicy="strict-origin"></iframe>
+</body></html>`);
+}
+
 // Fail the deployment if a page would ship without a local asset or video fallback.
 for (const rule of JSON.parse(readFileSync('vercel.json')).rewrites) {
-  if (rule.destination.startsWith("https://")) continue;
   const match = rule.has?.[0].value.match(/^\(\?<([a-z]+)>([a-z|-]+)\)$/);
   const targets = match ? match[2].split('|').map(name => rule.destination.replace(':' + match[1], name)) : [rule.destination];
   for (const target of targets) {
@@ -123,18 +151,3 @@ for (const rule of JSON.parse(readFileSync('vercel.json')).rewrites) {
     }
   }
 }
-
-// A live host must point at its original workspace, never a sample walkthrough.
-for (const rule of JSON.parse(readFileSync('vercel.json')).redirects) {
-  const app = rule.has[0].value.split('.')[0];
-  const walkthrough = readFileSync(out + '/apps/' + app + '.html', 'utf8');
-  const launch = walkthrough.match(/class="cta" href="(https:\/\/[a-z0-9-]+\.streamlit\.app\/)"/);
-  if (!launch || launch[1] !== rule.destination || rule.source !== '/' || rule.permanent !== false) {
-    throw Error('Check live workspace redirect for ' + app);
-  }
-}
-
-// Original VerifyDesk portal, theanjalo877-jpg/verifydesk @ 3a42096.
-// Keep API and photo URLs relative to the product host.
-publish('verifydesk.html', readFileSync('integrations/verifydesk/verifydesk.html', 'utf8'));
-copyFileSync('integrations/verifydesk/review-desk.webp', out + '/review-desk.webp');

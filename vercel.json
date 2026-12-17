@@ -4,14 +4,11 @@
   "installCommand": "",
   "buildCommand": "node scripts/vercel-build.mjs",
   "outputDirectory": "vercel-public",
-  "redirects": [
-    {"source": "/", "has": [{"type": "host", "value": "careem.anjalowilson.com"}], "destination": "https://careemautoanalyst-anjalowilson.streamlit.app/", "permanent": false},
-    {"source": "/", "has": [{"type": "host", "value": "clearview.anjalowilson.com"}], "destination": "https://clearview-platform-anjalotheophinewilson.streamlit.app/", "permanent": false},
-    {"source": "/", "has": [{"type": "host", "value": "fleetrelay.anjalowilson.com"}], "destination": "https://fleetrelay-anjalowilson.streamlit.app/", "permanent": false},
-    {"source": "/", "has": [{"type": "host", "value": "verifydesk.anjalowilson.com"}], "destination": "https://verifydesk-anjalowilson.streamlit.app/", "permanent": false}
-  ],
   "rewrites": [
-    {"source": "/api/:path*", "has": [{"type": "host", "value": "verifydesk.anjalowilson.com"}], "destination": "https://verifydesk-anjalowilson.streamlit.app/~/+/api/:path*"},
+    {"source": "/", "has": [{"type": "host", "value": "careem.anjalowilson.com"}], "destination": "/live/careem.html"},
+    {"source": "/", "has": [{"type": "host", "value": "clearview.anjalowilson.com"}], "destination": "/live/clearview.html"},
+    {"source": "/", "has": [{"type": "host", "value": "fleetrelay.anjalowilson.com"}], "destination": "/live/fleetrelay.html"},
+    {"source": "/", "has": [{"type": "host", "value": "verifydesk.anjalowilson.com"}], "destination": "/live/verifydesk.html"},
     {"source": "/", "has": [{"type": "host", "value": "pulse.anjalowilson.com"}], "destination": "/pulse.html"},
     {"source": "/", "has": [{"type": "query", "key": "app", "value": "(clearview|careem|fleetrelay|verifydesk)"}], "destination": "/apps/index.html"},
     {"source": "/", "has": [{"type": "query", "key": "experience", "value": "(meridian|emirati)"}], "destination": "/meridian/index.html"},
@@ -21,8 +18,6 @@
     {"source": "/", "destination": "/home.html"}
   ],
   "headers": [
-    {"source": "/api/:path*", "has": [{"type": "host", "value": "verifydesk.anjalowilson.com"}], "headers": [{"key": "Cache-Control", "value": "private, no-store"}]},
-    {"source": "/(.*)", "has": [{"type": "host", "value": "verifydesk.anjalowilson.com"}], "headers": [{"key": "Content-Security-Policy", "value": "frame-ancestors 'self'; base-uri 'none'"}]},
     {"source": "/(.*)", "headers": [
       {"key": "X-Content-Type-Options", "value": "nosniff"},
       {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}
