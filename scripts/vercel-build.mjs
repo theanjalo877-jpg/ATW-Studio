@@ -45,7 +45,32 @@ function experience(folder) {
   return page;
 }
 
+const home = 'https://www.anjalowilson.com/';
+function homeMetadata(page) {
+  const title = 'Anjalo Wilson | Business Analyst &amp; Developer in the UAE | ATW Studio';
+  const description = 'Explore Anjalo Wilson’s portfolio of live business applications, financial analytics, brand concepts and case studies. Built by Anjalo Theophine Wilson in the UAE.';
+  const graph = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', '@id': home + '#site', url: home, name: 'ATW Studio',
+        alternateName: 'Anjalo Wilson', creator: { '@id': home + '#anjalo' } },
+      { '@type': 'Person', '@id': home + '#anjalo', name: 'Anjalo Wilson',
+        alternateName: 'Anjalo Theophine Wilson', jobTitle: 'Business Analyst',
+        url: home, sameAs: ['https://www.linkedin.com/in/anjalowilson'] }
+    ]
+  };
+  return page.replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
+    .replace(/<meta name="description" [^>]*>/, `<meta name="description" content="${description}">
+<link rel="canonical" href="${home}">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${description}">
+<meta property="og:url" content="${home}">
+<meta property="og:image" content="${home}atw-512.png">
+<script type="application/ld+json">${JSON.stringify(graph)}</script>`);
+}
+
 function publish(file, page) {
+  if (file === 'home.html') page = homeMetadata(page);
   // Query rewrites leave the browser at /, so resolve files from the original folder.
   const html = page.replace(/<(?:a|link|script|video|img|source)\s[^>]*>/gi, tag =>
     tag.replace(/\s(src|href|poster|data-source)="([^"]+)"/g, (attr, key, value) => {
@@ -58,7 +83,8 @@ function publish(file, page) {
       return ` ${key}="${local}"`;
     }));
   const icons = `<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64">
-<link rel="icon" href="/atw-mark.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="/atw-192.png" type="image/png" sizes="192x192">
+<link rel="icon" href="/atw-512.png" type="image/png" sizes="512x512">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">`;
   writeFileSync(out + '/' + file, html.replace('</head>', icons + '\n</head>'));
 }
