@@ -39,6 +39,13 @@ def render(params, settings=None, env=None, http=None):
 
 
 class PortfolioTest(unittest.TestCase):
+    def test_streamlit_official_site_banner(self):
+        for view in ("home", "brand", "web", "studies", "skills"):
+            _, page = render({"work": view})
+            self.assertEqual(page.count('id="official-site"'), 1, view)
+            self.assertIn('href="https://www.anjalowilson.com/" target="_blank" rel="noopener noreferrer"', page)
+            self.assertLess(page.index('id="official-site"'), page.index('<header class="top"'))
+
     def test_missing_release_directory(self):
         scope, _ = render({"work": "home"})
         asset_text = scope["asset_text"]

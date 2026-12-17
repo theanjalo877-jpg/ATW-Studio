@@ -64,6 +64,61 @@ def strip_style_comments(text):
                   lambda m: m[1] or "", text, flags=re.S)
 
 
+# Only the Streamlit copy advertises the standalone site.
+OFFICIAL_SITE_BANNER = """
+<style>
+#official-site {
+    display:flex; align-items:center; justify-content:center; gap:clamp(8px,1.5vw,18px);
+    position:relative; z-index:20; isolation:isolate; overflow:hidden; min-height:46px;
+    padding:6px 12px; box-sizing:border-box; text-decoration:none;
+    color:#efe6d5; background:radial-gradient(ellipse at 50% 130%,#452e1c,transparent 68%),#110e0c;
+    font:500 13px/1.4 'Plus Jakarta Sans',sans-serif;
+}
+#official-site::before {
+    content:""; position:absolute; inset:auto 0 0; height:1px;
+    background:linear-gradient(90deg,transparent,#c89d6c 35%,#fff1bd,#c89d6c 65%,transparent);
+}
+#official-site::after {
+    content:""; position:absolute; inset:0; z-index:-1; transform:translateX(-100%);
+    background:linear-gradient(110deg, transparent 40%,#fbd18626 50%,transparent 60%);
+}
+#official-site strong {
+    display:flex; align-items:center; gap:9px; color:#ffda97;
+    font:600 19px/1.25 'Cormorant Garamond',Georgia,serif;
+}
+#official-site strong::before {content:"✦"; font-size:13px; color:#dda961}
+#official-site svg {width:15px; height:15px; flex:none}
+#official-site:is(:hover,:focus-visible) strong {color:#fff2cf}
+#official-site:focus-visible {outline:2px solid #ffda97; outline-offset:-3px}
+@media(max-width:480px) {
+    #official-site {flex-direction:column; gap:1px; font-size:12px}
+    #official-site strong {font-size:18px}
+}
+@media(prefers-reduced-motion:no-preference) {
+    #official-site::before {animation:aw-rule .8s ease-out both}
+    #official-site::after {animation:aw-glint 1.6s .25s ease-out}
+    #official-site span, #official-site strong {animation:aw-rise .65s .1s cubic-bezier(.22,1,.36,1) both}
+    #official-site strong {animation-delay:.26s}
+    #official-site strong::before {animation:aw-star .9s .4s ease-out both}
+    #official-site svg {transition:transform .3s ease}
+    #official-site:is(:hover,:focus-visible) svg {transform:translate(3px,-3px)}
+}
+@keyframes aw-rule {from{transform:scaleX(0)}}
+@keyframes aw-rise {from{opacity:0;transform:translateY(12px)}}
+@keyframes aw-star {from{transform:rotate(-135deg) scale(0)}}
+@keyframes aw-glint {to{transform:translateX(100%)}}
+</style>
+<a id="official-site" href="https://www.anjalowilson.com/" target="_blank" rel="noopener noreferrer">
+  <span>Visit my official website</span>
+  <strong>anjalowilson.com
+    <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+      <path d="M2 14 14 2M3 2h11v11"/>
+    </svg>
+  </strong>
+</a>
+"""
+
+
 def finish_document(page):
     script = asset_text(ASSETS / "optics.js")
     style = asset_text(ASSETS / "optics.css")
@@ -337,6 +392,8 @@ def portfolio_html(revision, view="home"):
     page = page.replace('data-portfolio-page=""', f'data-portfolio-page="{view}"')
     page = re.sub(r'href="(\?work=\w+)"', r'href="/\1" target="_blank" rel="noopener noreferrer"', page)
     page = re.sub(r'href="apps/\?app=(\w+)"', r'href="/?app=\1" target="_blank" rel="noopener noreferrer"', page)
+    header = '<header class="top" id="top">'
+    page = page.replace(header, OFFICIAL_SITE_BANNER + header, 1)
     routes = asset_text(ASSETS / "portfolio-pages.js")
     page = page.replace('<script src="portfolio-pages.js" defer></script>', "")
     styles = asset_text(ASSETS / "studio.css")
