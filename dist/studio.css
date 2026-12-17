@@ -2243,22 +2243,29 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
 /* Brand reel: a full 360° 3D drum of brand and concept films.
    Side cards are still posters; only the centred film ever loads and plays. */
 .brand-reel {
-  --reel-card:clamp(150px,17vw,268px);
+  /* Card height drives the drum; portrait cards are .7 of it, wide films 1.5. */
+  --reel-h:clamp(300px,min(64svh,40vw),640px); --reel-tall:.7; --reel-wide:1.5;
   position:relative; isolation:isolate; background:#06070a; color:#f5f0e8;
-  height:max(100svh,620px); overflow:hidden;
+  /* Extra height is the scroll track: scrolling through it turns the drum. */
+  height:calc(max(100svh,620px) + 180svh); overflow:clip;
 }
-.reel-stage { position:absolute; inset:0; perspective:1150px; perspective-origin:50% 46%; touch-action:pan-y; }
+.reel-stage {
+  position:sticky; top:0; height:max(100svh,620px); overflow:hidden;
+  perspective:1600px; perspective-origin:50% 40%; touch-action:pan-y;
+}
 .reel-ring {
-  position:absolute; left:50%; top:46%; width:0; height:0; transform-style:preserve-3d; will-change:transform;
+  position:absolute; left:50%; top:47%; width:0; height:0; transform-style:preserve-3d; will-change:transform;
 }
 .reel-card {
-  position:absolute; margin:0; left:calc(var(--reel-card) / -2); top:calc(var(--reel-card) * -.71);
-  width:var(--reel-card); height:calc(var(--reel-card) * 1.42);
+  --reel-w:calc(var(--reel-h) * var(--reel-tall));
+  position:absolute; margin:0; left:calc(var(--reel-w) / -2); top:calc(var(--reel-h) / -2);
+  width:var(--reel-w); height:var(--reel-h);
   border-radius:16px; overflow:hidden; background:#101218; cursor:pointer;
   backface-visibility:visible; transition:box-shadow .5s ease;
   box-shadow:0 24px 60px rgba(0,0,0,.55),inset 0 0 0 1px rgba(255,255,255,.06);
-  -webkit-box-reflect:below 10px linear-gradient(transparent 72%,rgba(255,255,255,.14));
 }
+.reel-card[data-size="wide"] { --reel-w:calc(var(--reel-h) * var(--reel-wide)); }
+.reel-card:is([data-d="0"],[data-d="1"]) { -webkit-box-reflect:below 10px linear-gradient(transparent 78%,rgba(255,255,255,.12)); }
 .reel-card::after {
   content:""; position:absolute; inset:0; z-index:2; pointer-events:none; border-radius:inherit;
   background:#06070a; opacity:var(--shade,.82); transition:opacity .8s ease;
@@ -2278,23 +2285,6 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
 .reel-card[data-hover]::before { opacity:1; }
 .reel-card[data-hover]::after { opacity:calc(var(--shade,.82) * .45); }
 .reel-card[data-hover] { box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 46px rgba(216,166,87,.22); }
-.reel-cursor {
-  position:absolute; z-index:5; left:0; top:0; width:84px; height:84px; margin:-42px 0 0 -42px;
-  border-radius:50%; border:1px solid rgba(241,217,174,.7); background:rgba(6,7,10,.38);
-  color:#fff3dc; display:grid; place-items:center; pointer-events:none;
-  font:600 .66rem/1 var(--maison-sans); letter-spacing:.16em; text-transform:uppercase;
-  opacity:0; transform:translate3d(var(--cx,0),var(--cy,0),0) scale(var(--cs,.4));
-  transition:opacity .3s ease,width .3s ease,height .3s ease,margin .3s ease,background .3s ease;
-  will-change:transform;
-}
-.reel-cursor.is-on { opacity:1; }
-.reel-cursor[data-mode="drag"] { width:64px; height:64px; margin:-32px 0 0 -32px; }
-.reel-cursor[data-mode="play"] { background:rgba(216,166,87,.86); border-color:transparent; color:#06070a; }
-.reel-cursor[data-mode="close"] { background:rgba(245,240,232,.9); border-color:transparent; color:#06070a; }
-@media(hover:hover) and (pointer:fine) {
-  .brand-reel .reel-stage,.brand-reel .reel-card,.brand-reel .reel-focus.is-on { cursor:none; }
-}
-@media(hover:none),(pointer:coarse) { .reel-cursor { display:none; } }
 .reel-poster { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block; }
 .reel-card .reel-copy { display:none; }
 .reel-card .reel-film {
@@ -2341,12 +2331,14 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
 .reel-controls .reel-pause[aria-pressed="true"] span { font-size:0; }
 .reel-controls .reel-pause[aria-pressed="true"] span::before { font-size:.85rem; }
 @media(max-width:768px) {
-  .brand-reel { --reel-card:clamp(112px,30vw,170px); height:max(92svh,600px); }
-  .reel-stage { perspective:820px; }
+  .brand-reel { --reel-h:clamp(300px,min(54svh,100vw),520px); --reel-tall:.66; --reel-wide:.94; height:calc(max(100svh,600px) + 150svh); }
+  .reel-stage { height:max(100svh,600px); }
   .reel-caption { left:1.25rem; bottom:5.2rem; }
   .reel-caption h2 { font-size:clamp(1.9rem,8.5vw,2.6rem); }
   .reel-caption .reel-desc { font-size:.9rem; }
-  .reel-controls { bottom:1.1rem; }
+  .reel-controls { bottom:6.4rem; }
+  .reel-ring { top:43%; }
+  .reel-stage { perspective-origin:50% 36%; }
 }
 @media(prefers-reduced-motion:reduce) {
   .reel-focus video,.reel-caption > *,.reel-card .reel-film,.reel-card::after,.reel-card::before { transition:none !important; }

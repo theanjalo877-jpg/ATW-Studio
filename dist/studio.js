@@ -1610,11 +1610,11 @@ else initializeHomeLandscape();
   }
 }
 
-// Brand reel: a full 360° 3D drum of brand films, seen slightly from above. It turns slowly to
-// the next film (2.4s), rests there for a few seconds while that film plays, then turns again.
-// The other cards are posters, so one film plays at a time. The drum leans toward the cursor,
-// can be dragged round with momentum, and clicking a card opens it full-bleed (widescreen films
-// at true cinematic width) for a short beat.
+// Brand reel: a full 360° 3D drum of brand films, seen slightly from above. Scrolling through
+// the section turns the drum (with a gentle zoom); left alone it turns by itself to the next
+// film, rests while that film plays (the Buhaira film plays to its end), then turns again. Only
+// the front film loads and plays. Drag, swipe, buttons and arrow keys also turn it, and a
+// click opens a film full-bleed at its true shape.
 {
   const reel = document.querySelector('.brand-reel');
   if (reel) {
@@ -1623,13 +1623,10 @@ else initializeHomeLandscape();
     const focus = reel.querySelector('.reel-focus');
     const caption = reel.querySelector('.reel-caption');
     const pauseButton = reel.querySelector('.reel-pause');
-    const cursor = reel.querySelector('.reel-cursor');
-    const cursorText = cursor?.querySelector('span');
-    const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
     const still = matchMedia('(prefers-reduced-motion: reduce)');
     const originals = [...ring.querySelectorAll('.reel-card')];
     const cards = [...originals];
-    // Repeat the set so the cylinder is full and turns without a seam.
+    // Repeat the set so the drum is full and turns without a seam.
     while (cards.length < 10) {
       for (const card of originals) {
         const copy = card.cloneNode(true);
@@ -1639,24 +1636,40 @@ else initializeHomeLandscape();
         cards.push(copy);
       }
     }
-    const count = cards.length, step = 360 / count;
-    const MOVE = 2400, REST = 3200;
+    const count = cards.length;
+    const MOVE = 2400, REST = 3200, FULL_CAP = 30000, SCROLL_TURN = 180;
     const ease = t => .5 - Math.cos(Math.PI * t) / 2;
-    let angle = 0, radius = 0, frame = 0, tween = null, restUntil = 0;
-    // Cursor state: lean (tilt and yaw toward the pointer), drag, and the floating cursor ring.
-    const lean = {x: 0, y: 0, tx: 0, ty: 0};
-    const pointer = {x: 0, y: 0, cx: 0, cy: 0, scale: .4, target: .4, over: false};
-    let drag = null, hovered = null;
-    let paused = still.matches, inView = false, centre = -1, playing = null, open = null, closeTimer = 0;
-    pauseButton.setAttribute('aria-pressed', String(paused));
+    const wrap = d => ((d % 360) + 540) % 360 - 180;
     const index = n => ((n % count) + count) % count;
+    // angle = own turning (auto, drag, buttons) + the turn that scrolling adds.
+    let own = 0, scrollTurn = 0, angle = 0, radius = 0, theta = [], degPerPx = 1;
+    let frame = 0, tween = null, restUntil = 0, restStart = 0, scrolledAt = 0, zoom = 1;
+    let paused = still.matches, inView = false, centre = -1, playing = null, open = null, closeTimer = 0;
+    let drag = null, dragged = false, hovered = null;
+    const lean = {x: 0, y: 0, tx: 0, ty: 0};
+    pauseButton.setAttribute('aria-pressed', String(paused));
 
     function layout() {
-      const width = cards[0].offsetWidth || 220;
-      radius = (width / 2) / Math.tan(step * Math.PI / 360) * 1.08;
-      cards.forEach((card, i) => { card.style.transform = `rotateY(${i * step}deg) translateZ(${radius}px)`; });
+      const gap = innerWidth <= 768 ? 12 : 18;
+      const widths = cards.map(card => card.offsetWidth || 240);
+      const total = widths.reduce((sum, w) => sum + w + gap, 0);
+      radius = total / (2 * Math.PI);
+      degPerPx = 360 / total;
+      let run = 0;
+      theta = widths.map(w => { const at = (run + w / 2) * degPerPx; run += w + gap; return at; });
+      cards.forEach((card, i) => { card.style.transform = `rotateY(${theta[i].toFixed(3)}deg) translateZ(${radius.toFixed(1)}px)`; });
+      stage.style.perspective = Math.max(900, radius * 1.7).toFixed(0) + 'px';
+      centre = -1;
       draw();
     }
+    const nearest = at => {
+      let best = 0, gap = 999;
+      theta.forEach((t, i) => { const d = Math.abs(wrap(t - at)); if (d < gap) { gap = d; best = i; } });
+      return best;
+    };
+    // The own-angle that brings card i to the front, by the shortest way round.
+    const ownFor = (i, from = own) => from + wrap(theta[i] - (from + scrollTurn));
+
     function startFilm(card) {
       const film = card.querySelector('.reel-film');
       if (!film.getAttribute('src')) film.src = film.dataset.source;
@@ -1681,8 +1694,9 @@ else initializeHomeLandscape();
       if (playing === card) playing = null;
     }
     function draw() {
-      ring.style.transform = `translateZ(${(-radius * 1.12).toFixed(1)}px) rotateX(${(-9 + lean.y * 7).toFixed(2)}deg) rotateY(${(-angle - lean.x * 9).toFixed(2)}deg)`;
-      const now = index(Math.round(angle / step));
+      angle = own + scrollTurn;
+      ring.style.transform = `scale(${zoom.toFixed(4)}) translateZ(${(-radius).toFixed(1)}px) rotateX(${(-7 + lean.y * 3).toFixed(2)}deg) rotateY(${(-angle - lean.x * 4).toFixed(2)}deg)`;
+      const now = nearest(angle);
       if (now === centre) return;
       centre = now;
       cards.forEach((card, i) => {
@@ -1691,44 +1705,71 @@ else initializeHomeLandscape();
         card.dataset.d = d;
         card.toggleAttribute('data-centre', d === 0);
       });
-      if (hovered) setCursor(hovered);
       if (playing !== cards[centre]) {
         stopFilm(playing);
         if (inView && !document.hidden) startFilm(cards[centre]);
       }
     }
-    function follow() {
-      lean.x += (lean.tx - lean.x) * .06;
-      lean.y += (lean.ty - lean.y) * .06;
-      if (!cursor || !pointer.over && pointer.scale < .41) return;
-      pointer.cx += (pointer.x - pointer.cx) * .22;
-      pointer.cy += (pointer.y - pointer.cy) * .22;
-      pointer.scale += (pointer.target - pointer.scale) * .2;
-      cursor.style.setProperty('--cx', pointer.cx.toFixed(1) + 'px');
-      cursor.style.setProperty('--cy', pointer.cy.toFixed(1) + 'px');
-      cursor.style.setProperty('--cs', pointer.scale.toFixed(3));
+    // A film marked data-play="full" holds the drum until it has played to the end.
+    function rested(now) {
+      const card = cards[centre];
+      if (card?.dataset.play !== 'full') return now >= restUntil;
+      const film = card.querySelector('.reel-film');
+      if (now - restStart > FULL_CAP) return true;
+      return film.ended || (film.duration > 0 && film.currentTime >= film.duration - .15 && film.paused);
+    }
+    function settle(now) {
+      restStart = now;
+      restUntil = now + REST;
+      const card = cards[centre];
+      if (card?.dataset.play === 'full') {
+        const film = card.querySelector('.reel-film');
+        if (film.getAttribute('src') && film.currentTime > .5) { film.currentTime = 0; film.play().catch(() => {}); }
+      }
+    }
+    function readScroll() {
+      const box = reel.getBoundingClientRect();
+      const track = box.height - stage.offsetHeight;
+      const progress = track > 0 ? Math.min(1, Math.max(0, -box.top / track)) : 0;
+      // Zoom gently in as the reel arrives, a touch out as it leaves; never more than ~8%.
+      const arrive = Math.min(1, Math.max(0, 1 - box.top / innerHeight));
+      const leave = Math.min(1, Math.max(0, (box.bottom - innerHeight * .2) / (innerHeight * .8)));
+      const target = .92 + .08 * ease(Math.min(arrive, leave)) + .03 * Math.sin(Math.PI * progress);
+      return {turn: progress * SCROLL_TURN, zoom: still.matches ? 1 : target};
     }
     function tick(now) {
       frame = 0;
-      follow();
+      lean.x += (lean.tx - lean.x) * .1;
+      lean.y += (lean.ty - lean.y) * .1;
+      const read = readScroll();
+      if (Math.abs(read.turn - scrollTurn) > .01) { scrollTurn = read.turn; scrolledAt = now; tween = null; }
+      zoom += (read.zoom - zoom) * .14;
       if (drag?.live) {
         // The pointer owns the drum while dragging.
       } else if (tween) {
         const t = Math.min(1, (now - tween.start) / tween.duration);
-        angle = tween.from + (tween.to - tween.from) * ease(t);
-        if (t >= 1) { tween = null; restUntil = now + REST; }
-      } else if (!paused && !open && !still.matches && now >= restUntil) {
-        tween = {from: angle, to: Math.round(angle / step) * step + step, start: now, duration: MOVE};
+        own = tween.from + (tween.to - tween.from) * ease(t);
+        if (t >= 1) { tween = null; draw(); settle(now); }
+      } else if (now - scrolledAt < 260) {
+        // Still scrolling: hold the auto turn back.
+        restUntil = Math.max(restUntil, now + 900);
+      } else if (Math.abs(wrap(theta[nearest(angle)] - angle)) > .05) {
+        // Scrolling (or a drag) stopped between films: ease onto the nearest one.
+        const to = ownFor(nearest(angle));
+        tween = {from: own, to, start: now, duration: 700};
+      } else if (!paused && !open && !still.matches && rested(now)) {
+        tween = {from: own, to: ownFor(index(centre + 1)), start: now, duration: MOVE};
       }
       draw();
       if (inView && !document.hidden) frame = requestAnimationFrame(tick);
     }
     function wake() { if (!frame && inView && !document.hidden) frame = requestAnimationFrame(tick); }
     function nudge(cardsAway) {
-      const base = tween ? tween.to : Math.round(angle / step) * step;
-      const to = base + cardsAway * step;
-      if (still.matches) { angle = to; tween = null; draw(); return; }
-      tween = {from: angle, to, start: performance.now(), duration: 900 + 250 * (Math.abs(cardsAway) - 1)};
+      const from = tween ? nearest(tween.to + scrollTurn) : centre;
+      const target = index(from + cardsAway);
+      const to = ownFor(target, tween ? tween.to : own);
+      if (still.matches) { own = to; tween = null; draw(); return; }
+      tween = {from: own, to, start: performance.now(), duration: 900 + 250 * (Math.abs(cardsAway) - 1)};
       wake();
     }
 
@@ -1756,14 +1797,19 @@ else initializeHomeLandscape();
       focus.replaceChildren(film);
       focus.classList.add('is-on');
       hovered?.removeAttribute('data-hover'); hovered = null;
-      setCursor(null);
       film.play().catch(() => {});
       caption.replaceChildren(...[...card.querySelector('.reel-copy').children].map(node => node.cloneNode(true)));
       focus.getBoundingClientRect();
       requestAnimationFrame(() => { focus.classList.add('is-open'); caption.classList.add('is-on'); });
       open = {card, film};
       clearTimeout(closeTimer);
-      closeTimer = setTimeout(() => collapse(), (parseFloat(card.dataset.hold) || 4.5) * 1000 + 750);
+      // The full film stays open until it ends; the others for a short beat.
+      if (card.dataset.play === 'full') {
+        film.addEventListener('ended', function done() { if (open?.film === film) collapse(); }, {once: true});
+        closeTimer = setTimeout(() => collapse(), FULL_CAP);
+      } else {
+        closeTimer = setTimeout(() => collapse(), (parseFloat(card.dataset.hold) || 4.5) * 1000 + 750);
+      }
     }
     function collapse(instant) {
       clearTimeout(closeTimer);
@@ -1776,10 +1822,10 @@ else initializeHomeLandscape();
         film.removeAttribute('style');
         card.append(film);
         focus.classList.remove('is-on');
-        setCursor(hovered);
         open = null;
-        if (inView && !document.hidden && playing === card && card === cards[centre]) film.play().catch(() => {});
-        else stopFilm(card);
+        if (inView && !document.hidden && playing === card && card === cards[centre]) {
+          if (film.ended) restStart = restUntil = 0; else film.play().catch(() => {});
+        } else stopFilm(card);
         wake();
       };
       if (instant === true || still.matches) finish(); else setTimeout(finish, 760);
@@ -1794,69 +1840,59 @@ else initializeHomeLandscape();
       wake();
     });
     ring.addEventListener('click', event => {
+      if (dragged) { dragged = false; return; }
       const card = event.target.closest('.reel-card');
       if (!card || open) return;
+      if (card === cards[centre]) { expand(card); return; }
       let delta = cards.indexOf(card) - centre;
       if (delta > count / 2) delta -= count;
       if (delta < -count / 2) delta += count;
-      if (!delta) { expand(card); return; }
       nudge(delta);
       const wait = still.matches ? 0 : (tween ? tween.duration : 900) + 80;
       setTimeout(() => { if (!open && cards[centre] === card) expand(card); }, wait);
     });
     focus.addEventListener('click', () => collapse());
-    // Drag the drum round; release lets it coast to the nearest film.
-    let dragged = false;
+
+    // Drag or swipe the drum round; on release it coasts and settles on the nearest film.
     stage.addEventListener('pointerdown', event => {
-      if (open || event.button > 0) return;
-      drag = {x: event.clientX, y: event.clientY, angle, last: event.clientX, at: performance.now(), speed: 0, live: false};
+      if (open || event.button > 0 || event.target.closest('.reel-controls')) return;
+      drag = {x: event.clientX, y: event.clientY, own, last: event.clientX, at: performance.now(), speed: 0, live: false};
       dragged = false;
-      pointer.target = .8;
-      wake();
-    });
+    }, {passive: true});
     addEventListener('pointermove', event => {
       if (!drag) return;
       const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-      if (!drag.live && Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy)) { drag.live = true; dragged = true; tween = null; drag.angle = angle + (dx * (step / Math.max(120, cards[0].offsetWidth))); collapse(); }
-      if (!drag.live) return;
+      if (!drag.live) {
+        if (Math.abs(dy) > 12 && Math.abs(dy) > Math.abs(dx)) { drag = null; return; }
+        if (Math.abs(dx) < 8) return;
+        drag.live = dragged = true; tween = null; drag.own = own; drag.x = event.clientX; collapse(); wake();
+        return;
+      }
       const now = performance.now();
       drag.speed = (event.clientX - drag.last) / Math.max(8, now - drag.at);
       drag.last = event.clientX; drag.at = now;
-      angle = drag.angle - dx * (step / Math.max(120, cards[0].offsetWidth));
+      own = drag.own - (event.clientX - drag.x) * degPerPx;
     }, {passive: true});
     function release() {
       if (!drag) return;
       const was = drag;
       drag = null;
-      pointer.target = pointer.over ? 1 : .4;
       if (!was.live) return;
-      const coast = Math.max(-2, Math.min(2, Math.round(-was.speed * 1.6)));
-      const to = Math.round(angle / step) * step + coast * step;
-      tween = {from: angle, to, start: performance.now(), duration: 900 + 220 * Math.abs(coast)};
+      const coast = own - was.speed * 260 * degPerPx;
+      const to = ownFor(nearest(coast + scrollTurn), coast);
+      tween = {from: own, to, start: performance.now(), duration: 900};
       wake();
     }
     addEventListener('pointerup', release, {passive: true});
     addEventListener('pointercancel', release, {passive: true});
-    ring.addEventListener('click', event => { if (dragged) { event.stopImmediatePropagation(); dragged = false; } }, true);
 
-    // The cursor: a ring that follows the pointer and names what a click will do.
-    function setCursor(card) {
-      if (!cursor) return;
-      const mode = open ? 'close' : card ? (card === cards[centre] ? 'play' : 'view') : 'drag';
-      if (cursor.dataset.mode !== mode) {
-        cursor.dataset.mode = mode;
-        cursorText.textContent = {close: 'Close', play: 'Play', view: 'View', drag: 'Drag'}[mode];
-      }
-    }
+    // Hover: the card under the pointer lifts out of the shade with a warm spotlight, and the
+    // drum leans slightly toward the pointer. No custom cursor.
     stage.addEventListener('pointermove', event => {
-      const bounds = reel.getBoundingClientRect();
+      if (event.pointerType !== 'mouse') return;
+      const bounds = stage.getBoundingClientRect();
       lean.tx = ((event.clientX - bounds.left) / bounds.width - .5) * 2;
       lean.ty = ((event.clientY - bounds.top) / bounds.height - .5) * 2;
-      if (event.pointerType !== 'mouse') return;
-      pointer.x = event.clientX - bounds.left;
-      pointer.y = event.clientY - bounds.top;
-      if (!pointer.over) { pointer.over = true; pointer.cx = pointer.x; pointer.cy = pointer.y; cursor?.classList.add('is-on'); }
-      if (!drag) pointer.target = 1;
       const card = open ? null : event.target.closest?.('.reel-card');
       if (card !== hovered) { hovered?.removeAttribute('data-hover'); hovered = card; card?.toggleAttribute('data-hover', true); }
       if (card) {
@@ -1864,15 +1900,12 @@ else initializeHomeLandscape();
         card.style.setProperty('--mx', ((event.clientX - rect.left) / rect.width * 100).toFixed(1) + '%');
         card.style.setProperty('--my', ((event.clientY - rect.top) / rect.height * 100).toFixed(1) + '%');
       }
-      setCursor(card);
-      wake();
     }, {passive: true});
     stage.addEventListener('pointerleave', () => {
       lean.tx = lean.ty = 0;
-      pointer.over = false; pointer.target = .4;
-      cursor?.classList.remove('is-on');
       hovered?.removeAttribute('data-hover'); hovered = null;
     }, {passive: true});
+
     let wheelAt = 0;
     stage.addEventListener('wheel', event => {
       if (Math.abs(event.deltaX) < 30 || Math.abs(event.deltaX) < Math.abs(event.deltaY)) return;
@@ -1902,9 +1935,11 @@ else initializeHomeLandscape();
       if (entry.isIntersecting === inView) return;
       inView = entry.isIntersecting;
       if (inView && !document.hidden) resume(); else sleep();
-    }, {threshold: .2}).observe(reel);
+    }, {threshold: 0, rootMargin: '-15% 0px'}).observe(reel);
     document.addEventListener('visibilitychange', () => { if (document.hidden) sleep(); else if (inView) resume(); });
     new ResizeObserver(() => { layout(); if (open) place(open.film, box(open.film)); }).observe(stage);
+    const first = readScroll();
+    scrollTurn = first.turn; zoom = first.zoom;
     layout();
   }
 }
