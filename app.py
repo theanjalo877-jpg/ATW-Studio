@@ -108,15 +108,22 @@ OFFICIAL_SITE_BANNER = """
 @keyframes aw-star {from{transform:rotate(-135deg) scale(0)}}
 @keyframes aw-glint {to{transform:translateX(100%)}}
 </style>
-<a id="official-site" href="https://www.anjalowilson.com/" target="_blank" rel="noopener noreferrer">
-  <span>Visit my official website</span>
-  <strong>anjalowilson.com
+<a id="official-site" href="https://__HOST__/" target="_blank" rel="noopener noreferrer">
+  <span>__LABEL__</span>
+  <strong>__DOMAIN__
     <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
       <path d="M2 14 14 2M3 2h11v11"/>
     </svg>
   </strong>
 </a>
 """
+
+
+def official_banner(product=None):
+    domain = f"{product}.anjalowilson.com" if product else "anjalowilson.com"
+    label = "PULSE Early Access" if product == "pulse" else "Visit my official website"
+    return (OFFICIAL_SITE_BANNER.replace("__HOST__", domain if product else "www." + domain)
+            .replace("__DOMAIN__", domain).replace("__LABEL__", label))
 
 
 def finish_document(page):
@@ -393,7 +400,8 @@ def portfolio_html(revision, view="home"):
     page = re.sub(r'href="(\?work=\w+)"', r'href="/\1" target="_blank" rel="noopener noreferrer"', page)
     page = re.sub(r'href="apps/\?app=(\w+)"', r'href="/?app=\1" target="_blank" rel="noopener noreferrer"', page)
     header = '<header class="top" id="top">'
-    page = page.replace(header, OFFICIAL_SITE_BANNER + header, 1)
+    banner = official_banner("pulse" if view == "pulse" else None)
+    page = page.replace(header, banner + header, 1)
     routes = asset_text(ASSETS / "portfolio-pages.js")
     page = page.replace('<script src="portfolio-pages.js" defer></script>', "")
     styles = asset_text(ASSETS / "studio.css")
@@ -468,8 +476,10 @@ def apps_html(revision, app):
     for name in ("telemetry.js", "tunnel.js"):
         page = page.replace(f'<script src="{name}" defer></script>', "")
     scripts = "".join(f"<script>{(assets / name).read_text(encoding='utf-8')}</script>" for name in ("telemetry.js", "tunnel.js"))
-    page = page.replace('href="../?work=web"', 'href="/?work=web" target="_blank" rel="noopener noreferrer"')
-    page = re.sub(r'href="\?app=(\w+)"', r'href="/?app=\1" target="_blank" rel="noopener noreferrer"', page)
+    page = page.replace('href="https://www.anjalowilson.com/?work=web"',
+                        'href="https://www.anjalowilson.com/?work=web" target="_blank" rel="noopener noreferrer"')
+    banner = official_banner(app)
+    page = page.replace('<main id="main">', '<main id="main" style="padding-top:clamp(70px,40vw,150px)">' + banner, 1)
     return page.replace("</body>", f"{scripts}</body>", 1)
 
 

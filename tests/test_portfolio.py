@@ -46,6 +46,16 @@ class PortfolioTest(unittest.TestCase):
             self.assertIn('href="https://www.anjalowilson.com/" target="_blank" rel="noopener noreferrer"', page)
             self.assertLess(page.index('id="official-site"'), page.index('<header class="top"'))
 
+    def test_branded_product_links(self):
+        _, web = render({"work": "web"})
+        for app in ("clearview", "careem", "verifydesk", "fleetrelay", "pulse"):
+            url = f'https://{app}.anjalowilson.com/'
+            self.assertIn(f'href="{url}"', web)
+            _, page = render({"work": app} if app == "pulse" else {"app": app})
+            self.assertIn(f'id="official-site" href="{url}"', page)
+            if app != "pulse":
+                self.assertIn(f'href="https://{app}-', page)
+
     def test_missing_release_directory(self):
         scope, _ = render({"work": "home"})
         asset_text = scope["asset_text"]
