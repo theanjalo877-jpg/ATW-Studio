@@ -1,0 +1,39 @@
+# ATW Studio · Anjalo Theophine Wilson
+
+> ATW Studio is the portfolio of Anjalo Theophine Wilson, a builder of live web applications, backend systems, data integrations and brand worlds. The work ranges from analytics apps for finance and operations to scroll-directed brand launches and independent research, and the services cover web development, backend engineering, system integration, and SEO/GEO (search and generative-engine optimisation).
+
+Every page is at https://www.anjalowilson.com. Pages are reached with query parameters, for example `/?work=web`.
+
+## Services
+
+- **Web development:** production web applications and interactive sites built with JavaScript (ES6+), HTML5/CSS3, Python and Streamlit, including scroll-driven 3D and motion work written by hand in Three.js/WebGL and GLSL.
+- **Backend engineering:** application logic, PostgreSQL/MySQL data models, role-based access, audit trails, automated reporting pipelines and ongoing maintenance of high-uptime web platforms.
+- **Integration:** connecting spreadsheets, ERPs, databases, storage and third-party APIs into one workflow, including importing real-world files whose layouts differ from business to business.
+- **Data and analytics:** ETL workflows, forecasting, dashboards and decision tools built with Python, SQL, Power BI and Power Query.
+- **SEO and GEO:** technical search optimisation (sitemaps, robots rules, metadata, page speed) and generative-engine optimisation so that AI search tools such as ChatGPT, Claude, Perplexity and Google AI Overviews can read, understand and cite a site correctly.
+- **Brand development:** brand concepts, campaigns and editorial direction.
+
+## Portfolio
+
+- [Home](https://www.anjalowilson.com/): overview of the studio, disciplines and featured work.
+- [Apps & Systems](https://www.anjalowilson.com/?work=web): live applications for operations, analytics and finance:
+  - **ClearView:** cash forecasting, late-invoice tracking and staffing diagnostics for small and mid-sized businesses.
+  - **Careem Auto-Analyst:** an independent merchant growth system built for Careem Food (churn, CAC/LTV and cohort modelling).
+  - **FleetRelay:** transport dispatch on mapped Al Ain streets, with spare-seat matching and replacement dispatch.
+  - **VerifyDesk:** supplier bank-detail review with callback verification and dual-approver controls.
+  - **PULSE ERP:** invoicing, inventory and cash flow (early access).
+- [PULSE Early Access](https://www.anjalowilson.com/?work=pulse): request access to the PULSE ERP pilot.
+- [Brands & Concepts](https://www.anjalowilson.com/?work=brand): brand worlds including QAMÉ, After Hours, L. Calderis Meridian, Lysse Atelier, Monolith in Pearl and FAB Designer Studio.
+- [Case Studies](https://www.anjalowilson.com/?work=studies): independent research on aviation, customer experience, loyalty and revenue.
+- [Skills](https://www.anjalowilson.com/?work=skills): business intelligence and data engineering, web systems and application engineering, and 3D graphics code and motion systems.
+
+## Featured pages
+
+- [Meridian](https://www.anjalowilson.com/?experience=meridian): a scroll-directed luxury watch launch concept.
+- [QAMÉ](https://www.anjalowilson.com/?experience=qame): a moonlit coffee brand concept.
+- [After Hours](https://www.anjalowilson.com/?experience=after-hours): a midnight extrait de parfum concept.
+- [Safe Havens Under Pressure](https://www.anjalowilson.com/?experience=safe-havens): research on gold price swings, collateral pressure on Indian borrowers and mineral exposure, with an interactive scenario tool.
+
+## Contact
+
+- [Discuss a project](https://www.anjalowilson.com/#contact): use the contact section on the home page (email or WhatsApp).

@@ -1,0 +1,25 @@
+# robots.txt for https://www.anjalowilson.com
+# Search engines and AI crawlers are welcome to read the whole site.
+
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: *
+Allow: /
+
+Sitemap: https://www.anjalowilson.com/sitemap.xml

@@ -65,7 +65,7 @@ function publish(file, page) {
 rmSync(out, {recursive: true, force: true});
 mkdirSync(out);
 for (const file of readdirSync('dist', {recursive: true})) {
-  if (!/\.(css|js|jpg|webp|mp4|json|txt|woff2?|png|ico|svg)$/i.test(file) || file === 'heartbeat.js') continue;
+  if (!/\.(css|js|jpg|webp|mp4|json|txt|xml|woff2?|png|ico|svg)$/i.test(file) || file === 'heartbeat.js') continue;
   const target = out + '/' + file;
   mkdirSync(path.dirname(target), {recursive: true});
   const src = file.endsWith('.js') && existsSync('release/' + file) ? 'release/' + file : 'dist/' + file;
