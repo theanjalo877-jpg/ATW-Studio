@@ -5,6 +5,11 @@
   "buildCommand": "node scripts/vercel-build.mjs",
   "outputDirectory": "vercel-public",
   "rewrites": [
+    {"source": "/", "has": [{"type": "host", "value": "clearview.anjalowilson.com"}], "destination": "/apps/clearview.html"},
+    {"source": "/", "has": [{"type": "host", "value": "fleetrelay.anjalowilson.com"}], "destination": "/apps/fleetrelay.html"},
+    {"source": "/", "has": [{"type": "host", "value": "verifydesk.anjalowilson.com"}], "destination": "/apps/verifydesk.html"},
+    {"source": "/", "has": [{"type": "host", "value": "careem.anjalowilson.com"}], "destination": "/apps/careem.html"},
+    {"source": "/", "has": [{"type": "host", "value": "pulse.anjalowilson.com"}], "destination": "/pulse.html"},
     {"source": "/", "has": [{"type": "query", "key": "app", "value": "(clearview|careem|fleetrelay|verifydesk)"}], "destination": "/apps/index.html"},
     {"source": "/", "has": [{"type": "query", "key": "experience", "value": "(meridian|emirati)"}], "destination": "/meridian/index.html"},
     {"source": "/", "has": [{"type": "query", "key": "experience", "value": "(?<experience>qame|after-hours|safe-havens)"}], "destination": "/:experience/index.html"},

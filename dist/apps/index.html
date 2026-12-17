@@ -12,12 +12,12 @@
 <body class="apps" data-product="clearview">
 <a class="skip" href="#main">Skip to content</a>
 <header class="ap-head">
- <a class="studio-mark" href="../?work=web" aria-label="Back to ATW Studio, Apps and Systems">← ATW. STUDIO</a>
+ <a class="studio-mark" href="https://www.anjalowilson.com/?work=web" aria-label="Back to ATW Studio, Apps and Systems">← ATW. STUDIO</a>
  <nav class="ap-switch" aria-label="Systems">
-  <a href="?app=clearview" data-app="clearview">ClearView</a>
-  <a href="?app=fleetrelay" data-app="fleetrelay">FleetRelay</a>
-  <a href="?app=careem" data-app="careem">Careem Auto-Analyst</a>
-  <a href="?app=verifydesk" data-app="verifydesk">VerifyDesk</a>
+  <a href="https://clearview.anjalowilson.com/" data-app="clearview">ClearView</a>
+  <a href="https://fleetrelay.anjalowilson.com/" data-app="fleetrelay">FleetRelay</a>
+  <a href="https://careem.anjalowilson.com/" data-app="careem">Careem Auto-Analyst</a>
+  <a href="https://verifydesk.anjalowilson.com/" data-app="verifydesk">VerifyDesk</a>
  </nav>
 </header>
 <main id="main">
@@ -104,7 +104,7 @@
   grouped rows, several tables on one sheet. Unknown stays unknown, never zero.</p>
  <div class="ap-next">
   <a class="cta" href="https://clearview-platform-anjalotheophinewilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch ClearView ↗</a>
-  <a class="cta" href="?app=fleetrelay">Next: FleetRelay →</a>
+  <a class="cta" href="https://fleetrelay.anjalowilson.com/">Next: FleetRelay →</a>
  </div>
 </section>
 <!-- /app -->
@@ -207,7 +207,7 @@
   a step-by-step hand-over a supervisor can follow.</p>
  <div class="ap-next">
   <a class="cta" href="https://fleetrelay-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch FleetRelay ↗</a>
-  <a class="cta" href="?app=careem">Next: Careem Auto-Analyst →</a>
+  <a class="cta" href="https://careem.anjalowilson.com/">Next: Careem Auto-Analyst →</a>
  </div>
 </section>
 <!-- /app -->
@@ -289,7 +289,7 @@
   figure written next to it.</p>
  <div class="ap-next">
   <a class="cta" href="https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch Careem Auto-Analyst ↗</a>
-  <a class="cta" href="?app=verifydesk">Next: VerifyDesk →</a>
+  <a class="cta" href="https://verifydesk.anjalowilson.com/">Next: VerifyDesk →</a>
  </div>
  <p class="ap-footnote">Independent merchant growth system built for Careem Food.</p>
 </section>
@@ -371,7 +371,7 @@
   and export the record. It shows the process; it does not detect fraud on its own.</p>
  <div class="ap-next">
   <a class="cta" href="https://verifydesk-anjalowilson.streamlit.app/" target="_blank" rel="noopener noreferrer">Launch VerifyDesk ↗</a>
-  <a class="cta" href="?app=clearview">Next: ClearView →</a>
+  <a class="cta" href="https://clearview.anjalowilson.com/">Next: ClearView →</a>
  </div>
 </section>
 <!-- /app -->
@@ -379,7 +379,7 @@
 </main>
 <footer class="ap-foot">
  <span>ATW Studio · Anjalo Theophine Wilson</span>
- <a href="../?work=web">All Apps &amp; Systems</a>
+ <a href="https://www.anjalowilson.com/?work=web">All Apps &amp; Systems</a>
 </footer>
 <script>
 /* Static hosting: keep only the requested product (the Streamlit host does this on the server). */
@@ -398,7 +398,17 @@
     cut.forEach(([a, b]) => { const r = document.createRange(); r.setStartBefore(a); r.setEndAfter(b); r.deleteContents(); });
   }
   document.body.dataset.product = app;
-  document.querySelectorAll('.ap-switch a').forEach(a => { if (a.dataset.app === app) a.setAttribute('aria-current', 'page'); });
+  // Keep the working app one click away, including on a small screen.
+  const active = document.querySelector(`.ap-switch a[data-app="${app}"]`);
+  const launch = document.querySelector('main a.cta[href*=".streamlit.app/"]');
+  if (active && launch) {
+    active.href = launch.href;
+    active.target = '_blank';
+    active.rel = 'noopener noreferrer';
+    active.textContent = 'Launch ↗';
+    active.setAttribute('aria-label', 'Launch ' + app + ' in a new tab');
+    active.classList.add('live-launch');
+  }
   const names = { clearview: 'ClearView', fleetrelay: 'FleetRelay', careem: 'Careem Auto-Analyst', verifydesk: 'VerifyDesk' };
   document.title = `${names[app]} · Apps & Systems · ATW Studio`;
 })();

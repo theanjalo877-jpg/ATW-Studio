@@ -21,7 +21,8 @@ function portfolio(view) {
   let extras = scripts[view].length ? three : '';
   if (preview) extras += runtime('watch-renderer', watch[1][1]);
   for (const src of scripts[view]) extras += `<script src="${src}" defer></script>`;
-  return read('index.html')
+  const template = read('index.html');
+  return (view === 'pulse' ? template.replaceAll('href="?work=', 'href="https://www.anjalowilson.com/?work=') : template)
     .replace(/<!-- portfolio:([\w,]+) -->([\s\S]*?)<!-- \/portfolio -->/g, (_, keys, block) =>
       keys.split(',').some(k => k === view || (view !== 'home' && k === 'subpage')) ? block : '')
     .replace('data-portfolio-page=""', `data-portfolio-page="${view}"`)
@@ -73,6 +74,15 @@ for (const file of readdirSync('dist', {recursive: true})) {
 }
 for (const view of Object.keys(scripts)) publish(view + '.html', portfolio(view));
 for (const dir of ['apps','after-hours','meridian','safe-havens','qame']) publish(dir + '/index.html', experience(dir));
+
+// Give each product host a complete landing page even without a query string.
+for (const app of ['clearview', 'fleetrelay', 'careem', 'verifydesk']) {
+  const page = experience('apps')
+    .replace(/<!-- app:(\w+) -->([\s\S]*?)<!-- \/app -->/g, (_, key, block) => key === app ? block : '')
+    .replace('data-product="clearview"', `data-product="${app}" data-app="${app}"`);
+  if (!page.includes(`https://${app}-`) || !page.includes('class="tn"')) throw Error('Missing product ' + app);
+  publish(`apps/${app}.html`, page);
+}
 
 // Fail the deployment if a page would ship without a local asset or video fallback.
 for (const rule of JSON.parse(readFileSync('vercel.json')).rewrites) {

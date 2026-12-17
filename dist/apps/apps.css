@@ -44,7 +44,7 @@ a{color:inherit}
 .ap-switch{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .ap-switch a{font:500 12.5px/1 var(--ui);color:var(--stone);text-decoration:none;padding:8px 10px;border-radius:999px;border:1px solid transparent}
 .ap-switch a:hover{color:var(--pearl)}
-.ap-switch a[aria-current="page"]{color:var(--accent);border-color:var(--glass-edge)}          /* accent role 4 */
+.ap-switch a.live-launch{color:var(--accent);border-color:var(--glass-edge)}          /* accent role 4 */
 
 /* ---- tunnel rig ---------------------------------------------------------------------------------- */
 .tn{position:relative}
