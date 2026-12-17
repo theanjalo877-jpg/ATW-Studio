@@ -1,0 +1,84 @@
+// Build a standalone copy without starting Streamlit or exporting its secrets.
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, rmSync, copyFileSync, linkSync } from 'node:fs';
+import { posix as path } from 'node:path';
+
+const out = 'vercel-public';
+const read = file => readFileSync('dist/' + file, 'utf8');
+const watch = [...read('meridian/index.html').matchAll(/<script>([\s\S]*?)<\/script>/g)];
+if (watch.length !== 4) throw Error('Check Meridian runtime and watch model order');
+const runtime = (id, code) => `<script type="text/plain" id="${id}">${code}</script>`;
+const three = runtime('three-runtime', watch[0][1]);
+const scripts = {
+  home: ['watch-preview.js'],
+  brand: ['brand-orbit.js', 'brand-portals.js'],
+  web: ['systems-web.js'],
+  studies: ['safe-havens/molten-stage.js', 'studies-library.js'],
+  skills: [], pulse: []
+};
+
+function portfolio(view) {
+  const preview = ['brand', 'home'].includes(view);
+  let extras = scripts[view].length ? three : '';
+  if (preview) extras += runtime('watch-renderer', watch[1][1]);
+  for (const src of scripts[view]) extras += `<script src="${src}" defer></script>`;
+  return read('index.html')
+    .replace(/<!-- portfolio:([\w,]+) -->([\s\S]*?)<!-- \/portfolio -->/g, (_, keys, block) =>
+      keys.split(',').some(k => k === view || (view !== 'home' && k === 'subpage')) ? block : '')
+    .replace('data-portfolio-page=""', `data-portfolio-page="${view}"`)
+    .replace(/<script src="([^"]+)" defer><\/script>/g, (tag, src) =>
+      Object.values(scripts).flat().includes(src) || (!preview && src.startsWith('after-hours/')) ? '' : tag)
+    .replace(/href="(qame|meridian|after-hours)\/"/g, 'href="/?experience=$1"')
+    .replaceAll('href="apps/?app=', 'href="/?app=')
+    .replace('</body>', () => extras + '</body>');
+}
+
+function experience(folder) {
+  let page = read(folder + '/index.html');
+  if (folder === 'after-hours') page = page.replace('<script src="bottle.js">', tag => three + tag);
+  if (folder === 'safe-havens') {
+    const data = read('safe-havens/safe_havens_data.json').replaceAll('<', '\\u003c');
+    page = page.replace('</body>', () =>
+      `<script id="safe-havens-data" type="application/json">${data}</script>` +
+      runtime('safe-havens-three', watch[0][1]) + '</body>');
+  }
+  return page;
+}
+
+function publish(file, page) {
+  // Query rewrites leave the browser at /, so resolve files from the original folder.
+  const html = page.replace(/<(?:a|link|script|video|img|source)\s[^>]*>/gi, tag =>
+    tag.replace(/\s(src|href|poster|data-source)="([^"]+)"/g, (attr, key, value) => {
+      if (/^(?:[a-z]+:|\/|#|\?)/i.test(value)) return attr;
+      const local = path.resolve('/', path.dirname(file), value);
+      if (local.endsWith('.mp4')) {
+        const base = 'https://llehlwxvrceyoeukqueh.supabase.co/storage/v1/object/public/studio-media';
+        return ` ${key}="${base}/${encodeURIComponent(path.basename(local))}" data-local-video="${local}"`;
+      }
+      return ` ${key}="${local}"`;
+    }));
+  writeFileSync(out + '/' + file, html);
+}
+
+rmSync(out, {recursive: true, force: true});
+mkdirSync(out);
+for (const file of readdirSync('dist', {recursive: true})) {
+  if (!/\.(css|js|jpg|webp|mp4|json|txt|woff2?|png|svg)$/i.test(file) || file === 'heartbeat.js') continue;
+  const target = out + '/' + file;
+  mkdirSync(path.dirname(target), {recursive: true});
+  const src = file.endsWith('.js') && existsSync('release/' + file) ? 'release/' + file : 'dist/' + file;
+  try { linkSync(src, target); } catch { copyFileSync(src, target); }
+}
+for (const view of Object.keys(scripts)) publish(view + '.html', portfolio(view));
+for (const dir of ['apps','after-hours','meridian','safe-havens','qame']) publish(dir + '/index.html', experience(dir));
+
+// Fail the deployment if a page would ship without a local asset or video fallback.
+for (const rule of JSON.parse(readFileSync('vercel.json')).rewrites) {
+  const match = rule.has?.[0].value.match(/^\(\?<([a-z]+)>([a-z|-]+)\)$/);
+  const targets = match ? match[2].split('|').map(name => rule.destination.replace(':' + match[1], name)) : [rule.destination];
+  for (const target of targets) {
+    const page = readFileSync(out + target, 'utf8');
+    for (const [, url] of page.matchAll(/\s(?:src|href|poster|data-local-video)="(\/[^"?#]*)/g)) {
+      if (!existsSync(out + url)) throw Error(`${target} references missing ${url}`);
+    }
+  }
+}

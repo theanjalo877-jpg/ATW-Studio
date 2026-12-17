@@ -1,0 +1,21 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "",
+  "buildCommand": "node scripts/vercel-build.mjs",
+  "outputDirectory": "vercel-public",
+  "rewrites": [
+    {"source": "/", "has": [{"type": "query", "key": "app", "value": "(clearview|careem|fleetrelay|verifydesk)"}], "destination": "/apps/index.html"},
+    {"source": "/", "has": [{"type": "query", "key": "experience", "value": "(meridian|emirati)"}], "destination": "/meridian/index.html"},
+    {"source": "/", "has": [{"type": "query", "key": "experience", "value": "(?<experience>qame|after-hours|safe-havens)"}], "destination": "/:experience/index.html"},
+    {"source": "/", "has": [{"type": "query", "key": "work", "value": "systems"}], "destination": "/web.html"},
+    {"source": "/", "has": [{"type": "query", "key": "work", "value": "(?<view>brand|web|studies|skills|pulse)"}], "destination": "/:view.html"},
+    {"source": "/", "destination": "/home.html"}
+  ],
+  "headers": [
+    {"source": "/(.*)", "headers": [
+      {"key": "X-Content-Type-Options", "value": "nosniff"},
+      {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"}
+    ]}
+  ]
+}
