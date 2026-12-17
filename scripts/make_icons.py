@@ -3,7 +3,7 @@
 Crops tightly around the centred ATW monogram, keeps ~12% of black
 background on every side so the mark reads at small search sizes, and
 writes favicon.ico (16/32/48), favicon-96x96.png, favicon-192x192.png
-and apple-touch-icon.png (180) into dist/, the public web root.
+apple-touch-icon.png (180) and og-logo.png (512) into dist/, the public web root.
 
 Run: python3 scripts/make_icons.py [path/to/logo.png]
 """
@@ -42,9 +42,9 @@ def main() -> None:
     out = ROOT / 'dist'
     icon(square, 48).save(out / 'favicon.ico', sizes=[(16, 16), (32, 32), (48, 48)],
                           append_images=[icon(square, 16), icon(square, 32)])
-    for name, size in [('favicon-96x96.png', 96), ('favicon-192x192.png', 192), ('apple-touch-icon.png', 180)]:
+    for name, size in [('favicon-96x96.png', 96), ('favicon-192x192.png', 192), ('apple-touch-icon.png', 180), ('og-logo.png', 512)]:
         icon(square, size).save(out / name, optimize=True)
-    print('square crop', square.size, '->', ', '.join(p.name for p in sorted(out.glob('favicon*'))), 'apple-touch-icon.png')
+    print('square crop', square.size, '->', ', '.join(p.name for p in sorted(out.glob('favicon*'))), 'apple-touch-icon.png og-logo.png')
 
 
 if __name__ == '__main__':

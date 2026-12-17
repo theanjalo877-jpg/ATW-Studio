@@ -48,25 +48,39 @@ function experience(folder) {
 const home = 'https://www.anjalowilson.com/';
 function homeMetadata(page) {
   const title = 'Anjalo Wilson | Business Analyst &amp; Developer in the UAE | ATW Studio';
+  const ogTitle = 'ATW Studio · Anjalo Theophine Wilson';
   const description = 'Explore Anjalo Wilson’s portfolio of live business applications, financial analytics, brand concepts and case studies. Built by Anjalo Theophine Wilson in the UAE.';
+  const logo = home + 'og-logo.png';
+  // One entity for search: the site (ATW Studio) and its author (Anjalo Wilson).
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'WebSite', '@id': home + '#site', url: home, name: 'ATW Studio',
-        alternateName: 'Anjalo Wilson', creator: { '@id': home + '#anjalo' } },
+        alternateName: 'ATW. Studio', inLanguage: 'en', publisher: { '@id': home + '#anjalo' } },
       { '@type': 'Person', '@id': home + '#anjalo', name: 'Anjalo Wilson',
-        alternateName: 'Anjalo Theophine Wilson', jobTitle: 'Business Analyst',
-        url: home, image: home + 'favicon-192x192.png',
-        sameAs: ['https://www.linkedin.com/in/anjalowilson'] }
+        alternateName: ['Anjalo Theophine Wilson', 'Anjalo T. Wilson'],
+        url: home, image: logo,
+        jobTitle: 'Product Developer, Business Intelligence & Brand Strategist',
+        worksFor: { '@type': 'Organization', '@id': home + '#studio', name: 'ATW Studio', url: home, logo },
+        sameAs: [
+          'https://www.linkedin.com/in/anjalowilson',
+          'https://clearview-platform-anjalotheophinewilson.streamlit.app/',
+          'https://careem-auto-analyst-ms3azkdx8grjenv5jj56a3.streamlit.app/'
+        ] }
     ]
   };
   return page.replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
     .replace(/<meta name="description" [^>]*>/, `<meta name="description" content="${description}">
 <link rel="canonical" href="${home}">
-<meta property="og:title" content="${title}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="ATW Studio">
+<meta property="og:title" content="${ogTitle}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${home}">
-<meta property="og:image" content="${home}atw-512.png">
+<meta property="og:image" content="${logo}">
+<meta property="og:image:width" content="512">
+<meta property="og:image:height" content="512">
+<meta property="og:image:alt" content="ATW monogram">
 <script type="application/ld+json">${JSON.stringify(graph)}</script>`);
 }
 
@@ -87,6 +101,7 @@ function publish(file, page) {
   const icons = `<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
 <link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/atw-mark.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">`;
   writeFileSync(out + '/' + file, html.replace('</head>', icons + '\n</head>'));
 }
