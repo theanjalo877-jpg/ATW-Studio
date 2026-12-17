@@ -113,6 +113,7 @@ for (const app of ['clearview', 'fleetrelay', 'careem', 'verifydesk']) {
 
 // Fail the deployment if a page would ship without a local asset or video fallback.
 for (const rule of JSON.parse(readFileSync('vercel.json')).rewrites) {
+  if (rule.destination.startsWith("https://")) continue;
   const match = rule.has?.[0].value.match(/^\(\?<([a-z]+)>([a-z|-]+)\)$/);
   const targets = match ? match[2].split('|').map(name => rule.destination.replace(':' + match[1], name)) : [rule.destination];
   for (const target of targets) {
@@ -132,3 +133,8 @@ for (const rule of JSON.parse(readFileSync('vercel.json')).redirects) {
     throw Error('Check live workspace redirect for ' + app);
   }
 }
+
+// Original VerifyDesk portal, theanjalo877-jpg/verifydesk @ 3a42096.
+// Keep API and photo URLs relative to the product host.
+publish('verifydesk.html', readFileSync('integrations/verifydesk/verifydesk.html', 'utf8'));
+copyFileSync('integrations/verifydesk/review-desk.webp', out + '/review-desk.webp');
