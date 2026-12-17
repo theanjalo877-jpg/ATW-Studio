@@ -131,7 +131,7 @@ class PortfolioTest(unittest.TestCase):
         sync = scope["sync_videos"]
         for job in sync(PROJECT, "test-only", BASE, names).values():
             self.assertTrue(job.result()[0])
-        self.assertEqual(len(names), 21)
+        self.assertEqual(len(names), 24)
         self.assertEqual(set(names), uploaded)
         self.assertEqual(http.post.call_count, len(names))
         http.head.assert_not_called()
@@ -214,9 +214,9 @@ class PortfolioTest(unittest.TestCase):
             self.assertTrue(all(job.result() == (BASE + "/" + name, True)
                                 for name, job in jobs.items()))
         http.head.assert_not_called()
-        self.assertEqual(http.post.call_count, 21)
-        self.assertEqual(http.get.call_count, 21)
-        self.assertEqual(http.get.return_value.close.call_count, 21)
+        self.assertEqual(http.post.call_count, 24)
+        self.assertEqual(http.get.call_count, 24)
+        self.assertEqual(http.get.return_value.close.call_count, 24)
         for call in http.get.call_args_list:
             self.assertEqual(call.kwargs["headers"], {"Range": "bytes=0-1", "User-Agent": "Mozilla/5.0"})
             self.assertTrue(call.kwargs["allow_redirects"])

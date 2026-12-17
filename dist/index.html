@@ -398,15 +398,46 @@
    <video class="cinema-film" data-film="loop" data-source="assets/videos/brand-hand.mp4" muted playsinline loop preload="none"></video>
   </div>
  </header>
- <figure class="automotive-showcase" aria-labelledby="automotive-title">
-  <video src="atw-automotive.mp4" poster="atw-automotive-poster.webp" autoplay muted loop playsinline preload="auto"
-   aria-label="Pearl-white G-Class in a dark architectural showroom"></video>
-  <figcaption class="automotive-caption">
-   <p class="automotive-eyebrow">ATW. AUTOMOTIVE &amp; VISUAL DIRECTION</p>
-   <h2 id="automotive-title">Monolith in Pearl</h2>
-   <p>Bespoke showroom architecture, clearcoat lighting study, and automotive motion direction.</p>
-  </figcaption>
- </figure>
+<!-- Brand reel: a curved 3D carousel of brand and concept films (After Hours and Meridian live in the gallery below). -->
+ <section class="brand-reel" id="brand-reel" data-depth="static" aria-roledescription="carousel" aria-label="Brand and concept films">
+  <div class="reel-stage">
+   <div class="reel-ring">
+    <figure class="reel-card" data-shape="wide" data-start="0" role="group" aria-roledescription="slide" aria-label="1 of 5">
+     <img class="reel-poster" src="atw-automotive-poster.webp" alt="" decoding="async" loading="lazy">
+     <video class="reel-film" data-source="atw-automotive.mp4" muted loop playsinline preload="none" aria-label="Pearl-white G-Class in a dark architectural showroom"></video>
+     <figcaption class="reel-copy"><p class="reel-eyebrow">ATW. AUTOMOTIVE &amp; VISUAL DIRECTION</p><h2>Monolith in Pearl</h2><p class="reel-desc">Bespoke showroom architecture, clearcoat lighting study, and automotive motion direction.</p></figcaption>
+    </figure>
+    <figure class="reel-card" data-shape="wide" data-start="1" data-hold="5" role="group" aria-roledescription="slide" aria-label="2 of 5">
+     <img class="reel-poster" src="qame-ritual-poster.webp" alt="" decoding="async" loading="lazy">
+     <video class="reel-film" data-source="videos/qame-ritual.mp4" muted loop playsinline preload="none" aria-label="A QAMÉ™ cup served by lamplight on a crescent-moon napkin"></video>
+     <figcaption class="reel-copy"><p class="reel-eyebrow">QAMÉ™ · COFFEE CONCEPT</p><h2>The Evening Cup</h2><p class="reel-desc">A small cup. A different mood. A moonlit coffee ritual, served by lamplight.</p><a class="reel-link" href="qame/">Explore QAMÉ™</a></figcaption>
+    </figure>
+    <figure class="reel-card" data-shape="wide" data-start="3" role="group" aria-roledescription="slide" aria-label="3 of 5">
+     <img class="reel-poster" src="buhaira-poster.webp" alt="" decoding="async" loading="lazy">
+     <video class="reel-film" data-source="videos/buhaira-cheminchery.mp4" muted loop playsinline preload="none" aria-label="Buhaira Golden Garage showroom unveil and school bus fleet film"></video>
+     <figcaption class="reel-copy"><p class="reel-eyebrow">ATW, COMMERCIAL FILM &amp; WEB ARCHITECTURE · UAE</p><h2>Buhaira Golden Garage &amp; Cheminchery.</h2><p class="reel-desc">Bespoke bilingual web platform, showroom cloth-unveil direction, and multi-vehicle visual storytelling built for an Abu Dhabi &amp; Al Ain workshop and student transport group.</p><a class="reel-link" href="https://cheminchery-website.vercel.app" target="_blank" rel="noopener noreferrer">Visit Live Platform ↗</a></figcaption>
+    </figure>
+    <figure class="reel-card" data-shape="wide" data-start="0" data-hold="7.6" role="group" aria-roledescription="slide" aria-label="4 of 5">
+     <img class="reel-poster" src="cheminchery-bus-poster.webp" alt="" decoding="async" loading="lazy">
+     <video class="reel-film" data-source="videos/cheminchery-bus.mp4" muted loop playsinline preload="none" aria-label="A toy school bus tossed into the sky lands on the road as a full-size Cheminchery school bus"></video>
+     <figcaption class="reel-copy"><p class="reel-eyebrow">CHEMINCHERY · STUDENT TRANSPORT FILM</p><h2>From palm to road.</h2><p class="reel-desc">A toy school bus tossed into the sky lands as the real fleet: a transition film for Cheminchery’s student transport service.</p><a class="reel-link" href="https://cheminchery-website.vercel.app" target="_blank" rel="noopener noreferrer">Visit Live Platform ↗</a></figcaption>
+    </figure>
+    <figure class="reel-card" data-shape="tall" data-start="0" role="group" aria-roledescription="slide" aria-label="5 of 5">
+     <img class="reel-poster" src="fab-poster.webp" alt="" decoding="async" loading="lazy">
+     <video class="reel-film" data-source="fab-preview.mp4" muted loop playsinline preload="none" aria-label="FAB Designer Studio™ reel"></video>
+     <figcaption class="reel-copy"><p class="reel-eyebrow">FAB DESIGNER STUDIO™ · STUDIO REEL</p><h2>From the first sketch to the final stitch.</h2><p class="reel-desc">Architectural and spatial design meets the atelier: sewing, training and finished pieces.</p><a class="reel-link" href="https://www.instagram.com/_fab_designer_studio/reels/" target="_blank" rel="noopener noreferrer">Explore FAB Designer Studio™ ↗</a></figcaption>
+    </figure>
+   </div>
+   <div class="reel-focus" aria-hidden="true"></div>
+   <div class="reel-caption" aria-live="polite"></div>
+   <div class="reel-cursor" aria-hidden="true"><span>Drag</span></div>
+   <div class="reel-controls">
+    <button class="reel-prev" type="button" aria-label="Previous film">←</button>
+    <button class="reel-pause" type="button" aria-label="Pause the reel" aria-pressed="false"><span aria-hidden="true">❙❙</span></button>
+    <button class="reel-next" type="button" aria-label="Next film">→</button>
+   </div>
+  </div>
+ </section>
  <div class="portal-gallery">
   <div class="portal-stage">
   <canvas class="orbit-canvas" aria-hidden="true"></canvas>
