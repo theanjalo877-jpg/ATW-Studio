@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>ATW Studio</title>
+  <defs>
+    <linearGradient id="brass" x2="1" y2=".35">
+      <stop stop-color="#c89d6c"/>
+      <stop offset=".52" stop-color="#ffedbb"/>
+      <stop offset="1" stop-color="#e6ae63"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="13" fill="#110e0c"/>
+  <path fill="url(#brass)" fill-rule="evenodd" d="M5 52v-3q4 0 6-5L26 9h4l15 35q2 5 5 5v3H30v-3q7 0 5-5l-2-5H17l-2 5q-2 5 5 5v3ZM19 35h12l-6-15Z"/>
+  <circle cx="54" cy="47.5" r="4.5" fill="#edb86c"/>
+</svg>

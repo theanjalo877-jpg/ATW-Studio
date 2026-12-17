@@ -56,13 +56,16 @@ function publish(file, page) {
       }
       return ` ${key}="${local}"`;
     }));
-  writeFileSync(out + '/' + file, html);
+  const icons = `<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64">
+<link rel="icon" href="/atw-mark.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">`;
+  writeFileSync(out + '/' + file, html.replace('</head>', icons + '\n</head>'));
 }
 
 rmSync(out, {recursive: true, force: true});
 mkdirSync(out);
 for (const file of readdirSync('dist', {recursive: true})) {
-  if (!/\.(css|js|jpg|webp|mp4|json|txt|woff2?|png|svg)$/i.test(file) || file === 'heartbeat.js') continue;
+  if (!/\.(css|js|jpg|webp|mp4|json|txt|woff2?|png|ico|svg)$/i.test(file) || file === 'heartbeat.js') continue;
   const target = out + '/' + file;
   mkdirSync(path.dirname(target), {recursive: true});
   const src = file.endsWith('.js') && existsSync('release/' + file) ? 'release/' + file : 'dist/' + file;
