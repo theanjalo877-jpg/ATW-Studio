@@ -121,3 +121,13 @@ for (const rule of JSON.parse(readFileSync('vercel.json')).rewrites) {
     }
   }
 }
+
+// A live host must point at its original workspace, never a sample walkthrough.
+for (const rule of JSON.parse(readFileSync('vercel.json')).redirects) {
+  const app = rule.has[0].value.split('.')[0];
+  const walkthrough = readFileSync(out + '/apps/' + app + '.html', 'utf8');
+  const launch = walkthrough.match(/class="cta" href="(https:\/\/[a-z0-9-]+\.streamlit\.app\/)"/);
+  if (!launch || launch[1] !== rule.destination || rule.source !== '/' || rule.permanent !== false) {
+    throw Error('Check live workspace redirect for ' + app);
+  }
+}
