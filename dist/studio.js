@@ -1353,7 +1353,7 @@ else initializeHomeLandscape();
 
     function size() {
       width = stage.clientWidth; height = stage.clientHeight;
-      ratio = ATWOptics.ratio();
+      ratio = Math.min(1.5, ATWOptics.ratio());
       dust.width = Math.round(width * ratio); dust.height = Math.round(height * ratio);
       ink.setTransform(ratio, 0, 0, ratio, 0, 0);
       wake();
@@ -1397,7 +1397,8 @@ else initializeHomeLandscape();
     function wake() { if (!frame && visible && !document.hidden) frame = ATWOptics.request(paint); }
 
     // Scroll exit: push in from 1.0 to 1.14 and draw an obsidian vignette as the hero leaves the viewport.
-    let exitFrame = 0;
+    let exitFrame = 0, exitZoom = '', exitVeil = '';
+    const veil = stage.querySelector('.hero-exit-veil');
     function queueExit() {
       if (!exitFrame) exitFrame = ATWOptics.request(exit);
     }
@@ -1406,8 +1407,11 @@ else initializeHomeLandscape();
       const box = hero.getBoundingClientRect();
       const progress = Math.max(0, Math.min(1, -box.top / Math.max(1, box.height * .9)));
       const eased = progress * progress * (3 - 2 * progress);
-      stage.style.setProperty('--exit-zoom', canAnimate() ? (1 + .14 * eased).toFixed(4) : '1');
-      stage.style.setProperty('--exit-veil', eased.toFixed(3));
+      // Write only when the value changes, and on the elements that use it, so scrolling
+      // elsewhere on the page never restyles the whole intro.
+      const zoom = canAnimate() ? (1 + .14 * eased).toFixed(4) : '1', shade = eased.toFixed(3);
+      if (zoom !== exitZoom) { exitZoom = zoom; desk.style.setProperty('--exit-zoom', zoom); }
+      if (shade !== exitVeil) { exitVeil = shade; (veil || stage).style.setProperty('--exit-veil', shade); }
     }
 
     stage.addEventListener('pointermove', event => {
@@ -1592,13 +1596,16 @@ else initializeHomeLandscape();
         p.classList.add('is-shining');
       }, index * step + 2800);
     };
+    const lit = new WeakSet();
     const watch = new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (!entry.isIntersecting) continue;
-        watch.unobserve(entry.target);
+        // The light wave only runs while the paragraph is on screen.
+        entry.target.classList.toggle('is-onscreen', entry.isIntersecting);
+        if (!entry.isIntersecting || lit.has(entry.target) || entry.intersectionRatio < .35) continue;
+        lit.add(entry.target);
         ignite(entry.target);
       }
-    }, { threshold: .35 });
+    }, { threshold: [0, .35] });
     copy.forEach(p => { p.classList.add('shine-copy'); watch.observe(p); });
   }
 }

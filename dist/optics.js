@@ -80,9 +80,25 @@ window.ATWOptics = (() => {
   function wake() {
     if (!frame && queue.size && !document.hidden) frame = requestAnimationFrame(run);
   }
+  // Adaptive resolution: if decorative scenes keep missing frames, step their
+  // pixel density down (never below 1x CSS pixels). Fast machines keep full quality.
+  let quality = 1, lastRun = 0, slowFrames = 0, lastDrop = 0;
+  function pace(now) {
+    const gap = lastRun ? now - lastRun : 0;
+    lastRun = now;
+    if (!gap || gap > 250) return;
+    slowFrames = gap > 24 ? slowFrames + 1 : Math.max(0, slowFrames - 2);
+    if (slowFrames > 45 && quality > .55 && now - lastDrop > 2500) {
+      quality = Math.max(.55, quality * .8);
+      slowFrames = 0;
+      lastDrop = now;
+      window.dispatchEvent(new Event('resize'));
+    }
+  }
   function run(now) {
     frame = 0;
-    if (document.hidden) return;
+    if (document.hidden) { lastRun = 0; return; }
+    pace(now);
     const through = next;
     for (const [id, callback] of queue) {
       if (id > through) break;
@@ -99,8 +115,8 @@ window.ATWOptics = (() => {
   }
   function cancel(id) { queue.delete(id); }
 
-  const ratio = () => Math.min(window.devicePixelRatio || 1,
-    innerWidth <= 768 || (innerWidth < innerHeight && matchMedia('(pointer: coarse)').matches) ? 1.75 : 2.5);
+  const ratio = () => Math.max(1, Math.min(window.devicePixelRatio || 1,
+    innerWidth <= 768 || (innerWidth < innerHeight && matchMedia('(pointer: coarse)').matches) ? 1.5 : 2) * quality);
   function calibrate(T, renderer) {
     renderer.toneMapping = T.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
