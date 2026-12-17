@@ -1921,19 +1921,24 @@ body[data-portfolio-page="brand"] :is(.brand-heading p,.automotive-caption p,.or
 body[data-portfolio-page="brand"] :is(.orbit-intro .orbit-copy > p,.portal-lysse .portal-story > p:not(.portal-category)) {
   font-style:italic; font-size:1.15rem;
 }
-.finale-word { display:inline-block; white-space:nowrap; }
-.finale-word > span { display:inline-block; }
-@media(prefers-reduced-motion:no-preference) {
-  body:not(.motion-paused) .orbit-finale[data-portal-active] .finale-word > span {
-    animation:finale-glyph 1.45s cubic-bezier(.2,.65,.25,1) both;
-    animation-delay:calc(var(--glyph) * 34ms);
-  }
-  @keyframes finale-glyph {
-    0% { opacity:0; filter:blur(12px); color:#bb7837; transform:translateY(.14em) scaleX(1.17); }
-    46% { opacity:1; color:#f4c879; }
-    100% { opacity:1; filter:blur(0); color:#f5f0e8; transform:none; }
-  }
+/* Keep the closing copy legible while the orbit settles behind it. */
+.portal-gallery .orbit-finale .orbit-copy {
+  position:relative;
+  isolation:isolate;
+  text-shadow:0 2px 8px #070605;
 }
+.portal-gallery .orbit-finale .orbit-copy::before {
+  content:"";
+  position:absolute;
+  inset:-1.4rem -1.5rem;
+  z-index:-1;
+  pointer-events:none;
+  background:radial-gradient(ellipse at center,#070605 45%,#070605df 67%,transparent 100%);
+}
+.portal-gallery .orbit-finale #portal-finale-heading { color:#fff6e9; }
+.portal-gallery .orbit-finale .automotive-eyebrow { color:#f3c98e; }
+.portal-gallery .orbit-finale :is(.brand-directory a,.portal-link) { color:#f1d1a6; }
+.portal-gallery .orbit-finale .atw-rights { color:#c8bfb4; }
 @media(max-width:768px) {
   body[data-portfolio-page="home"] :is(.skills-showcase,.work-index,.hero-copy) { padding-bottom:max(115px,6vw); }
   body[data-portfolio-page="home"] :is(.skills-lead,.skills-craft,.skills-pillar > p:not(.skills-index),.work-index-grid p) {
@@ -1954,8 +1959,8 @@ body[data-portfolio-page="brand"] :is(.orbit-intro .orbit-copy > p,.portal-lysse
     padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
   }
   .portal-gallery .orbit-finale {
-    min-height:100dvh; align-items:center;
-    padding-top:35svh; padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
+    min-height:0; align-items:end;
+    padding-top:min(27svh,calc(100svh - 24rem)); padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
   }
   .portal-gallery .portal-fab .portal-scene {
     padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));

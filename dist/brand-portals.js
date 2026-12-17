@@ -27,22 +27,6 @@
   let onScreen = false;
   let previewTimer, hoverTimer, hovered=-1, orbit, orbitRequested=false;
   const heroStations=stations.slice(1,-1);
-  const finaleTitle=stations.at(-1).element.querySelector('h2');
-  const title=finaleTitle.textContent.trim();
-  finaleTitle.setAttribute('aria-label',title);
-  let letter=0;
-  finaleTitle.replaceChildren(...title.split(' ').flatMap((word,index)=>{
-    const span=document.createElement('span');
-    span.className='finale-word';
-    span.setAttribute('aria-hidden','true');
-    for(const char of word){
-      const glyph=document.createElement('span');
-      glyph.textContent=char;
-      glyph.style.setProperty('--glyph',letter++);
-      span.append(glyph);
-    }
-    return index?[' ',span]:[span];
-  }));
   function hoverStone(index){
     clearTimeout(hoverTimer);
     if(index<0){hovered=-1;wake();return;}
@@ -179,13 +163,15 @@
       currentProgress += (targetProgress - currentProgress) * (1 - Math.pow(1-.06,dt/(1000/60))); // lerp 0.06 per 60 Hz frame
     }
 
-    let index=stops.findIndex((boundary,i)=>i>0&&currentProgress<boundary)-1;
+    // On phones the text follows the thumb while the camera eases independently.
+    const stationProgress = mobile.matches ? targetProgress : currentProgress;
+    let index=stops.findIndex((boundary,i)=>i>0&&stationProgress<boundary)-1;
     if(index<0)index=stations.length-1;
     const station=hovered>=0?heroStations[hovered]:stations[index];
     const left = index === 0 ? 1 : clamp((currentProgress - stops[index] - .012) / .019);
     const right = index === stations.length - 1 ? 1 : clamp((stops[index + 1] - currentProgress - .012) / .019);
-    const fade = hovered >= 0 || !animated ? 1 : Math.min(left, right);
-    const near=hovered>=0||Math.abs(currentProgress-station.center)<=.22;
+    const fade = mobile.matches || index === stations.length - 1 || hovered >= 0 || !animated ? 1 : Math.min(left, right);
+    const near=hovered>=0||Math.abs(stationProgress-station.center)<=.22;
     select(onScreen && !document.hidden && near && fade > 0 ? station : undefined);
     if (active) {
       if (focusStation === station) {
@@ -219,8 +205,8 @@
       active.element.dispatchEvent(previewFrame);
     }
     if(orbit&&onScreen&&!document.hidden){
-      if (!active?.video || currentProgress !== targetProgress ||
-          !ATWOptics.prioritiseVideo() || now - lastOrbit >= 65) {
+      const interval = active?.video && ATWOptics.prioritiseVideo() ? 65 : mobile.matches ? 31 : 0;
+      if (now - lastOrbit >= interval) {
         orbit(now,currentProgress,index,hovered,animated);
         lastOrbit = now;
       }

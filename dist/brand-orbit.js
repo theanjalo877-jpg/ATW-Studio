@@ -326,7 +326,7 @@ function createBrandOrbit(T, stage, centers, onHover, onChoose) {
     const distance=(13.2-zoom*2.1)*portraitFit;
     camera.position.set(Math.sin(angle)*distance,3.45+cursor.y*.72,Math.cos(angle)*distance);
     camera.lookAt(0,portrait?-.25:-.1,0);
-    if(portrait)camera.translateY(-2.7+finale*1.25);
+    if(portrait)camera.translateY(-2.7-finale*.65);
     else camera.translateX(-1.35+3*T.MathUtils.smoothstep(progress,.045,.20)+.35*T.MathUtils.smoothstep(progress,.9,1));
     camera.updateMatrixWorld();
     // Weightless levitation shared by the figure and the halo, with breathing and head poise.
