@@ -106,7 +106,8 @@ for (const app of ['clearview', 'fleetrelay', 'careem', 'verifydesk']) {
   const page = experience('apps')
     .replace(/<!-- app:(\w+) -->([\s\S]*?)<!-- \/app -->/g, (_, key, block) => key === app ? block : '')
     .replace('data-product="clearview"', `data-product="${app}" data-app="${app}"`);
-  if (!page.includes(`https://${app}-`) || !page.includes('class="tn"')) throw Error('Missing product ' + app);
+  const hostPrefix = app === "careem" ? "careemautoanalyst" : app;
+  if (!page.includes(`https://${hostPrefix}-`) || !page.includes('class="tn"')) throw Error('Missing product ' + app);
   publish(`apps/${app}.html`, page);
 }
 

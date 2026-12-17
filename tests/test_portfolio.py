@@ -53,7 +53,9 @@ class PortfolioTest(unittest.TestCase):
             self.assertIn(f'href="{url}"', web)
             _, page = render({"work": app} if app == "pulse" else {"app": app})
             self.assertIn(f'id="official-site" href="{url}"', page)
-            if app != "pulse":
+            if app == "careem":
+                self.assertEqual(page.count('href="https://careemautoanalyst-anjalowilson.streamlit.app/"'), 2)
+            elif app != "pulse":
                 self.assertIn(f'href="https://{app}-', page)
 
     def test_missing_release_directory(self):

@@ -5,12 +5,12 @@
   "buildCommand": "node scripts/vercel-build.mjs",
   "outputDirectory": "vercel-public",
   "redirects": [
+    {"source": "/", "has": [{"type": "host", "value": "careem.anjalowilson.com"}], "destination": "https://careemautoanalyst-anjalowilson.streamlit.app/", "permanent": false},
     {"source": "/", "has": [{"type": "host", "value": "clearview.anjalowilson.com"}], "destination": "https://clearview-platform-anjalotheophinewilson.streamlit.app/", "permanent": false},
     {"source": "/", "has": [{"type": "host", "value": "fleetrelay.anjalowilson.com"}], "destination": "https://fleetrelay-anjalowilson.streamlit.app/", "permanent": false},
     {"source": "/", "has": [{"type": "host", "value": "verifydesk.anjalowilson.com"}], "destination": "https://verifydesk-anjalowilson.streamlit.app/", "permanent": false}
   ],
   "rewrites": [
-    {"source": "/", "has": [{"type": "host", "value": "careem.anjalowilson.com"}], "destination": "/apps/careem.html"},
     {"source": "/", "has": [{"type": "host", "value": "pulse.anjalowilson.com"}], "destination": "/pulse.html"},
     {"source": "/", "has": [{"type": "query", "key": "app", "value": "(clearview|careem|fleetrelay|verifydesk)"}], "destination": "/apps/index.html"},
     {"source": "/", "has": [{"type": "query", "key": "experience", "value": "(meridian|emirati)"}], "destination": "/meridian/index.html"},
