@@ -4,6 +4,10 @@
 User-agent: Googlebot
 Allow: /
 
+# Icons and images, so the ATW logo shows beside the site in search results.
+User-agent: Googlebot-Image
+Allow: /
+
 User-agent: Bingbot
 Allow: /
 

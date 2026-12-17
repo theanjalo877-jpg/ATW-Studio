@@ -56,7 +56,8 @@ function homeMetadata(page) {
         alternateName: 'Anjalo Wilson', creator: { '@id': home + '#anjalo' } },
       { '@type': 'Person', '@id': home + '#anjalo', name: 'Anjalo Wilson',
         alternateName: 'Anjalo Theophine Wilson', jobTitle: 'Business Analyst',
-        url: home, sameAs: ['https://www.linkedin.com/in/anjalowilson'] }
+        url: home, image: home + 'favicon-192x192.png',
+        sameAs: ['https://www.linkedin.com/in/anjalowilson'] }
     ]
   };
   return page.replace(/<title>.*?<\/title>/, `<title>${title}</title>`)
@@ -82,10 +83,11 @@ function publish(file, page) {
       }
       return ` ${key}="${local}"`;
     }));
-  const icons = `<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64">
-<link rel="icon" href="/atw-192.png" type="image/png" sizes="192x192">
-<link rel="icon" href="/atw-512.png" type="image/png" sizes="512x512">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">`;
+  // Icons are built from logo.png by scripts/make_icons.py.
+  const icons = `<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon-192x192.png">
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">`;
   writeFileSync(out + '/' + file, html.replace('</head>', icons + '\n</head>'));
 }
 
