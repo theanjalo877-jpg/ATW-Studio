@@ -1552,3 +1552,53 @@ else initializeHomeLandscape();
     new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; if (inView) wake(); }).observe(stage);
   }
 }
+
+// Shining descriptions: each letter lights up once as the copy comes into view, then a slow light wave keeps passing through it.
+{
+  const copy = document.querySelectorAll('.skills-lead,.skills-craft,.skills-pillar > p,.work-index-grid p');
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  if (copy.length && !still.matches && 'IntersectionObserver' in window) {
+    const ignite = p => {
+      const text = p.textContent;
+      const letters = document.createElement('span');
+      letters.className = 'shine-letters';
+      letters.setAttribute('aria-hidden', 'true');
+      const total = text.replace(/\s/g, '').length;
+      const step = Math.min(38, 3600 / Math.max(total, 1));
+      let index = 0;
+      for (const part of text.split(/(\s+)/)) {
+        if (!part) continue;
+        if (/^\s+$/.test(part)) { letters.append(part); continue; }
+        const word = document.createElement('span');
+        word.className = 'shine-word';
+        for (const character of part) {
+          const letter = document.createElement('span');
+          letter.className = 'shine-letter';
+          letter.textContent = character;
+          letter.style.animationDelay = Math.round(index++ * step) + 'ms';
+          word.append(letter);
+        }
+        letters.append(word);
+      }
+      const spoken = document.createElement('span');
+      spoken.className = 'shine-spoken';
+      spoken.textContent = text;
+      p.replaceChildren(spoken, letters);
+      p.classList.add('is-igniting');
+      // Once every letter has lit, hand back plain text so the continuous wave costs one layer, not hundreds.
+      setTimeout(() => {
+        p.textContent = text;
+        p.classList.remove('is-igniting');
+        p.classList.add('is-shining');
+      }, index * step + 2800);
+    };
+    const watch = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        watch.unobserve(entry.target);
+        ignite(entry.target);
+      }
+    }, { threshold: .35 });
+    copy.forEach(p => { p.classList.add('shine-copy'); watch.observe(p); });
+  }
+}

@@ -2201,3 +2201,41 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
  }
  @keyframes pearl-sweep{0%,45%{background-position:100% 0}90%,100%{background-position:0 0}}
 }
+
+/* Shining descriptions on the home skills and category sections. */
+:is(.skills-lead,.skills-craft,.skills-pillar > p,.work-index-grid p) {
+  color:#fbfdff;
+  text-shadow:0 1px 2px rgba(2,10,20,.55),0 0 18px rgba(2,12,24,.45);
+}
+.shine-copy:not(.is-igniting):not(.is-shining) { opacity:0; }
+.shine-spoken {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap;
+}
+.shine-word { display:inline-block; white-space:nowrap; }
+.shine-letter {
+  display:inline-block; opacity:0;
+  animation:shine-letter 2.6s cubic-bezier(.33,.0,.2,1) both;
+}
+@keyframes shine-letter {
+  0% { opacity:0; filter:blur(4px); transform:translateY(.18em); }
+  45% { opacity:1; filter:blur(0); color:#fff;
+        text-shadow:0 0 5px rgba(255,255,255,.7),0 0 14px rgba(225,240,255,.5); }
+  100% { opacity:1; filter:blur(0); transform:none; color:#fbfdff;
+         text-shadow:0 1px 2px rgba(2,10,20,.55),0 0 18px rgba(2,12,24,.45); }
+}
+.shine-copy.is-shining {
+  color:#fff;
+  text-shadow:0 1px 2px rgba(2,10,20,.55),0 0 18px rgba(2,12,24,.45),0 0 10px rgba(235,245,255,.18);
+  -webkit-mask-image:linear-gradient(105deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.9) 36%,#000 47% 53%,rgba(0,0,0,.9) 64%,rgba(0,0,0,.9) 100%);
+  mask-image:linear-gradient(105deg,rgba(0,0,0,.9) 0%,rgba(0,0,0,.9) 36%,#000 47% 53%,rgba(0,0,0,.9) 64%,rgba(0,0,0,.9) 100%);
+  -webkit-mask-size:260% 100%; mask-size:260% 100%;
+  animation:shine-wave 16s ease-in-out infinite alternate;
+}
+@keyframes shine-wave {
+  0% { -webkit-mask-position:100% 0; mask-position:100% 0; }
+  100% { -webkit-mask-position:0% 0; mask-position:0% 0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .shine-copy { opacity:1 !important; }
+  .shine-copy.is-shining { animation:none; }
+}
