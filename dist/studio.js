@@ -1462,7 +1462,7 @@ else initializeHomeLandscape();
       ['copy', 'p,.portal-story,.web-copy,.tesseract-copy,.orbit-copy,.showcase-copy,li'],
       ['media', page === 'brand' ? 'img' : 'img,video']
     ];
-    const skip = 'nav,button,.studio-hud,.office-hero,[data-maison-reveal],.web-word,.web-letter,.qame-story,.atelier-copy,.fab-copy,.brand-heading-art,[aria-hidden="true"]';
+    const skip = 'nav,button,.studio-hud,.office-hero,[data-maison-reveal],.web-word,.web-letter,.qame-story,.atelier-copy,.fab-copy,.brand-heading-art,[data-kinetic],[aria-hidden="true"]';
     const items = [];
     const pinned = node => {
       for (let el = node; el && el !== body; el = el.parentElement) {
@@ -1967,4 +1967,82 @@ else initializeHomeLandscape();
 {
   const ring = document.querySelector('.client-ring');
   if (ring) new IntersectionObserver(([entry]) => ring.classList.toggle('is-asleep', !entry.isIntersecting)).observe(ring);
+}
+
+// Services + products: reveal, kinetic titles, spring tilt, rim glow, magnetic arrows.
+{
+  const offer = document.querySelector('.studio-offer');
+  if (offer) {
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    new IntersectionObserver(([e]) => offer.classList.toggle('is-live', e.isIntersecting), { rootMargin: '10% 0px' }).observe(offer);
+    const reveal = new IntersectionObserver(entries => {
+      for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); reveal.unobserve(e.target); }
+    }, { threshold: .18 });
+    offer.querySelectorAll('[data-kinetic]').forEach(el => reveal.observe(el));
+    offer.querySelectorAll('.offer-card').forEach((el, i) => el.style.setProperty('--d', i));
+    offer.querySelectorAll('.mono').forEach((el, i) => { el.style.setProperty('--d', i); el.firstElementChild.style.setProperty('--d', i); });
+
+    // Titles split into letters so hover can open their spacing with transforms alone.
+    for (const h of offer.querySelectorAll('.offer-card h3')) {
+      const text = h.textContent; let k = 0;
+      h.setAttribute('aria-label', text);
+      h.innerHTML = text.split(' ').map(word => `<span class="kw" aria-hidden="true">${[...word].map(ch => `<span class="kc" style="--k:${k++}">${ch.replace(/&/, '&amp;')}</span>`).join('')}</span>`).join(' ');
+    }
+
+    if (!still && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+      const items = [
+        ...[...offer.querySelectorAll('.offer-card')].map(el => ({ el, tilt: 7, persp: 1000, spot: el.querySelector('.oc-spot'), sheen: el.querySelector('.oc-sheen'), link: el.querySelector('a'), arrow: el.querySelector('a span') })),
+        ...[...offer.querySelectorAll('.mono-card')].map(el => ({ el, tilt: 11, persp: 800, spot: el.querySelector('.oc-spot') }))
+      ];
+      for (const it of items) Object.assign(it, { rx: 0, ry: 0, vx: 0, vy: 0, tx: 0, ty: 0, ax: 0, ay: 0, aw: 0, gx: 0, gy: 0, gw: 0, hot: false });
+      let raf = 0, last = 0;
+      const step = now => {
+        const dt = Math.min(2.5, (now - (last || now)) / 16.67); last = now;
+        let busy = false;
+        for (const it of items) {
+          // Damped spring: a little overshoot, then settles.
+          it.vx = (it.vx + (it.tx - it.rx) * .085 * dt) * Math.pow(.8, dt);
+          it.vy = (it.vy + (it.ty - it.ry) * .085 * dt) * Math.pow(.8, dt);
+          it.rx += it.vx * dt; it.ry += it.vy * dt;
+          const f = 1 - Math.pow(.82, dt);
+          it.ax += (it.gx - it.ax) * f; it.ay += (it.gy - it.ay) * f; it.aw += (it.gw - it.aw) * f;
+          const moving = Math.abs(it.tx - it.rx) + Math.abs(it.ty - it.ry) + Math.abs(it.vx) + Math.abs(it.vy) > .01
+            || Math.abs(it.gx - it.ax) + Math.abs(it.gy - it.ay) + Math.abs(it.gw - it.aw) > .05;
+          if (!moving && !it.hot) {
+            if (it.painted) { it.el.style.transform = ''; if (it.link) { it.link.style.transform = ''; it.arrow.style.transform = ''; } it.painted = false; }
+            continue;
+          }
+          busy = busy || moving;
+          it.painted = true;
+          it.el.style.transform = `perspective(${it.persp}px) rotateX(${it.rx.toFixed(2)}deg) rotateY(${it.ry.toFixed(2)}deg)`;
+          if (it.link) {
+            it.link.style.transform = `translate3d(${it.ax.toFixed(1)}px,${it.ay.toFixed(1)}px,0)`;
+            it.arrow.style.transform = `translate3d(${it.aw.toFixed(1)}px,0,0)`;
+          }
+        }
+        raf = busy ? requestAnimationFrame(step) : 0;
+        if (!raf) last = 0;
+      };
+      const kick = () => { if (!raf) raf = requestAnimationFrame(step); };
+      for (const it of items) {
+        it.el.addEventListener('pointerenter', () => { it.box = it.el.getBoundingClientRect(); it.hot = true; it.el.classList.add('is-hot'); kick(); });
+        it.el.addEventListener('pointermove', e => {
+          const b = it.box || (it.box = it.el.getBoundingClientRect());
+          const x = e.clientX - b.left, y = e.clientY - b.top;
+          it.ty = (x / b.width - .5) * it.tilt; it.tx = -(y / b.height - .5) * it.tilt * .8;
+          it.spot.style.setProperty('--sx', `${x.toFixed(0)}px`); it.spot.style.setProperty('--sy', `${y.toFixed(0)}px`);
+          if (it.sheen) { it.sheen.style.setProperty('--sx', `${x.toFixed(0)}px`); it.sheen.style.setProperty('--sy', `${y.toFixed(0)}px`); }
+          if (it.link) {
+            const l = it.link.getBoundingClientRect();
+            const dx = e.clientX - (l.left + l.width / 2), dy = e.clientY - (l.top + l.height / 2);
+            const pull = Math.max(0, 1 - Math.hypot(dx, dy) / 140);
+            it.gx = Math.max(-9, Math.min(9, dx * .16 * pull)); it.gy = Math.max(-5, Math.min(5, dy * .22 * pull)); it.gw = 7 * pull;
+          }
+          kick();
+        });
+        it.el.addEventListener('pointerleave', () => { it.hot = false; it.box = null; it.tx = it.ty = it.gx = it.gy = it.gw = 0; it.el.classList.remove('is-hot'); kick(); });
+      }
+      addEventListener('scroll', () => { for (const it of items) it.box = null; }, { passive: true });
+    }
+  }
 }
