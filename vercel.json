@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "",
-  "buildCommand": "node scripts/vercel-build.mjs",
+  "buildCommand": "node scripts/vercel-build.mjs && node scripts/verify-build.mjs",
   "outputDirectory": "vercel-public",
   "rewrites": [
     {"source": "/", "has": [{"type": "host", "value": "careem.anjalowilson.com"}], "destination": "/live/careem.html"},

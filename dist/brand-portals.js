@@ -45,8 +45,13 @@
       orbit=createBrandOrbit(window.THREE,stage,heroStations.map(station=>({
         center:station.center,name:station.element.querySelector('[data-brand-name], h2').textContent.trim(),
       })),hoverStone,chooseStone);
+      gallery.dataset.orbit='ready';
       wake();
-    }).catch(()=>{ /* Editorial stations and links still work without WebGL. */ });
+    }).catch(error=>{
+      // Editorial stations and links still work without WebGL; scripts/verify-build.mjs reads this state.
+      gallery.dataset.orbit='failed';
+      console.warn('Brand orbit unavailable:',error);
+    });
   }
   const loaded = new WeakSet();
   function manageVideo(video, inView) {

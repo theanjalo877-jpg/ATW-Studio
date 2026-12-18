@@ -1,7 +1,7 @@
 name: Portfolio checks
 on:
   push:
-    paths: ['app.py', 'dist/**', 'release/**', 'tests/**', 'scripts/build.mjs', '.github/workflows/portfolio-check.yml']
+    paths: ['app.py', 'dist/**', 'release/**', 'tests/**', 'scripts/**', 'vercel.json', 'package.json', '.github/workflows/portfolio-check.yml']
   pull_request:
 permissions:
   contents: read
@@ -30,3 +30,16 @@ jobs:
       - run: python3 tests/browser_smoke.py ${{ matrix.shard }} 4
       - if: matrix.shard == 2
         run: python3 tests/media_smoke.py
+  release-guard:
+    # The same build Vercel runs, then the brand-page guard in headless Chromium:
+    # films present, halo orbit starts with no runtime errors, every orbit station titled,
+    # closing block clear of the orbit at 1440x900 and 390x844.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - run: npm install --no-save playwright@1.55.0
+      - run: npx playwright install --with-deps chromium
+      - run: npm run verify:browser

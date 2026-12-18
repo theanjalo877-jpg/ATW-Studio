@@ -1,0 +1,9 @@
+{
+  "name": "atw-studio",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/vercel-build.mjs && node scripts/verify-build.mjs",
+    "verify": "node scripts/verify-build.mjs",
+    "verify:browser": "node scripts/vercel-build.mjs && node scripts/verify-build.mjs --browser"
+  }
+}
