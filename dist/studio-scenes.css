@@ -258,3 +258,13 @@ body.portfolio {
    and clear of the figure. */
 .portfolio .hero .hero-copy .hero-tagline { font-size:clamp(1rem,1.45cqw,1.5rem); line-height:1.25; letter-spacing:-.01em; }
 @media(max-width:700px) { .portfolio .hero .hero-copy .hero-tagline { font-size:clamp(.98rem,4.3cqw,1.15rem); } }
+/* Phones: the hero turns transparent below the office scene, so the scroll-zoom
+   landscape starts behind the hero copy instead of a dark gap. */
+@media(max-width:700px) {
+  .portfolio[data-portfolio-page="home"] .hero { background:transparent; }
+  .portfolio .hero .stage { background:linear-gradient(#110e0c calc(46px + 80vw),transparent calc(46px + 100vw)); }
+  .portfolio .hero .hero-bottom { text-shadow:0 1px 12px #000c; padding-bottom:28px; }
+  body[data-portfolio-page="home"] .hero .hero-copy { padding-bottom:0; }
+  /* The exit veil dims only the office scene, never the landscape behind the copy. */
+  .portfolio .hero .hero-exit-veil { -webkit-mask-image:linear-gradient(black calc(46px + 80vw),transparent calc(46px + 100vw)); mask-image:linear-gradient(black calc(46px + 80vw),transparent calc(46px + 100vw)); }
+}

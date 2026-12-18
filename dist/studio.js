@@ -875,6 +875,7 @@ function mountLandscapeFallback(canvas) {
   const context = canvas?.getContext('2d', {alpha:false});
   if (context) {
     const hero = document.querySelector('.hero');
+    const phoneLayout = matchMedia('(max-width:700px)');
     const ecosystem = document.getElementById('ecosystem');
     const categories = document.getElementById('categories');
     const artwork = document.getElementById('home-landscape-art');
@@ -921,7 +922,9 @@ function mountLandscapeFallback(canvas) {
       const y = scrollY;
       // Align visual act breaks to the content even when the mobile sections wrap.
       const top = element => element.getBoundingClientRect().top + y;
-      const start = top(hero) + hero.offsetHeight;
+      // On phones the hero copy sits below the office scene, so the landscape rises behind it.
+      const copy = phoneLayout.matches && hero.querySelector('.hero-bottom');
+      const start = copy ? top(copy) : top(hero) + hero.offsetHeight;
       const end = document.documentElement.scrollHeight - innerHeight;
       anchors = [start, top(ecosystem), top(categories), end];
       wake();
@@ -1211,7 +1214,9 @@ function mountLandscape3D(canvas, T) {
   let painted = false;
 
   function measure() {
-    bounds = [hero.getBoundingClientRect().bottom + scrollY,
+    // On phones the hero copy sits below the office scene, so the landscape rises behind it.
+    const copy = matchMedia('(max-width:700px)').matches && hero.querySelector('.hero-bottom');
+    bounds = [(copy ? copy.getBoundingClientRect().top : hero.getBoundingClientRect().bottom) + scrollY,
       ...chapters.map(element=>element.getBoundingClientRect().top + scrollY),
       document.documentElement.scrollHeight - innerHeight];
     wake();
