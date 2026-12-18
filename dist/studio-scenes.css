@@ -246,3 +246,15 @@ body.portfolio {
   transition:opacity .6s ease;
 }
 .showcase-art:has(.is-rendered) > img { opacity:0; }
+/* Phones: a larger, cropped office scene on top with the hero copy below it, so the
+   lamp-lit ATW mark reads clearly and the copy never sits over the picture. */
+@media(max-width:700px) {
+  .portfolio .hero .stage { container-type:inline-size; height:auto; min-height:0; max-height:none; padding-top:calc(46px + 94cqw); }
+  .portfolio .hero .office-shot { width:178cqw; top:46px; mask-image:linear-gradient(transparent,black 9%,black 80%,transparent 93%); }
+  .portfolio .hero .stage > .studio-hud { inset:8px 2% auto; }
+  .portfolio .hero .hero-bottom { position:relative; bottom:auto; padding-top:10px; background:none; }
+}
+/* The hero tagline is a three-part line; a quieter size keeps it on one line on desktop
+   and clear of the figure. */
+.portfolio .hero .hero-copy .hero-tagline { font-size:clamp(1rem,1.45cqw,1.5rem); line-height:1.25; letter-spacing:-.01em; }
+@media(max-width:700px) { .portfolio .hero .hero-copy .hero-tagline { font-size:clamp(.98rem,4.3cqw,1.15rem); } }
