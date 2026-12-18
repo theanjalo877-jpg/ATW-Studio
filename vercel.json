@@ -4,6 +4,7 @@
   "installCommand": "",
   "buildCommand": "node scripts/vercel-build.mjs && node scripts/verify-build.mjs",
   "outputDirectory": "vercel-public",
+  "git": {"deploymentEnabled": {"claude/**": false}},
   "rewrites": [
     {"source": "/", "has": [{"type": "host", "value": "careem.anjalowilson.com"}], "destination": "/live/careem.html"},
     {"source": "/", "has": [{"type": "host", "value": "clearview.anjalowilson.com"}], "destination": "/live/clearview.html"},
