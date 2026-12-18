@@ -2593,7 +2593,7 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
 /* ATW monogram at the centre of the ring. It counter-turns so it always faces the viewer; plates pass in front of it. */
 .client-core { position:absolute; left:50%; top:50%; width:calc(var(--cw) * .8); margin:0; pointer-events:none;
   transform:translate(-50%,-50%) translateY(var(--core-y)) rotateY(0deg) rotateX(8deg); animation:client-core 46s linear infinite; }
-.client-stage { --core-y:0px; }
+.client-stage { --core-y:calc(var(--ch) * -.5); }
 .client-core img { display:block; width:100%; height:auto; filter:drop-shadow(0 0 18px rgba(229,185,118,.28)); }
 @keyframes client-core { from { transform:translate(-50%,-50%) translateY(var(--core-y)) rotateY(0deg) rotateX(8deg); } to { transform:translate(-50%,-50%) translateY(var(--core-y)) rotateY(360deg) rotateX(8deg); } }
 @media(prefers-reduced-motion:reduce) { .client-core { display:none; } }
