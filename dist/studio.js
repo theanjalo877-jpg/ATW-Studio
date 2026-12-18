@@ -207,7 +207,13 @@ document.querySelectorAll('.project, .build-bay').forEach(project => projectObse
       heading.textContent = project ? 'Discuss your project' : 'Email Anjalo';
       message.textContent = project ? 'Tell me about your business, what you need, and when you’d like to launch.' : 'Copy the address or open a new message in Gmail.';
       composeUrl.searchParams.set('su', project ? 'ATW Studio project consultation' : 'Hello from ATW Studio');
-      if (project) composeUrl.searchParams.set('body','Hi Anjalo,\n\nBusiness or project:\nWhat I would like to build or improve:\nIdeal launch date:\nLinks or references:\n\nThanks,');
+      const service = link.dataset.service;
+      if (service) {
+        heading.textContent = service;
+        message.textContent = `Tell me about your business and what you need from ${service.toLowerCase()}. I’ll reply with a clear proposal.`;
+        composeUrl.searchParams.set('su', `ATW Studio · ${service} proposal`);
+      }
+      if (project) composeUrl.searchParams.set('body',`Hi Anjalo,\n\n${service ? 'Service: ' + service + '\n' : ''}Business or project:\nWhat I would like to build or improve:\nIdeal launch date:\nLinks or references:\n\nThanks,`);
       else composeUrl.searchParams.delete('body');
       compose.href = composeUrl.href;
       status.textContent = '';
@@ -1955,4 +1961,10 @@ else initializeHomeLandscape();
     scrollTurn = first.turn; zoom = first.zoom;
     layout();
   }
+}
+
+// Client ring: rests while offscreen so it costs nothing out of view.
+{
+  const ring = document.querySelector('.client-ring');
+  if (ring) new IntersectionObserver(([entry]) => ring.classList.toggle('is-asleep', !entry.isIntersecting)).observe(ring);
 }
