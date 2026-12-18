@@ -1921,22 +1921,24 @@ body[data-portfolio-page="brand"] :is(.brand-heading p,.automotive-caption p,.or
 body[data-portfolio-page="brand"] :is(.orbit-intro .orbit-copy > p,.portal-lysse .portal-story > p:not(.portal-category)) {
   font-style:italic; font-size:1.15rem;
 }
-/* The closing chapter follows the sticky orbit in normal document flow. */
-.brand-closing {
+/* Keep the closing copy legible while the orbit settles behind it. */
+.portal-gallery .orbit-finale .orbit-copy {
   position:relative;
   isolation:isolate;
-  z-index:1;
-  background:#070605;
-  color:#fff6e9;
-  justify-items:center;
-  padding:clamp(3rem, 8vw, 7rem) max(1.25rem, 6vw) calc(120px + env(safe-area-inset-bottom, 0px));
+  text-shadow:0 2px 8px #070605;
 }
-.brand-closing .orbit-copy { width:100%; max-width:44rem; text-shadow:none; }
-.brand-closing #portal-finale-heading { color:#fff6e9; margin-bottom:.65em; }
-.brand-closing .automotive-eyebrow { color:#f3c98e; margin-inline:auto; }
-.brand-closing .brand-directory { justify-content:center; }
-.brand-closing :is(.brand-directory a,.portal-link) { color:#f1d1a6; }
-.brand-closing .atw-rights { display:block; color:#c8bfb4; margin-top:1.1rem; }
+.portal-gallery .orbit-finale .orbit-copy::before {
+  content:"";
+  position:absolute;
+  inset:-1.4rem -1.5rem;
+  z-index:-1;
+  pointer-events:none;
+  background:radial-gradient(ellipse at center,#070605 45%,#070605df 67%,transparent 100%);
+}
+.portal-gallery .orbit-finale #portal-finale-heading { color:#fff6e9; }
+.portal-gallery .orbit-finale .automotive-eyebrow { color:#f3c98e; }
+.portal-gallery .orbit-finale :is(.brand-directory a,.portal-link) { color:#f1d1a6; }
+.portal-gallery .orbit-finale .atw-rights { color:#c8bfb4; }
 @media(max-width:768px) {
   body[data-portfolio-page="home"] :is(.skills-showcase,.work-index,.hero-copy) { padding-bottom:max(115px,6vw); }
   body[data-portfolio-page="home"] :is(.skills-lead,.skills-craft,.skills-pillar > p:not(.skills-index),.work-index-grid p) {
@@ -1955,6 +1957,10 @@ body[data-portfolio-page="brand"] :is(.orbit-intro .orbit-copy > p,.portal-lysse
   body[data-portfolio-page="brand"] .automotive-showcase::after { display:none; }
   .portal-gallery .portal-scene {
     padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
+  }
+  .portal-gallery .orbit-finale {
+    min-height:0; align-items:end;
+    padding-top:min(27svh,calc(100svh - 24rem)); padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
   }
   .portal-gallery .portal-fab .portal-scene {
     padding-bottom:calc(115px + env(safe-area-inset-bottom,0px));
@@ -2043,7 +2049,7 @@ body[data-portfolio-page="brand"] :is(.portal-link,.brand-directory a,.portal-re
   padding:.36rem 0; color:#eac184; font:600 .91rem/1.3 var(--maison-serif);
 }
 .brand-directory a:is(:hover,:focus-visible) { color:#fff2d4; }
-.brand-closing .brand-directory { margin-bottom:.5rem; }
+.orbit-finale .brand-directory { margin-bottom:.5rem; }
 .portal-gallery :is(.portal-fab,.portal-qame) .portal-scene {
   box-sizing:border-box; width:max(43%,min(36rem,100%));
   max-height:var(--scene-height); overflow-y:auto;
@@ -2117,8 +2123,8 @@ body[data-portfolio-page="home"] .closing-brand {
     justify-self:center; width:min(79vw,calc(clamp(7rem,37svh,22rem) * 3 / 4.2));
   }
   .portal-gallery .portal-lysse .portal-aperture { height:min(35svh,70vh); }
-  .brand-closing .brand-directory { justify-content:center; gap:.05rem .65rem; }
-  .brand-closing .brand-directory a { font-size:.82rem; }
+  .orbit-finale .brand-directory { justify-content:center; gap:.05rem .65rem; }
+  .orbit-finale .brand-directory a { font-size:.82rem; }
   body[data-portfolio-page="home"] .closing-film { grid-template-columns:minmax(0,1fr); }
   body[data-portfolio-page="home"] .closing-shot { position:relative; min-height:max(47svh,15rem); z-index:-1; }
   body[data-portfolio-page="home"] .closing-shot video {
