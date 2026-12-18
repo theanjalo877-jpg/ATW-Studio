@@ -2393,6 +2393,8 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
   font:600 .82rem/1 var(--maison-serif); letter-spacing:.06em; color:#f1d9ae;
 }
 .client-logo.is-dim { opacity:.35; }
+.client-logo.client-tile { width:52px; height:52px; padding:3px; border-radius:11px; background:#fff; box-shadow:0 0 0 1px rgba(232,190,109,.5); }
+.client-logo.client-tile img { border-radius:8px; }
 /* Client wordmarks. */
 .client-face .wm-korintos {
   display:flex; align-items:center; gap:.55rem; font:600 clamp(1.02rem,1.45vw,1.28rem)/1 var(--maison-serif); letter-spacing:.32em; padding-left:.32em;
@@ -2452,6 +2454,7 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
 @media(max-width:620px) {
   .client-stage { --cw:176px; perspective:900px; }
   .client-logo { width:30px; height:30px; }
+  .client-logo.client-tile { width:40px; height:40px; }
   .client-initials { font-size:.7rem; border-radius:9px; }
   .client-face { padding:.7rem .75rem; }
   .client-face > span:not(.client-logo) { font-size:.56rem; letter-spacing:.05em; }
