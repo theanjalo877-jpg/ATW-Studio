@@ -16,7 +16,9 @@ errors = []
 
 with sync_playwright() as engine:
     browser = engine.chromium.launch(channel="chrome")
-    for width, height, dpr, cap in [(360, 800, 3, 1.75), (1536, 864, 2.5, 2.5)]:
+    # 3D scenes cap pixel density at 1.5x on phones and 2x on desktop (optics.js), and may step
+    # it down to no less than 1x when frames run slow, as they can on a CI machine.
+    for width, height, dpr, cap in [(360, 800, 3, 1.5), (1536, 864, 2.5, 2)]:
         context = browser.new_context(viewport={"width": width, "height": height},
                                       device_scale_factor=dpr, reduced_motion="reduce")
         for params in routes:
@@ -33,7 +35,9 @@ with sync_playwright() as engine:
                 metrics = page.evaluate("""() => [ATWOptics.ratio(),
                     document.documentElement.scrollWidth - innerWidth,
                     document.querySelectorAll('canvas').length]""")
-                assert metrics[0] == cap, (params, metrics)
+                assert 1 <= metrics[0] <= cap, (params, width, metrics)
+                if y == 0:
+                    assert metrics[0] == cap, (params, width, metrics)
                 assert metrics[1] <= 1, (params, width, metrics)
             print("viewport=", width, params, "canvas count", metrics[2], flush=True)
             page.close()
