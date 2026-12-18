@@ -2594,7 +2594,16 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
 .client-core { position:absolute; left:50%; top:50%; width:calc(var(--cw) * .8); margin:0; pointer-events:none;
   transform:translate(-50%,-50%) translateY(var(--core-y)) rotateY(0deg) rotateX(8deg); animation:client-core 46s linear infinite; }
 .client-stage { --core-y:calc(var(--ch) * -.5); }
-.client-core img { display:block; width:100%; height:auto; filter:drop-shadow(0 0 18px rgba(229,185,118,.28)); }
+.client-core img { display:block; width:100%; height:auto; visibility:hidden; }
+/* Letters loop through shining gold and glossy piano black: the monogram masks a gradient band that slides through it. */
+.client-core { filter:drop-shadow(0 0 .6px rgba(240,205,140,.95)) drop-shadow(0 0 14px rgba(229,185,118,.32)); }
+.core-tone { position:absolute; inset:0; overflow:hidden; -webkit-mask:url(clients/atw-centre.png) center/100% 100% no-repeat; mask:url(clients/atw-centre.png) center/100% 100% no-repeat; }
+.core-flow { position:absolute; top:0; left:0; width:400%; height:100%; will-change:transform; animation:core-flow 8s linear infinite;
+  background:linear-gradient(100deg,
+    #b8873a 0%,#e5b976 5%,#fff1c9 8%,#e5b976 11%,#a8772e 16%,#2a2622 20%,#050506 23%,#3a3a40 26.5%,#0a0a0c 28%,#030304 32%,#2a2622 38%,#a8772e 44%,#b8873a 50%,
+    #e5b976 55%,#fff1c9 58%,#e5b976 61%,#a8772e 66%,#2a2622 70%,#050506 73%,#3a3a40 76.5%,#0a0a0c 78%,#030304 82%,#2a2622 88%,#a8772e 94%,#b8873a 100%); }
+@keyframes core-flow { to { transform:translate3d(-50%,0,0); } }
+.client-ring.is-asleep .core-flow { animation-play-state:paused; }
 @keyframes client-core { from { transform:translate(-50%,-50%) translateY(var(--core-y)) rotateY(0deg) rotateX(8deg); } to { transform:translate(-50%,-50%) translateY(var(--core-y)) rotateY(360deg) rotateX(8deg); } }
 @media(prefers-reduced-motion:reduce) { .client-core { display:none; } }
 
