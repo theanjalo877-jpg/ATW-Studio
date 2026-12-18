@@ -31,7 +31,7 @@
   if (view !== 'home') {
     const title = document.querySelector('main h1, main h2')?.textContent.trim();
     if (title) {
-      document.title = `${title} · ATW Studio`;
+      document.title = `${title} · ATW`;
       const footerTitle = document.querySelector('[data-footer-title]');
       if (footerTitle) footerTitle.textContent = title;
     }

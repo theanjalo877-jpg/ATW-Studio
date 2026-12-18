@@ -47,21 +47,21 @@ function experience(folder) {
 
 const home = 'https://www.anjalowilson.com/';
 function homeMetadata(page) {
-  const title = 'Anjalo Wilson | Business Analyst &amp; Developer in the UAE | ATW Studio';
-  const ogTitle = 'ATW Studio · Anjalo Theophine Wilson';
-  const description = 'Explore Anjalo Wilson’s portfolio of live business applications, financial analytics, brand concepts and case studies. Built by Anjalo Theophine Wilson in the UAE.';
+  const title = 'Anjalo Wilson | Enterprise Systems, Commercial Intelligence &amp; Brand Architecture | ATW';
+  const ogTitle = 'ATW · Anjalo Theophine Wilson';
+  const description = 'ATW, led by Anjalo Theophine Wilson: enterprise software, commercial intelligence and bespoke brand architecture. Live business platforms, financial analytics, brand worlds and case studies.';
   const logo = home + 'og-logo.png';
-  // One entity for search: the site (ATW Studio) and its author (Anjalo Wilson).
+  // One entity for search: the site (ATW) and its author (Anjalo Wilson).
   const graph = {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'WebSite', '@id': home + '#site', url: home, name: 'ATW Studio',
-        alternateName: 'ATW. Studio', inLanguage: 'en', publisher: { '@id': home + '#anjalo' } },
+      { '@type': 'WebSite', '@id': home + '#site', url: home, name: 'ATW',
+        alternateName: 'ATW.', inLanguage: 'en', publisher: { '@id': home + '#anjalo' } },
       { '@type': 'Person', '@id': home + '#anjalo', name: 'Anjalo Wilson',
         alternateName: ['Anjalo Theophine Wilson', 'Anjalo T. Wilson'],
         url: home, image: logo,
         jobTitle: 'Product Developer, Business Intelligence & Brand Strategist',
-        worksFor: { '@type': 'Organization', '@id': home + '#studio', name: 'ATW Studio', url: home, logo },
+        worksFor: { '@type': 'Organization', '@id': home + '#studio', name: 'ATW', url: home, logo },
         sameAs: [
           'https://www.linkedin.com/in/anjalowilson',
           'https://clearview-platform-anjalotheophinewilson.streamlit.app/',
@@ -73,7 +73,7 @@ function homeMetadata(page) {
     .replace(/<meta name="description" [^>]*>/, `<meta name="description" content="${description}">
 <link rel="canonical" href="${home}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="ATW Studio">
+<meta property="og:site_name" content="ATW">
 <meta property="og:title" content="${ogTitle}">
 <meta property="og:description" content="${description}">
 <meta property="og:url" content="${home}">

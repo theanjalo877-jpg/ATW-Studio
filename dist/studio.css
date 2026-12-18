@@ -2542,6 +2542,8 @@ body[data-portfolio-page="brand"] video{transform:translate3d(0,0,0);backface-vi
 .offer-intro.is-in .kinetic-head .kl > * { transform:none; opacity:1; }
 .offer-intro.is-in .kinetic-head .kl > *::after { animation:k-sweep 1.9s cubic-bezier(.45,.05,.3,1) forwards; animation-delay:.75s; }
 .offer-intro.is-in .kinetic-head .kl:nth-child(2) > *::after { animation-delay:1.05s; }
+.kinetic-head .kl:nth-child(3) > * { transition-delay:.32s; }
+.offer-intro.is-in .kinetic-head .kl:nth-child(3) > *::after { animation-delay:1.35s; }
 @keyframes k-sweep { 0% { clip-path:inset(0 100% 0 0); opacity:0; } 15% { opacity:1; } 55% { clip-path:inset(0 0 0 35%); opacity:.85; } 100% { clip-path:inset(0 0 0 100%); opacity:0; } }
 .offer-intro .manifesto-eyebrow,.offer-intro .offer-note { transition:opacity .9s ease .35s,transform 1s cubic-bezier(.16,.84,.24,1) .35s; }
 .offer-intro:not(.is-in) :is(.manifesto-eyebrow,.offer-note) { opacity:0; transform:translate3d(0,14px,0); }

@@ -1,6 +1,6 @@
-# ATW Studio · Anjalo Theophine Wilson
+# ATW · Anjalo Theophine Wilson
 
-> ATW Studio is the portfolio of Anjalo Theophine Wilson, a builder of live web applications, backend systems, data integrations and brand worlds. The work ranges from analytics apps for finance and operations to scroll-directed brand launches and independent research, and the services cover web development, backend engineering, system integration, and SEO/GEO (search and generative-engine optimisation).
+> ATW, led by Anjalo Theophine Wilson, is an enterprise technology, commercial analytics and brand architecture practice. It delivers live web platforms, backend systems, data integrations and brand worlds for private-sector organisations and public-sector initiatives. The work ranges from analytics platforms for finance and operations to scroll-directed brand launches and independent research, and the capabilities cover web development, backend engineering, system integration, and SEO/GEO (search and generative-engine optimisation).
 
 Every page is at https://www.anjalowilson.com. Pages are reached with query parameters, for example `/?work=web`.
 
@@ -15,7 +15,7 @@ Every page is at https://www.anjalowilson.com. Pages are reached with query para
 
 ## Portfolio
 
-- [Home](https://www.anjalowilson.com/): overview of the studio, disciplines and featured work.
+- [Home](https://www.anjalowilson.com/): overview of the practice, capabilities, disciplines and featured work.
 - [Apps & Systems](https://www.anjalowilson.com/?work=web): live applications for operations, analytics and finance:
   - **ClearView:** cash forecasting, late-invoice tracking and staffing diagnostics for small and mid-sized businesses.
   - **Careem Auto-Analyst:** an independent merchant growth system built for Careem Food (churn, CAC/LTV and cohort modelling).
