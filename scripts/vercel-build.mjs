@@ -92,8 +92,11 @@ function publish(file, page) {
       if (/^(?:[a-z]+:|\/|#|\?)/i.test(value)) return attr;
       const local = path.resolve('/', path.dirname(file), value);
       if (local.endsWith('.mp4')) {
+        // Films play from this Vercel deployment, so they stay up even if the
+        // Supabase project pauses. Supabase is kept only as the backup copy that
+        // ATWOptics switches to if the Vercel file fails or stalls.
         const base = 'https://llehlwxvrceyoeukqueh.supabase.co/storage/v1/object/public/studio-media';
-        return ` ${key}="${base}/${encodeURIComponent(path.basename(local))}" data-local-video="${local}"`;
+        return ` ${key}="${local}" data-local-video="${base}/${encodeURIComponent(path.basename(local))}"`;
       }
       return ` ${key}="${local}"`;
     }));
