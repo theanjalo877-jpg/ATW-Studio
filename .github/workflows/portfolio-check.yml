@@ -34,7 +34,8 @@ jobs:
     # The same build Vercel runs, then the brand-page guard in headless Chromium:
     # films present, halo orbit starts with no runtime errors, every orbit station titled,
     # closing block clear of the orbit at 1440x900 and 390x844.
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.55 has no Chromium build for the ubuntu-latest (26.04) image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
